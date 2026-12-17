@@ -1,6 +1,7 @@
 // Shared game-rule helpers: movement against the map, damage, kills, drops, the jackpot meter.
 
-import { CHIP_DENOMS, DEBUFFS, DIFFICULTY, DROPS, JACKPOT, KENNY, KILL_REWARD, PARRY, PLAYER, TILE } from '../data/balance';
+import { CHIP_DENOMS, DEBUFFS, DIFFICULTY, DROPS, ENDLESS, JACKPOT, JIMMY, KENNY, KILL_REWARD, PARRY, PLAYER, SLICK, TILE } from '../data/balance';
+import { RUN_FLOORS } from '../data/floors';
 import { CLASSES } from '../data/classes';
 import { ENEMIES, LEVEL_SCALING } from '../data/enemies';
 import { effectiveStats, rollGear } from './gear';
@@ -52,8 +53,47 @@ export function enemyRadius(e: Enemy): number {
   return def.radius * (e.type === 'bigpharma' && e.phase === 2 ? def.ai.giantScale : 1);
 }
 
+/** How far out a player's parry (or Slick's Focus ring) reaches. */
+export function parryRadius(p: Player): number {
+  return p.classId === 'slick' ? SLICK.radius : PARRY.radius;
+}
+
+/** Class bonuses. Jimmy's buzz raises all three; withdrawal drags two of them down. */
+export function classDamageMult(p: Player): number {
+  return p.classId === 'jimmy' ? (1 + p.buzz * JIMMY.damagePerBuzz) * (p.withdrawal ? JIMMY.withdrawalDamage : 1) : 1;
+}
+export function classFireRateMult(p: Player): number {
+  return p.classId === 'jimmy' ? 1 + p.buzz * JIMMY.fireRatePerBuzz : 1;
+}
+export function classSpeedMult(p: Player): number {
+  return p.classId === 'jimmy' ? (1 + p.buzz * JIMMY.speedPerBuzz) * (p.withdrawal ? JIMMY.withdrawalSpeed : 1) : 1;
+}
+
+/** Endless mode: which time round the ten floors this is (0 = the first), and how much luckier loot is. */
+export function lapOf(w: World): number {
+  return Math.floor(w.floorIndex / RUN_FLOORS.length);
+}
+function luck(w: World, base: number): number {
+  return base * (1 + lapOf(w) * ENDLESS.luckPerLap);
+}
+
+/** Slick soaks something up into his count. */
+export function addCount(p: Player, n: number): void {
+  p.count = Math.min(SLICK.maxCount, p.count + n);
+  p.focusGot += n;
+}
+
 /** The player's parry caught something. */
 export function parrySuccess(w: World, p: Player, melee: boolean): void {
+  if (p.classId === 'slick') {
+    // Focus stays up: a blocked melee hit or shockwave just adds to the count
+    addCount(p, SLICK.meleeCount);
+    p.parryFlash = 0.3;
+    p.invuln = Math.max(p.invuln, PARRY.successInvuln);
+    w.stats.parries++;
+    w.events.push({ type: 'parry', x: p.x, y: p.y, melee });
+    return;
+  }
   p.parryCd = 0;
   p.parryFlash = 0.3;
   p.invuln = Math.max(p.invuln, PARRY.successInvuln);
@@ -126,6 +166,7 @@ export function healPlayer(p: Player, amount: number): void {
 export function damagePlayer(w: World, p: Player, amount: number, hazard = false): boolean {
   if (p.dead || p.inSafeRoom || w.status !== 'playing') return false;
   if (hazard ? p.tickT > 0 || p.dashT > 0 : p.invuln > 0) return false;
+  if (p.classId === 'jimmy' && p.withdrawal) amount *= JIMMY.withdrawalDamageTaken;
   amount = Math.max(1, Math.round(amount));
   p.hp -= amount;
   if (hazard) p.tickT = PLAYER.hurtInvuln; else p.invuln = PLAYER.hurtInvuln;
@@ -151,6 +192,7 @@ export function hurtEnemy(w: World, e: Enemy, baseDamage: number, by: Player | n
   if (e.bossRoom && !w.floor.bossAwake) return 0;
   if (e.state === 'morph') return 0;
   if (by && by.weakT > 0) baseDamage *= DEBUFFS.weakMult;
+  if (by) baseDamage *= classDamageMult(by);
   if (e.stunT > 0) baseDamage *= PARRY.stunnedDamageTaken;
   const rng = rngOf(w);
   const jackpot = !!by && by.classId === 'kenny' && by.jackpotT > 0; // D14
@@ -180,6 +222,12 @@ export function killEnemy(w: World, e: Enemy, by: Player | null): void {
     by.boostStacks = Math.min(KILL_REWARD.maxStacks, by.boostStacks + 1);
     // D14 — Kenny: every hit is a jackpot after a kill
     if (by.classId === 'kenny') by.jackpotT = KENNY.jackpotWindow;
+    // D16 — Jimmy: every kill adds buzz (up to the floor's cap), feeds the craving and ends withdrawal
+    if (by.classId === 'jimmy') {
+      by.buzz = Math.min(Math.max(by.buzz, w.floor.enemyTotal), by.buzz + 1);
+      by.cravingT = JIMMY.cravingTime;
+      by.withdrawal = false;
+    }
   }
 
   // Chips. The Pit Boss has chips: 0, so he drops none (D29).
@@ -190,13 +238,13 @@ export function killEnemy(w: World, e: Enemy, by: Player | null): void {
   if (!def.boss) {
     if (rng.chance(DROPS.ammoChance)) spawnPickup(w, 'ammo', e.x, e.y, 1);
     if (rng.chance(DROPS.healthChance)) spawnPickup(w, 'health', e.x, e.y, DROPS.healthAmount);
-    if (def.miniBoss || rng.chance(DROPS.gearChance)) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, def.miniBoss ? DROPS.miniBossLuck : 1), 60);
+    if (def.miniBoss || rng.chance(DROPS.gearChance)) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, luck(w, def.miniBoss ? DROPS.miniBossLuck : 1)), 60);
   } else {
     // a boss leaves a (lucky) weapon behind. D27-D29: the class a boss is the bane of gets extra loot from it.
     const bane = !!by && !!def.bane && CLASSES[by.classId]?.bane === e.type;
-    spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, bane ? DROPS.baneLuck : DROPS.bossLuck), 60);
+    spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, luck(w, bane ? DROPS.baneLuck : DROPS.bossLuck)), 60);
     if (bane) {
-      for (let i = 0; i < DROPS.baneExtraGuns; i++) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, DROPS.baneLuck), 110);
+      for (let i = 0; i < DROPS.baneExtraGuns; i++) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, luck(w, DROPS.baneLuck)), 110);
       w.events.push({ type: 'text', x: e.x, y: e.y - 80, text: 'BANE BONUS: extra loot!', color: 0x2ee6d6 });
     }
     // the Speed Dealer gives back part of what he took
@@ -244,6 +292,6 @@ export function payJackpot(w: World, x: number, y: number): void {
   w.jackpot.count++;
   w.stats.jackpots++;
   dropChips(w, x, y, chips, 220);
-  spawnPickup(w, 'gear', x, y, 0, rollGear(newId(w), rng, JACKPOT.lootLuck), 90);
+  spawnPickup(w, 'gear', x, y, 0, rollGear(newId(w), rng, luck(w, JACKPOT.lootLuck)), 90);
   w.events.push({ type: 'jackpot', x, y, chips });
 }

@@ -1,12 +1,12 @@
 // The game simulation: create a run, then call step() 60 times a second with each player's input.
 // Nothing in here touches the screen, the keyboard or the mouse.
 
-import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, DEBUFFS, DROPS, JACKPOT, KILL_REWARD, PARRY, PLAYER, POPULATION, TILE, WEAPON_SLOTS } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, DEBUFFS, DROPS, ENDLESS, JACKPOT, JIMMY, KILL_REWARD, PARRY, SLICK, PLAYER, POPULATION, TILE, WEAPON_SLOTS } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { RUN_FLOORS, THEMES } from '../data/floors';
+import { floorAt, THEMES } from '../data/floors';
 import { GEAR_TUNING, WEAPON_BASES } from '../data/weapons';
 import {
-  blocked, chipIdxForValue, damagePlayer, dist, enemyRadius, explodeAt, healPlayer, hurtEnemy, moveBody, newId, parrySuccess, rngOf,
+  addCount, blocked, chipIdxForValue, classFireRateMult, classSpeedMult, damagePlayer, dist, enemyRadius, explodeAt, healPlayer, hurtEnemy, moveBody, newId, parryRadius, parrySuccess, rngOf,
   spawnPickup, spawnProjectile, completeObjective,
 } from './core';
 import { blackjackMove, leaveTable } from './blackjack';
@@ -39,13 +39,15 @@ function makePlayer(w: World, id: number, classId: string): Player {
     hp: PLAYER.maxHp, maxHp: PLAYER.maxHp, chips: PLAYER.startChips, // D23: 500 chips
     weapon, mag: weapon.mag, reserve: weapon.reserve, reloadT: 0, fireCd: 0,
     chipIdx: 1, chargeT: 0, throwCd: 0, boostT: 0, boostStacks: 0, jackpotT: 0, invuln: 0, hurtT: 0,
+    count: 0, focusOn: false, focusMax: 0, focusGot: 0, focusUses: 0, parryCdMax: PARRY.window + PARRY.cooldown, abilityKind: '', abilityT: 0,
+    buzz: 0, cravingT: JIMMY.cravingTime, withdrawal: false,
     dead: false, menu: null, kills: 0, shots: 0, inSafeRoom: false, scrounging: false, bjBetIdx: BLACKJACK.defaultBetIdx, bj: null,
   };
 }
 
 export function enterFloor(w: World, index: number): void {
   const rng = rngOf(w);
-  const def = RUN_FLOORS[index];
+  const def = floorAt(index, ENDLESS.levelsPerLap);
   for (const p of w.players) { leaveTable(w, p); p.bj = null; }
   w.floorIndex = index;
   w.floor = buildFloor(def, index, rng, { next: () => newId(w) });
@@ -54,11 +56,18 @@ export function enterFloor(w: World, index: number): void {
   w.players.forEach((p, i) => {
     p.x = f.spawn.x + (i - (w.players.length - 1) / 2) * 40; p.y = f.spawn.y;
     p.menu = null; p.chargeT = 0; p.inSafeRoom = false; p.dashT = 0; p.parryT = 0; p.slowT = 0; p.weakT = 0; p.gunCharge = 0;
+    p.focusOn = false; p.focusUses = 0; p.abilityT = 0; p.abilityKind = ''; p.parryCd = Math.min(p.parryCd, 0);
+    p.cravingT = JIMMY.cravingTime;
+    if (def.kind !== 'fight') p.withdrawal = false; // rest floors are a breather for Jimmy too
   });
   f.spawnT = DROPS.mercyAmmoEvery;
 
-  if (def.kind === 'fight') populate(w);
-  else completeObjective(w); // safe floors: the elevator is already open
+  if (def.kind === 'fight') {
+    populate(w);
+    f.enemyTotal = w.enemies.length;
+    // Jimmy can never bring more buzz onto a floor than the floor has enemies
+    for (const p of w.players) p.buzz = Math.min(p.buzz, f.enemyTotal);
+  } else completeObjective(w); // safe floors: the elevator is already open
   w.events.push({ type: 'floor', index });
 }
 
@@ -145,6 +154,81 @@ export function step(w: World, inputs: Record<number, InputCmd>, dt = STEP): voi
 
 // ---------------------------------------------------------------- players
 
+/** D15 — Slick. Space puts up FOCUS; F and G spend what it soaked up. */
+function stepSlick(w: World, p: Player, cmd: InputCmd, dt: number): void {
+  const f = w.floor;
+  if (p.focusOn && p.parryT <= 0) {
+    // the ring has run out: a Focus that caught nothing costs a long wait
+    p.focusOn = false;
+    const missed = p.focusGot === 0;
+    p.parryCd = p.parryCdMax = missed ? SLICK.missCooldown : SLICK.cooldown;
+    w.events.push({ type: 'focus', x: p.x, y: p.y, missed });
+  }
+  if (cmd.parry && !p.focusOn && p.parryCd <= 0 && !p.menu) {
+    // each use on the same floor is shorter than the last
+    p.focusMax = Math.max(SLICK.focusMinTime, SLICK.focusTime - SLICK.focusShrink * p.focusUses);
+    p.parryT = p.focusMax;
+    p.focusOn = true; p.focusGot = 0;
+    w.events.push({ type: 'sound', name: 'parrySwing' });
+    if (f.def.kind === 'fight') {
+      p.focusUses++;
+      if (p.focusUses % SLICK.heatLimit === 0) callSecurity(w, p);
+    }
+  }
+  // hold F for a burst or G to heal; letting go spends the count in proportion to how long it was held
+  const want = p.menu || p.count <= 0 ? '' : cmd.burstHeld ? 'burst' : cmd.healHeld ? 'heal' : '';
+  if (want && (p.abilityKind === want || p.abilityT <= 0)) {
+    p.abilityKind = want;
+    p.abilityT = Math.min(SLICK.chargeTime, p.abilityT + dt);
+  } else if (p.abilityT > 0) {
+    const spent = Math.min(p.count, Math.max(1, Math.round(p.count * (p.abilityT / SLICK.chargeTime))));
+    p.count -= spent;
+    if (p.abilityKind === 'burst') {
+      const st = effectiveStats(p.weapon);
+      const per = Math.max(SLICK.burstMinPerCount, st.damage * st.pellets * SLICK.burstPerCount);
+      explodeAt(w, p.x, p.y, SLICK.burstRadius, spent * per, p);
+      w.events.push({ type: 'spend', x: p.x, y: p.y, kind: 'burst', amount: Math.round(spent * per) });
+    } else {
+      const heal = Math.round(spent * SLICK.healPerCount);
+      healPlayer(p, heal);
+      w.events.push({ type: 'spend', x: p.x, y: p.y, kind: 'heal', amount: heal });
+    }
+    p.abilityT = 0; p.abilityKind = '';
+  }
+}
+
+/** Slick has leaned on Focus too much on this floor: three guards come for him and do not give up. */
+function callSecurity(w: World, p: Player): void {
+  const rng = rngOf(w), f = w.floor;
+  const inRoom = inBossRoom(f, p.x, p.y);
+  for (let i = 0; i < SLICK.guards; i++) {
+    let x = p.x, y = p.y;
+    for (let tries = 0; tries < 60; tries++) {
+      const a = rng.range(0, Math.PI * 2), r = rng.range(tries < 40 ? 340 : 140, 520);
+      const cx = p.x + Math.cos(a) * r, cy = p.y + Math.sin(a) * r;
+      if (blocked(f, cx, cy, ENEMIES.security.radius + 4, 0, true) || isSafeTile(tileAtWorld(f, cx, cy)) || inBossRoom(f, cx, cy) !== inRoom) continue;
+      x = cx; y = cy; break;
+    }
+    const e = spawnEnemy(w, 'security', x, y, f.def.level ?? 1);
+    e.hunt = true; e.angry = true; e.state = 'chase';
+    w.events.push({ type: 'security', x, y });
+  }
+  w.events.push({ type: 'text', x: p.x, y: p.y - 70, text: 'SECURITY IS ON TO YOU!', color: 0xff5a5a });
+}
+
+/** D16 — Jimmy. The craving counts down on fight floors; a kill resets it (see killEnemy). */
+function stepJimmy(w: World, p: Player, dt: number): void {
+  const f = w.floor;
+  if (f.def.kind !== 'fight' || p.withdrawal || p.menu) return; // menus stop the clock
+  const inBossFight = f.bossAwake && !f.objectiveDone;
+  p.cravingT -= dt * (inBossFight ? JIMMY.bossFightRate : 1);
+  if (p.cravingT > 0) return;
+  p.cravingT = 0;
+  p.withdrawal = true;
+  p.buzz = Math.floor(p.buzz * (1 - JIMMY.withdrawalBuzzLoss));
+  w.events.push({ type: 'withdrawal', x: p.x, y: p.y });
+}
+
 function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
   p.invuln -= dt; p.hurtT -= dt; p.fireCd -= dt; p.throwCd -= dt; p.jackpotT -= dt;
   p.dashCd -= dt; p.parryCd -= dt; p.parryFlash -= dt; p.slowT -= dt; p.weakT -= dt; p.switchT -= dt; p.tickT -= dt;
@@ -171,16 +255,18 @@ function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
     p.dashT -= dt;
     moveBody(f, p, p.dashX * DASH.speed * dt, p.dashY * DASH.speed * dt, PLAYER.radius, 0, false);
   } else if (p.moving) {
-    const speed = PLAYER.speed * (1 + KILL_REWARD.speedBonus * boost) * (p.chargeT > 0 || p.gunCharge > 0 ? 0.75 : 1) * (p.slowT > 0 ? DEBUFFS.slowMult : 1);
+    const speed = PLAYER.speed * classSpeedMult(p) * (1 + KILL_REWARD.speedBonus * boost) * (p.chargeT > 0 || p.gunCharge > 0 ? 0.75 : 1) * (p.slowT > 0 ? DEBUFFS.slowMult : 1);
     moveBody(f, p, mx * speed * dt, my * speed * dt, PLAYER.radius, 0, false);
   }
 
   // --- parry
-  if (cmd.parry && p.parryCd <= 0 && !p.menu) {
+  if (p.classId === 'slick') stepSlick(w, p, cmd, dt);
+  else if (cmd.parry && p.parryCd <= 0 && !p.menu) {
     p.parryT = PARRY.window;
-    p.parryCd = PARRY.window + PARRY.cooldown;
+    p.parryCd = p.parryCdMax = PARRY.window + PARRY.cooldown;
     w.events.push({ type: 'sound', name: 'parrySwing' });
   }
+  if (p.classId === 'jimmy') stepJimmy(w, p, dt);
 
   // --- bathrooms: safe room + Pac-Man wrap (D3)
   const tile = tileAtWorld(f, p.x, p.y);
@@ -243,12 +329,12 @@ function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
     if (cmd.fire && ready && p.mag > 0 && p.fireCd <= 0) p.gunCharge = Math.min(base.charge.time, p.gunCharge + dt);
     else if (p.gunCharge > 0) {
       const k = p.gunCharge / base.charge.time;
-      p.fireCd = 1 / (st.fireRate * (1 + KILL_REWARD.fireRateBonus * boost));
+      p.fireCd = 1 / (st.fireRate * classFireRateMult(p) * (1 + KILL_REWARD.fireRateBonus * boost));
       fireGun(w, p, st, base.charge.minMult + (1 - base.charge.minMult) * k, k >= 1);
       p.gunCharge = 0;
     }
   } else if (cmd.fire && p.fireCd <= 0 && ready && p.mag > 0) {
-    p.fireCd = 1 / (st.fireRate * (1 + KILL_REWARD.fireRateBonus * boost));
+    p.fireCd = 1 / (st.fireRate * classFireRateMult(p) * (1 + KILL_REWARD.fireRateBonus * boost));
     fireGun(w, p, st, 1);
     if (base.burst) { p.burstLeft = base.burst.count - 1; p.burstT = base.burst.gap; }
   }
@@ -338,7 +424,7 @@ export function interactTarget(w: World, p: Player): { prop?: Prop; gearPickupId
     if (q.kind === 'slot') { bd = d; best = { prop: q, label: 'use the GEAR SLOT MACHINE' }; }
     else if (q.kind === 'cashier') { bd = d; best = { prop: q, label: 'talk to the CASHIER' }; }
     else if (q.kind === 'blackjack') { bd = d; best = { prop: q, label: 'play BLACKJACK' }; }
-    else if (q.kind === 'elevator' && q.open) { bd = d; best = { prop: q, label: w.floorIndex >= RUN_FLOORS.length - 1 ? 'CASH OUT and end the run' : 'ride the elevator UP' }; }
+    else if (q.kind === 'elevator' && q.open) { bd = d; best = { prop: q, label: w.floor.def.kind === 'club' ? 'use the ELEVATOR: cash out, or keep climbing' : 'ride the elevator UP' }; }
   }
   return best;
 }
@@ -358,8 +444,9 @@ function interact(w: World, p: Player): void {
     p.menu = { kind: prop.kind, propId: prop.id };
     w.events.push({ type: 'sound', name: 'menu' });
   } else if (prop.kind === 'elevator') {
-    if (w.floorIndex < RUN_FLOORS.length - 1) enterFloor(w, w.floorIndex + 1);
-    else { w.status = 'won'; w.endT = 0.8; } // cashing out of the Ballers Club ends the run
+    // from the Ballers Club you choose: cash out and end the run, or keep climbing (endless mode)
+    if (w.floor.def.kind === 'club') { p.menu = { kind: 'elevator', propId: prop.id }; w.events.push({ type: 'sound', name: 'menu' }); }
+    else enterFloor(w, w.floorIndex + 1);
   }
 }
 
@@ -387,6 +474,13 @@ function doAction(w: World, p: Player, a: Action): void {
   const prop = w.floor.props.find((q) => q.id === p.menu!.propId);
   if (!prop) return;
   const deny = () => w.events.push({ type: 'sound', name: 'deny' });
+  if (a.type === 'elevator') {
+    if (p.menu.kind !== 'elevator') return;
+    p.menu = null;
+    if (a.choice === 'cashOut') { w.status = 'won'; w.endT = 0.8; }
+    else enterFloor(w, w.floorIndex + 1);
+    return;
+  }
   if (a.type === 'lock' && p.menu.kind === 'slot') {
     if ((prop.spinT ?? 0) > 0) return;
     toggleLock(p.weapon, a.what, a.index);
@@ -548,7 +642,14 @@ function stepProjectiles(w: World, dt: number): void {
       for (const p of w.players) {
         if (p.dead || p.inSafeRoom) continue;
         const d = dist(pr.x, pr.y, p.x, p.y);
-        if (p.parryT > 0 && !pr.unblockable && d < PARRY.radius + pr.radius) {
+        if (p.parryT > 0 && !pr.unblockable && p.classId === 'slick' && d < parryRadius(p) + pr.radius) {
+          // Slick's Focus soaks the shot up instead of sending it back
+          addCount(p, 1);
+          pr.dead = true;
+          w.events.push({ type: 'absorb', x: pr.x, y: pr.y });
+          break;
+        }
+        if (p.parryT > 0 && !pr.unblockable && d < parryRadius(p) + pr.radius) {
           // parried: the shot is sent back where the player is aiming, faster and much harder
           const sp = Math.hypot(pr.vx, pr.vy) * PARRY.reflectSpeedMult;
           const st = effectiveStats(p.weapon);

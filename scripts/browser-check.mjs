@@ -25,7 +25,8 @@ try {
   await page.goto(URL);
   await sleep(1500);
   await shot('1-title');
-  await page.mouse.click(640, 360);
+  await page.mouse.move(250, 500); await sleep(200); await shot('1b-character-hover');
+  await page.keyboard.press('1'); // Kenny
   await sleep(1500);
   await shot('2-casino-start');
 
@@ -111,8 +112,41 @@ try {
   await sleep(4500); await shot('26-ballers-club');
   await world((w) => { const el = w.floor.props.find((q) => q.kind === 'elevator'); const p = w.players[0]; p.x = el.x; p.y = el.y + 50; });
   await sleep(400); await page.keyboard.press('e');
+  await sleep(400); await shot('26b-elevator-choice');
+  // keep climbing: endless mode
+  await page.keyboard.press('2'); await sleep(1500); await shot('26c-floor-11');
+  const lap = await world((w) => ({ index: w.floorIndex, level: w.floor.def.level }));
+  if (lap.index !== 10 || lap.level !== 9) throw new Error('Endless mode did not start floor 11 at level 9: ' + JSON.stringify(lap));
+  await page.evaluate('window.__lls.enterFloor(19)'); await sleep(800);
+  await world((w) => { const el = w.floor.props.find((q) => q.kind === 'elevator'); const p = w.players[0]; p.x = el.x; p.y = el.y + 50; });
+  await sleep(400); await page.keyboard.press('e'); await sleep(400); await page.keyboard.press('1');
   await sleep(2500); await shot('27-win');
-  await page.keyboard.press('Enter'); await sleep(1200);
+
+  // Slick: Focus soaks up shots, then a burst and a heal
+  await page.evaluate('window.__lls.start("slick")'); await sleep(1500);
+  await world((w) => { const p = w.players[0]; w.enemies.length = 0; p.hp = 40; });
+  await page.keyboard.press('Space'); await sleep(150);
+  await world((w) => { const p = w.players[0]; for (let i = 0; i < 14; i++) { const a = i * 0.45; w.projectiles.push({ id: 90000 + i, fromPlayer: false, ownerId: -1, kind: 'coin', look: 'coin', x: p.x + Math.cos(a) * (120 + i * 16), y: p.y + Math.sin(a) * (120 + i * 16), vx: -Math.cos(a) * 200, vy: -Math.sin(a) * 200, z: 12, radius: 5, life: 3, damage: 10, pierce: 0, bounces: 0, chipValue: 0, chipIdx: 0, charged: false, homing: 0, explode: 0, knockback: 0, effect: '', unblockable: false, parried: false, hit: [], dead: false }); } });
+  await sleep(450); await shot('29-slick-focus');
+  await sleep(1400);
+  const count = await world((w) => w.players[0].count);
+  if (count < 5) throw new Error('Slick only absorbed ' + count + ' shots');
+  await page.keyboard.down('g'); await sleep(500); await shot('30-slick-heal-charging'); await page.keyboard.up('g'); await sleep(300);
+  await page.keyboard.down('f'); await sleep(1150); await shot('31-slick-burst-charging'); await page.keyboard.up('f'); await sleep(120); await shot('32-slick-burst');
+  const after = await world((w) => ({ count: w.players[0].count, hp: w.players[0].hp }));
+  if (after.count !== 0 || after.hp <= 40) throw new Error('Slick did not spend his count: ' + JSON.stringify(after));
+  await world((w) => { const p = w.players[0]; p.maxHp = p.hp = 100000; p.focusUses = 7; p.parryCd = 0; p.parryT = 0; p.focusOn = false; });
+  await sleep(100); await page.keyboard.press('Space'); await sleep(1200); await shot('33-slick-security');
+  if ((await world((w) => w.enemies.filter((e) => e.hunt).length)) !== 3) throw new Error('Security did not come for Slick');
+  await page.keyboard.press('Tab'); await sleep(300); await shot('34-slick-pause'); await page.keyboard.press('Tab'); await sleep(200);
+
+  // Jimmy: buzz, the craving clock, withdrawal
+  await page.evaluate('window.__lls.start("jimmy")'); await sleep(1500);
+  await world((w) => { const p = w.players[0]; p.buzz = 37; p.cravingT = 4.5; });
+  await sleep(500); await shot('35-jimmy-buzz');
+  await sleep(4800); await shot('36-jimmy-withdrawal');
+  if (!(await world((w) => w.players[0].withdrawal))) throw new Error('Jimmy did not go into withdrawal');
+  await page.evaluate('window.__lls.start("kenny")'); await sleep(1500);
   // die on purpose
   await world((w) => { const e = w.enemies.find((x) => !x.bossRoom && x.type === 'drunk') ?? w.enemies.find((x) => !x.bossRoom); w.players[0].hp = 1; w.players[0].x = e.x; w.players[0].y = e.y + 50; });
   await sleep(8000); await shot('28-death');

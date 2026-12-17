@@ -55,6 +55,23 @@ const fight = (n: number, level: number, width: number, height: number, packs: n
   width, height, level, maxBathrooms: 2, packs, boss, bossLevel, partySize, gearSlots, partitions: Math.round((width * height) / 260),
 });
 
+/**
+ * The floor at any point in a run. The first ten are RUN_FLOORS; after that the same ten repeat
+ * forever (endless mode), with every enemy `levelsPerLap` levels higher each time round.
+ */
+export function floorAt(index: number, levelsPerLap: number): FloorDef {
+  const base = RUN_FLOORS[index % RUN_FLOORS.length];
+  const lap = Math.floor(index / RUN_FLOORS.length);
+  if (lap === 0) return base;
+  const up = lap * levelsPerLap;
+  return {
+    ...base,
+    title: base.title.replace(/^Floor \d+/, `Floor ${index + 1}`) + `  (lap ${lap + 1})`,
+    level: base.level === undefined ? undefined : base.level + up,
+    bossLevel: base.bossLevel === undefined ? undefined : base.bossLevel + up,
+  };
+}
+
 export const RUN_FLOORS: FloorDef[] = [
   fight(1, 1, 100, 66, 12, 'groom', 1, 4, 2),
   fight(2, 2, 100, 66, 14, 'speeddealer', 2, 0, 2),

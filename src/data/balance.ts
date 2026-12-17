@@ -140,6 +140,44 @@ export const BLACKJACK = {
   dealerStandsOn: 17,
 };
 
+// Endless mode: after the Ballers Club the ten floors repeat, harder each lap.
+export const ENDLESS = {
+  levelsPerLap: 8, // every enemy and boss is this many levels higher on each new lap
+  luckPerLap: 0.5, // loot rolls get this much luckier per lap (1 = twice as lucky)
+};
+
+// D15 — Slick (Counter). His Space is FOCUS: a long parry ring that soaks up shots into his "count".
+export const SLICK = {
+  focusTime: 4, // seconds the ring lasts on its first use on a floor
+  focusShrink: 0.3, // ...and each further use on the same floor lasts this much less
+  focusMinTime: 1.2,
+  radius: 62, // a bit wider than the normal parry (46)
+  cooldown: 1.2, // wait after a Focus that caught something
+  missCooldown: 5, // wait after a Focus that caught nothing
+  maxCount: 40,
+  meleeCount: 3, // a blocked melee hit or shockwave adds this many to the count
+  chargeTime: 1, // hold this long to spend the whole count; half as long spends half
+  burstRadius: 190,
+  burstPerCount: 0.9, // burst damage per count = this x one shot of the gun in his hands...
+  burstMinPerCount: 10, // ...but never less than this
+  healPerCount: 1.5,
+  heatLimit: 8, // every this many uses on one floor, security comes for him
+  guards: 3,
+};
+
+// D16 — Jimmy (Addict). Kills build "buzz"; go too long without one and he crashes.
+export const JIMMY = {
+  damagePerBuzz: 0.012,
+  fireRatePerBuzz: 0.005,
+  speedPerBuzz: 0.003,
+  cravingTime: 20, // seconds he can go without a kill
+  bossFightRate: 0.35, // the countdown runs this fast during a boss fight (1 = normal)
+  withdrawalBuzzLoss: 0.5, // share of his buzz lost when withdrawal hits
+  withdrawalSpeed: 0.7,
+  withdrawalDamage: 0.6,
+  withdrawalDamageTaken: 1.5,
+};
+
 // D14 / Q2 — Kenny
 export const KENNY = {
   jackpotWindow: 3, // seconds after a kill where every hit is a jackpot hit

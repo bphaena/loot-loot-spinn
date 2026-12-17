@@ -248,6 +248,8 @@ The game is fun now; I have nearly beaten the last boss a few times. **These ove
 5. **Loot system: weapons made of parts.** Each weapon is a collection of 3 to 5 parts and up to 2 attachments, similar to Borderlands-style loot. Each part can be locked or rolled, or you can roll the whole weapon, with a bonus for not locking anything. Parts come with stats, and the rarity of a part determines how many trait slots it provides and what kind of stats it gives. Some rare parts or attachments should be able to change the character of the weapon. Maybe also "ammo types" as something that can be swapped, or cycling between special and standard ammo.
 6. **Swapping parts.** Eventually: find parts and swap them out at the cashier (or something like it) for a fee.
 7. **Plinko.** You drop parts of the gun like plinko balls. Where a part lands determines whether it gets an upgrade or a downgrade, and a risk slider determines by how much.
+   - Follow-up (same day): Focus **replaces** Slick's original description (D15). It should be a slightly better parry, but if you miss the cooldown should be a lot worse. The more times you use it on a floor, the shorter it lasts, and if you use it too much it spawns in 3 security guard mobs that chase you down.
+   - Follow-up (same day): Jimmy's stat is called his **"buzz"**. The cap is per floor, based on how many enemies there are, so he can never be too overpowered for the floor he is on.
 8. **Releases.** A main game link that only changes when I say to release, a beta link for testing the newest changes, and old versions kept playable.
 9. Mirrors in Big Pharma's room were tried (v4) and removed (v5).
 

@@ -28,7 +28,7 @@ export interface Gear {
   lockLines: StatLine[];
 }
 
-export type MenuState = null | { kind: 'slot' | 'cashier' | 'blackjack'; propId: number };
+export type MenuState = null | { kind: 'slot' | 'cashier' | 'blackjack' | 'elevator'; propId: number };
 
 // One player's blackjack hand. Cards are 0..51 (rank = card % 13 with 0 = Ace, suit = floor(card / 13)).
 export interface BlackjackHand {
@@ -72,6 +72,17 @@ export interface Player {
   throwCd: number;
   boostT: number; boostStacks: number; // D17 kill reward
   jackpotT: number; // Kenny: time left where every hit is a jackpot hit
+  // Slick: Focus (it runs on parryT / parryCd) and what he has soaked up
+  count: number;
+  focusOn: boolean; focusMax: number; // is the ring up, and how long this one lasts in total
+  focusGot: number; // caught so far by the current Focus
+  focusUses: number; // times used on this floor
+  parryCdMax: number; // length of the current cooldown (for the screen)
+  abilityKind: '' | 'burst' | 'heal'; abilityT: number; // what he is charging, and for how long
+  // Jimmy
+  buzz: number;
+  cravingT: number; // seconds left before withdrawal
+  withdrawal: boolean;
   invuln: number;
   hurtT: number;
   dead: boolean;
@@ -106,6 +117,7 @@ export interface Enemy {
   atk: number; // attacks made so far (to cycle through patterns)
   t2: number; // spare timer (boss specials)
   pot: number; // Speed Dealer: chips drained so far
+  hunt?: boolean; // security called on Slick: never gives up the chase
   angry: boolean;
   seed: number;
   targetId: number;
@@ -220,6 +232,7 @@ export interface Floor {
   wraps: { tx: number; ty: number; side: 'west' | 'east' }[];
   bossRoom?: { tx: number; ty: number; tw: number; th: number; doorX: number; doorY: number }; // interior, in tiles; door in world pixels
   gate: number[]; // tile indexes of the boss room doorway
+  enemyTotal: number; // how many enemies the floor started with (Jimmy's buzz cap)
   gateClosed: boolean; // the doorway is sealed while the boss fight is on
   fightT: number; // seconds since the boss fight started
   spawn: { x: number; y: number };
@@ -249,6 +262,11 @@ export type SimEvent =
   | { type: 'dash'; x: number; y: number }
   | { type: 'parry'; x: number; y: number; melee: boolean }
   | { type: 'explosion'; x: number; y: number; r: number }
+  | { type: 'absorb'; x: number; y: number }
+  | { type: 'focus'; x: number; y: number; missed: boolean }
+  | { type: 'spend'; x: number; y: number; kind: 'burst' | 'heal'; amount: number }
+  | { type: 'withdrawal'; x: number; y: number }
+  | { type: 'security'; x: number; y: number }
   | { type: 'zone'; x: number; y: number; look: string }
   | { type: 'drain'; x: number; y: number; amount: number }
   | { type: 'bossRoomCleared' }
@@ -259,6 +277,7 @@ export type Action =
   | { type: 'lock'; what: 'slot' | 'line'; index: number }
   | { type: 'buy'; item: 'health' | 'ammo' | 'repair' }
   | { type: 'blackjack'; move: 'deal' | 'hit' | 'stand' | 'double' | 'betUp' | 'betDown' }
+  | { type: 'elevator'; choice: 'cashOut' | 'climb' }
   | { type: 'closeMenu' };
 
 // What one player wants to do this step. The simulation only ever sees these.
@@ -269,6 +288,8 @@ export interface InputCmd {
   throwHeld: boolean;
   dash: boolean;
   parry: boolean;
+  burstHeld: boolean; // Slick: hold to charge a burst
+  healHeld: boolean; // Slick: hold to charge a heal
   switchWeapon: boolean;
   reload: boolean;
   interact: boolean;
@@ -278,7 +299,7 @@ export interface InputCmd {
 }
 
 export function emptyInput(): InputCmd {
-  return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, throwHeld: false, dash: false, parry: false, switchWeapon: false, reload: false, interact: false, chipNext: false, chipPrev: false, actions: [] };
+  return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, throwHeld: false, dash: false, parry: false, burstHeld: false, healHeld: false, switchWeapon: false, reload: false, interact: false, chipNext: false, chipPrev: false, actions: [] };
 }
 
 export interface World {

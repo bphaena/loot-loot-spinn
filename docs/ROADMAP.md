@@ -4,7 +4,7 @@ What gets built next, in what order, and every idea that is waiting its turn. Th
 
 Rules: nothing is built until the owner gives the go-ahead. Everything lands on the beta link first and reaches the main game only when the owner says "release it". Open questions are asked one at a time when their update starts; the "proposed" answers below are only suggestions until the owner confirms them.
 
-Last updated: 2026-12-17. Main game is v5.
+Last updated: 2026-12-17. Main game is v5. Update A is built and on the beta link, waiting for the owner to try it and say "release it".
 
 ---
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-17. Main game is v5.
 
 | Update | What | Why here |
 |---|---|---|
-| **A (next)** | Endless mode, character select, Slick, Jimmy | Small-to-medium. Uses what exists. Gives three ways to play and a reason to keep going after floor 10 |
+| **A (built, on beta)** | Endless mode, character select, Slick, Jimmy | Done; details in `docs/HOW_IT_WORKS.md` sections 1 and 2, and the judgment calls in `docs/DECISIONS.md` |
 | **B** | Map rework: open casino floor with doors into side rooms | Boss rooms already work this way, so this generalises it. Needed before game-themed rooms and puzzle rooms |
 | **C** | Weapons made of parts and attachments; ammo types | The biggest change: it replaces how every gun and the gear slot machine work. Best done on its own |
 | **D** | Plinko for parts; finding parts and swapping them at the cashier | Depends on C |
@@ -20,54 +20,15 @@ Last updated: 2026-12-17. Main game is v5.
 
 ---
 
-## Update A — Endless mode, Slick and Jimmy (next)
+## Update A — Endless mode, Slick and Jimmy (built, on beta)
 
-### A1. Endless mode
-Owner: "at floor 10 you can keep going and it just repeats with everything at a higher level. So there's like an endless mode after you win."
+Built as the owner described, with their follow-up answers: Focus replaces Slick's original brief wording; Jimmy's stat is "buzz" and is capped by the number of enemies on the floor; Focus is a slightly better parry with a much worse cooldown on a miss, gets shorter with each use on a floor, and brings three security guards if overused.
 
-Proposed:
-- The Ballers Club (floor 10) keeps its cash-out, and gains a second elevator: **KEEP CLIMBING**.
-- Floors 11 to 20 repeat the same ten-floor pattern (four fights, rest floor, four fights, Ballers Club) with every enemy and boss level raised by 8. Then 21 to 30 at +16, and so on, forever.
-- The screen shows the lap ("Lap 2, Floor 13"), and the end screen records the highest floor reached.
-- You keep your guns, chips and health between laps.
-
-Open questions:
-- Should loot also get luckier each lap, so gear can keep up? (Proposed: yes, a little.)
-- Is reaching floor 10 still "winning", with endless as a bonus after it? (Proposed: yes.)
-
-### A2. Character select
-A screen after the title to pick Kenny, Slick or Jimmy, showing each one's power in one line.
-
-### A3. Slick — Class: Counter — "Focus"
-Owner: catches projectiles and has options for what to do with them. "For 4 seconds he has a parry like ring that absorbs all bullets into his 'count'. Then you can hold down a button to either charge up the AOE burst or do some healing (half charge uses half the count up and does half the damage/healing the full count would have done)."
-
-Proposed:
-- **Focus** (Space, in place of the normal parry): a ring around Slick for 4 seconds. Every enemy shot that touches it is absorbed and adds to his **count**, shown on screen.
-- **Hold one button to charge a burst**: releases stored shots as an explosion around him. Damage scales with the count spent.
-- **Hold another button to charge a heal**: turns stored shots into health.
-- Charge sets how much of the count is spent: half charge spends half and gives half the effect.
-- He is the Pit Boss's natural enemy, so he gets the extra-loot bonus from him (already wired up).
-
-Open questions:
-- Does Focus replace the brief's original Slick idea (D15: "enemies killed per floor give buffs, buffed for the first 10% of the round"), or is it added on top? (Proposed: replace.)
-- Does Slick still have the ordinary parry, or is Focus his parry? Melee hits and shockwaves are not projectiles: can Focus block them? (Proposed: Focus is his parry; it absorbs shots only, and he dashes away from melee.)
-- Cooldown on Focus, the largest count he can hold, and whether the count is kept between floors.
-- Which buttons charge the burst and the heal. (Proposed: F for burst, G for heal.)
-- Unparryable attacks (lasers, the Pit Boss charge, floor circles): still not absorbable? (Proposed: yes, still dash those.)
-
-### A4. Jimmy — Class: Addict
-Owner: "stack buffs from kills infinitely but if he goes too long without a kill (menus and boss fights stop or slow the countdown) he gets a massive withdrawal debuff. Very snowbally, big risks and big rewards. Gotta move fast and can't spend too long on a cleared floor or safe room."
-
-Proposed:
-- Every kill adds one stack that never expires: a small permanent bonus to damage, fire rate and speed, with no cap.
-- A **craving timer** is always counting down and a kill refills it. It stops while a menu is open and runs slowly during a boss fight.
-- If it runs out: **withdrawal**. He is much slower and weaker and hurts more easily until his next kill.
-- He is Big Pharma's natural enemy, so he gets the extra-loot bonus from him (already wired up).
-
-Open questions:
-- How long is the timer, and does it get shorter as stacks grow? (Proposed: 20 seconds, flat.)
-- Does withdrawal also cost him stacks, or only weaken him until the next kill? (Proposed: he loses a share of his stacks too. That is the "big risk".)
-- What about the rest floor and the Ballers Club, where there is nothing to kill? (Proposed: the timer is paused on those two floors only. A cleared fight floor and the bathrooms are not safe for him.)
+Things to check when playing it (all are single numbers that can be changed):
+- Is 20 seconds the right craving clock for Jimmy, and is losing half his buzz the right price?
+- Is Focus too strong at 4 seconds, or the 5-second miss penalty too harsh? Is security on every 8th use too early or too late?
+- Burst and heal sizes: 40 count is roughly 36 gun shots of damage in one blast, or 60 health.
+- Does +8 levels per lap make floor 11 a wall, or too soft?
 
 ---
 

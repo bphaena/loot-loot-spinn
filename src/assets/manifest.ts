@@ -30,6 +30,8 @@ const gen = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void):
 // How each character looks. Readable at a glance: every type has its own silhouette + colours.
 export const LOOKS: Record<string, D.Look> = {
   kenny: { skin: '#f0c8a0', hair: '#5a3516', hairStyle: 'visor', top: '#c8232f', top2: '#f2f2f2', pants: '#2a2a40', shoes: '#111', extra: ['chain'] },
+  slick: { skin: '#c89868', hair: '#16161c', hairStyle: 'slick', top: '#1c2a5a', top2: '#f2f2f2', pants: '#16161c', shoes: '#000', extra: ['shades', 'tie'] },
+  jimmy: { skin: '#e8d0b8', hair: '#c8d84a', hairStyle: 'messy', top: '#3a8a4a', top2: '#2a2a33', pants: '#5a4a3a', shoes: '#f2f2f2', extra: ['rednose'] },
   old: { skin: '#e8c4a8', hair: '#e8e8f0', hairStyle: 'bun', top: '#b48ad6', pants: '#7a6a5a', shoes: '#f2f2f2', extra: ['walker', 'glasses'], hunch: true },
   drunk: { skin: '#e8b090', hair: '#3a2a1a', hairStyle: 'messy', top: '#8fb0a0', top2: '#f2f2f2', pants: '#4a4a3a', shoes: '#3a210c', extra: ['bottle', 'rednose'] },
   bachelor: { skin: '#f0c8a0', hair: '#2a1a0a', hairStyle: 'partyhat', top: '#22b8c8', pants: '#e8dcc0', shoes: '#f2f2f2', extra: ['lei'] },

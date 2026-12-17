@@ -301,7 +301,7 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
         }
       } else {
         // chase
-        if (!t || homeD > ai.leash) { setState(e, 'return'); e.angry = false; }
+        if (!t || (!e.hunt && homeD > ai.leash)) { setState(e, 'return'); e.angry = false; }
         else if (d < ai.batonRange + 13 && e.cd <= 0) { aimAt(e, t); setState(e, 'windup'); }
         else if (d > ai.batonRange) chase(w, e, t, def.speed, dt);
       }

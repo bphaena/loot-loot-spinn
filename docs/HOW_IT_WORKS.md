@@ -1,6 +1,6 @@
 # LOOT LOOT SPINN — how the current game works
 
-A full description of the game as it stands after the second round of owner changes (dash, parry, two weapon slots, eight guns, slot-machine locks, four bosses in sealed boss rooms): what the player does, every rule and number behind it, how the art and sound are made, and how the code is put together.
+A full description of the game as it stands on the beta link (three characters, endless mode, dash, parry, two weapon slots, eight guns, slot-machine locks, four bosses in sealed boss rooms): what the player does, every rule and number behind it, how the art and sound are made, and how the code is put together.
 
 Every number below is a tuning value that lives in `src/data/`. Any of them can be changed on request.
 
@@ -30,6 +30,10 @@ A tile is 48 pixels and the screen shows about 27 x 15 tiles, so the biggest flo
 **Enemies are finite.** Every enemy a floor will ever have is placed when the floor is built. Nothing respawns. The number left is shown under the minimap. You do not have to kill them all, only clear the boss room.
 
 **The rest floor (5)** has a cashier, a gear slot machine and a blackjack table. **The Ballers Club (10)** is the end-game hub: a cashier, four gear slot machines and two blackjack tables. Stay as long as you like, then use the **CASH OUT** door at the top to finish the run and see the win screen.
+
+**Endless mode.** The Ballers Club elevator asks you to choose: **cash out** (you win, the run ends) or **keep climbing**. Climbing starts floor 11, and the same ten floors repeat (fights, rest floor on 15, fights, another Ballers Club on 20, and so on forever). Each time round, every enemy and boss is **8 levels higher** and loot rolls are 50% luckier. You keep your guns, chips and health. The end screen shows the highest floor you reached.
+
+**Three characters.** The title screen asks who you are playing: Kenny, Slick or Jimmy (section 2). "Run again" keeps the same character; the end screen also has "pick a different character".
 
 You start with **500 chips** and a **Grey Pistol**. Dying shows the "YOU BUSTED" screen. Both end screens have a Run Again button. Every run has new random map layouts. Nothing is saved between runs.
 
@@ -73,8 +77,25 @@ Each kill:
 - heals **2 health**, and
 - adds one **boost stack** for 4 seconds (up to 3 stacks; a new kill refreshes the timer). At 3 stacks you have **+20% move speed and +25% fire rate**; fewer stacks give a proportional share. When the timer runs out all stacks are lost.
 
-### Kenny's class power
-For **3 seconds after any kill, every hit Kenny lands is a "jackpot hit"**: a guaranteed critical for 2.5x damage, shown as a gold "777" number with its own sound, and a gold aura around Kenny. This applies to bullets and thrown chips. Chaining kills keeps the window open.
+### Kenny — Gambler
+For **3 seconds after any kill, every hit Kenny lands is a "jackpot hit"**: a guaranteed critical for 2.5x damage, shown as a gold "777" number with its own sound, and a gold aura around Kenny. This applies to bullets and thrown chips. Chaining kills keeps the window open. He gets extra loot from the Speed Dealer.
+
+### Slick — Counter: Focus
+Slick has **Focus** instead of the normal parry.
+
+- **Space** puts up a gold ring around him, a bit wider than a parry, for **4 seconds**. Every enemy shot that touches it is **absorbed** (not sent back) and adds 1 to his **count**, up to 40. A melee hit or a shockwave that lands during Focus is blocked like a parry (the attacker is stunned and hit back) and adds 3. Purple attacks still cannot be blocked.
+- **Hold F to charge a burst**, then let go: an explosion around him (190 pixels). Each count spent does 90% of one shot from the gun in his hands (at least 10).
+- **Hold G to charge a heal**, then let go: 1.5 health per count spent.
+- A full charge takes 1 second and spends the whole count. Letting go early spends that share: **half a charge spends half the count for half the effect**.
+- **The costs.** After a Focus that caught something he waits 1.2 seconds. After one that caught **nothing** he waits **5 seconds**. Each use on the same floor lasts 0.3 seconds less than the one before (4.0, 3.7, 3.4 ... down to 1.2). And every **8th use on a floor**, three **security guards** appear nearby and chase him without ever giving up. The HEAT pips at the bottom of the screen count toward it. A new floor resets all of this.
+- His count carries over between floors. He gets extra loot from the Pit Boss.
+
+### Jimmy — Addict: buzz
+- **Every kill adds 1 buzz.** Each point of buzz is +1.2% damage, +0.5% fire rate and +0.3% move speed, and it does not wear off.
+- **The cap is the floor.** He can never hold more buzz than the number of enemies the floor started with (shown as "BUZZ 18 / 60"). Buzz above the next floor's cap is trimmed when he arrives.
+- **The craving clock** gives him **20 seconds** to get a kill; every kill refills it. It **stops while a menu is open**, runs at about a third speed during a boss fight, and is off on the rest floor and the Ballers Club. It does **not** stop in a bathroom or on a cleared floor.
+- **Withdrawal.** If the clock runs out he loses **half his buzz**, moves 30% slower, deals 40% less damage and takes 50% more, until his next kill. A rest floor also ends it.
+- He has the normal parry. He gets extra loot from Big Pharma.
 
 ---
 
@@ -333,7 +354,7 @@ It is a side game for now: it only moves chips. It is not yet connected to floor
 
 ## 13. Screen and controls
 
-**Controls:** WASD or arrow keys move. Mouse aims. Left click shoots (hold to charge the Neon Rail). R reloads. **Shift dashes. Space parries. Q switches gun.** Right click throws a chip; hold to wind up. The mouse wheel or C picks the chip. E uses things and closes menus. **Esc, P or Tab pauses** and shows both your guns and the controls (Esc closes a menu first if one is open). M mutes. At the gear slot machine: F spins, 1-6 lock reels, 7 8 9 0 lock lines. At the cashier: 1/2/3 buy. At a blackjack table: F deal, 1 hit, 2 stand, 3 double, Z/X change the bet. The game also pauses by itself if you click away from it.
+**Controls:** WASD or arrow keys move. Mouse aims. Left click shoots (hold to charge the Neon Rail). R reloads. **Shift dashes. Space parries (Slick: Focus). Q switches gun.** Slick only: hold F to charge a burst, hold G to charge a heal. Right click throws a chip; hold to wind up. The mouse wheel or C picks the chip. E uses things and closes menus. **Esc, P or Tab pauses** and shows both your guns and the controls (Esc closes a menu first if one is open). M mutes. At the gear slot machine: F spins, 1-6 lock reels, 7 8 9 0 lock lines. At the cashier: 1/2/3 buy. At a blackjack table: F deal, 1 hit, 2 stand, 3 double, Z/X change the bet. At the Ballers Club elevator: 1 cash out, 2 keep climbing. On the title screen: 1/2/3 or a click picks the character. The game also pauses by itself if you click away from it.
 
 **On screen:**
 - Top left: health bar, chip count, kill-boost stacks and timer, "SAFE ROOM" notice, SLOWED / WEAKENED timers, and the Speed Dealer's chip-drain warning.
@@ -393,7 +414,7 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 57 automated rule checks: starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
+- `npm test` — 66 automated rule checks: endless mode, Slick's Focus (absorbing, the miss penalty, shrinking, security, burst and heal), Jimmy's buzz, cap and withdrawal, starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — plays every floor in an invisible browser, fails on any error, and saves screenshots.
 
@@ -409,4 +430,4 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 
 ## 16. Designed but not in the game yet
 
-Slick and Jimmy, plinko, game-themed floors and their clear buffs, paying by holding items, feeding machines for better loot, bachelorette parties and Fremont performers, co-op, the online multiplayer hub and the #1-player all-gear wager, other sin industries, and the full art and sound pass. (Jumping, fall damage and the teammate jump boost were removed from the design by the owner.) See `docs/CHECKLIST.md` for the status of each design item and `docs/DECISIONS.md` for every judgment call made so far.
+Plinko, weapons made of parts, side rooms behind doors, game-themed floors and their clear buffs, paying by holding items, feeding machines for better loot, bachelorette parties and Fremont performers, co-op, the online multiplayer hub and the #1-player all-gear wager, other sin industries, and the full art and sound pass. (Jumping, fall damage and the teammate jump boost were removed from the design by the owner.) See `docs/CHECKLIST.md` for the status of each design item and `docs/DECISIONS.md` for every judgment call made so far.

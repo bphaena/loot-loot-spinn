@@ -21,8 +21,8 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D12 | Casino people, levels, random spawns, distinct behaviour | done | Changed by owner: enemies are placed randomly but are finite, nothing respawns |
 | D13 | Enemy roster | in progress | Old Timer, Drunk, Card Shark, Cocktail Waitress, High Roller, bachelor party + Groom, Security done. Bachelorettes + bride, Fremont performers, more: Milestone 5 |
 | D14 | Kenny — Gambler | done | Default Q2 |
-| D15 | Slick — Counter | not started | Ability decided by owner: Focus (absorb shots, spend them on a burst or a heal). Update A, next |
-| D16 | Jimmy — Addict | not started | Ability decided by owner: endless kill stacks, withdrawal if he stops killing. Update A, next |
+| D15 | Slick — Counter | done (beta) | Focus: absorb shots into a count, spend on a burst or a heal; shrinking duration, miss penalty, security on overuse |
+| D16 | Jimmy — Addict | done (beta) | Buzz from kills capped by the floor; craving clock and withdrawal |
 | D17 | Kill reward: health + speed/fire-rate boost | done | |
 | D18 | Teammate jump boost, 50% fall damage reduction | removed by owner | 2026-12-17: jump replaced by parry; jumping, fall damage and the jump boost are out of the design |
 | D19 | Feed the machines for better loot | not started | Milestone 4 |
@@ -94,10 +94,10 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 
 | # | Idea | Update | Status |
 |---|---|---|---|
-| N1 | Endless mode after floor 10 | A | not started |
-| N2 | Character select | A | not started |
-| N3 | Slick: Focus | A | not started |
-| N4 | Jimmy: endless stacks and withdrawal | A | not started |
+| N1 | Endless mode after floor 10 | A | done (beta; not yet released to the main game) |
+| N2 | Character select | A | done (beta; not yet released to the main game) |
+| N3 | Slick: Focus | A | done (beta; not yet released to the main game) |
+| N4 | Jimmy: endless stacks and withdrawal | A | done (beta; not yet released to the main game) |
 | N5 | Open casino floor with doors into side rooms (game-themed, boss, later puzzle) and loot around the map | B | not started (boss rooms already work this way) |
 | N6 | Weapons made of 3-5 parts and up to 2 attachments; per-part locks; bonus for an unlocked spin | C | not started |
 | N7 | Rare parts that change how a gun behaves; ammo types | C | not started |

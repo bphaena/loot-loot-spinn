@@ -91,6 +91,7 @@ function botInput(w: World, bot: Bot): InputCmd {
   // grab a better gun if one is lying right here
   const gun = w.pickups.find((k) => k.kind === 'gear' && d(k) < 44 && k.gear!.rarity > p.weapon.rarity);
   cmd.interact = (!!el.open && d(el) < 80 && !p.menu) || (!!gun && !fighting);
+  if (p.menu?.kind === 'elevator') cmd.actions = [{ type: 'elevator', choice: 'cashOut' }];
   return cmd;
 }
 

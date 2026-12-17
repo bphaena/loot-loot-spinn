@@ -3,13 +3,15 @@
 
 import Phaser from 'phaser';
 import { assetImage, createAssets, playSound, toggleMute } from '../assets/loader';
-import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, KILL_REWARD, PARRY, TILE } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, JIMMY, KILL_REWARD, PARRY, SLICK, TILE } from '../data/balance';
+import { CLASSES } from '../data/classes';
 import { ENEMIES } from '../data/enemies';
 import { THEMES } from '../data/floors';
 import { RARITIES, RARITY_CHIPPY } from '../data/rarities';
 import { GEAR_TUNING, STAT_LINES, TRAITS, TRAIT_IDS, WEAPON_BASES } from '../data/weapons';
 import { currentBet, handValue } from '../sim/blackjack';
 import { effectiveStats, featureChance, gearName, lockCount, spinCost } from '../sim/gear';
+import { parryRadius } from '../sim/core';
 import { chipIdxForValue, createWorld, enterFloor, interactTarget, repairCost, step, STEP } from '../sim/sim';
 import { T_BATH, T_BOSS, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
 import type { EndData } from './EndScene';
@@ -54,18 +56,24 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('Game'); }
 
+  private classId = 'kenny';
+  init(data: { classId?: string }) {
+    // the character picked on the title screen; "run again" keeps the same one
+    if (data?.classId && CLASSES[data.classId]?.playable) this.classId = data.classId;
+  }
+
   create() {
     createAssets(this);
     this.enemyV = new Map(); this.playerV = new Map(); this.projV = new Map(); this.pickV = new Map(); this.propV = new Map();
     this.floorImg = undefined; this.acc = 0; this.ended = false; this.actions = []; this.snapCamera = true; this.paused = false; this.hitstop = 0;
     this.floorG = this.add.graphics().setDepth(0.8);
     this.cameras.main.setBackgroundColor('#0b0710');
-    this.world = createWorld((Math.random() * 2 ** 31) | 0);
+    this.world = createWorld((Math.random() * 2 ** 31) | 0, [this.classId]);
     this.hud = new Ui(this, 100000, 0);
     this.wui = new Ui(this, 90000, 1);
     this.miniImg = undefined; this.miniTex = undefined;
     this.miniG = this.add.graphics().setDepth(100000.7).setScrollFactor(0);
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,F,G') as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.keyboard!.addCapture('TAB,SPACE');
     this.input.mouse?.disableContextMenu();
     // one-shot key presses (listening to the key event itself means even a very quick tap is never missed)
@@ -77,16 +85,16 @@ export class GameScene extends Phaser.Scene {
     press('Q', () => { this.edges.switchWeapon = true; });
     press('C', () => { this.edges.chipNext = true; });
     // menu keys do different things depending on which menu is open
-    const menuKey = (slot: Action | null, cashier: Action | null, blackjack: Action | null) => () => {
+    const menuKey = (slot: Action | null, cashier: Action | null, blackjack: Action | null, elevator: Action | null = null) => () => {
       const kind = this.me.menu?.kind;
-      const a = kind === 'slot' ? slot : kind === 'cashier' ? cashier : kind === 'blackjack' ? blackjack : null;
+      const a = kind === 'slot' ? slot : kind === 'cashier' ? cashier : kind === 'blackjack' ? blackjack : kind === 'elevator' ? elevator : null;
       if (a) this.actions.push(a);
     };
     const lockSlot = (index: number): Action => ({ type: 'lock', what: 'slot', index });
     const lockLine = (index: number): Action => ({ type: 'lock', what: 'line', index });
     press('F', menuKey({ type: 'spin' }, null, { type: 'blackjack', move: 'deal' }));
-    press('ONE', menuKey(lockSlot(0), { type: 'buy', item: 'health' }, { type: 'blackjack', move: 'hit' }));
-    press('TWO', menuKey(lockSlot(1), { type: 'buy', item: 'ammo' }, { type: 'blackjack', move: 'stand' }));
+    press('ONE', menuKey(lockSlot(0), { type: 'buy', item: 'health' }, { type: 'blackjack', move: 'hit' }, { type: 'elevator', choice: 'cashOut' }));
+    press('TWO', menuKey(lockSlot(1), { type: 'buy', item: 'ammo' }, { type: 'blackjack', move: 'stand' }, { type: 'elevator', choice: 'climb' }));
     press('THREE', menuKey(lockSlot(2), { type: 'buy', item: 'repair' }, { type: 'blackjack', move: 'double' }));
     press('FOUR', menuKey(lockSlot(3), null, null));
     press('FIVE', menuKey(lockSlot(4), null, null));
@@ -109,6 +117,7 @@ export class GameScene extends Phaser.Scene {
     hook.world = () => this.world;
     hook.enterFloor = (i: number) => enterFloor(this.world, i);
     hook.paused = () => this.paused;
+    hook.start = (classId: string) => { const m = this.game.scene; m.stop('End'); m.stop('Title'); m.start('Game', { classId }); };
   }
 
   private get me(): Player { return this.world.players[this.localId]; }
@@ -159,7 +168,7 @@ export class GameScene extends Phaser.Scene {
       this.ended = true;
       const p = this.me;
       const data: EndData = {
-        won: w.status === 'won', floor: w.floor.def.title, kills: w.stats.kills, chips: p.chips, jackpots: w.stats.jackpots,
+        won: w.status === 'won', floor: w.floor.def.title, floorNumber: w.floorIndex + 1, classId: p.classId, kills: w.stats.kills, chips: p.chips, jackpots: w.stats.jackpots,
         spins: w.stats.spins, features: w.stats.features, hands: w.stats.hands, weapon: gearName(p.weapon), time: w.time,
       };
       this.scene.start('End', data);
@@ -181,6 +190,7 @@ export class GameScene extends Phaser.Scene {
       moveY: (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0),
       aimX: wp.x, aimY: wp.y + 16,
       fire: down, throwHeld: ptr.rightButtonDown(),
+      burstHeld: k.F.isDown, healHeld: k.G.isDown,
       ...this.edges, actions: this.actions,
     };
   }
@@ -258,6 +268,23 @@ export class GameScene extends Phaser.Scene {
         this.float(ev.x, ev.y - 50, ev.melee ? 'PARRY! STUNNED' : 'PARRY!', '#5af0ff', 26, 900);
         cam.shake(110, 0.006); cam.flash(90, 140, 240, 255);
         this.burst(ev.x, ev.y - 14, 0x5af0ff, 10, 260); this.burst(ev.x, ev.y - 14, 0xffffff, 6, 180);
+        break;
+      case 'absorb':
+        playSound(this, 'pickup'); this.burst(ev.x, ev.y, 0xffd23e, 3, 120);
+        break;
+      case 'focus':
+        if (ev.missed) { playSound(this, 'deny'); this.float(ev.x, ev.y - 50, 'NOTHING CAUGHT — long cooldown', '#ff8a8a', 14, 900); }
+        break;
+      case 'spend':
+        if (ev.kind === 'heal') { playSound(this, 'buy'); this.float(ev.x, ev.y - 50, `+${ev.amount} HP`, '#35d455', 24, 900); this.burst(ev.x, ev.y - 14, 0x35d455, 12, 200); }
+        else this.float(ev.x, ev.y - 60, `BURST ${ev.amount}`, '#ff8a3a', 22, 900);
+        break;
+      case 'withdrawal':
+        playSound(this, 'lose'); cam.shake(260, 0.008);
+        this.say('WITHDRAWAL', 'Half your buzz is gone. Get a kill!', '#ff5a5a', 2.5);
+        break;
+      case 'security':
+        playSound(this, 'deny'); this.burst(ev.x, ev.y, 0xff5a5a, 10, 220);
         break;
       case 'explosion': {
         playSound(this, 'explosion'); cam.shake(140, 0.007);
@@ -406,7 +433,7 @@ export class GameScene extends Phaser.Scene {
       const left = Math.cos(p.aim) < 0;
       const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(time / 70) % 2 === 0;
       v.spr.setTexture(`char_${p.classId}_${frame}`).setPosition(p.x, p.y + 8).setDepth(p.y).setFlipX(left).setVisible(!p.dead).setAlpha(blink ? 0.45 : 1);
-      this.flash(v.spr, p.hurtT > 0.12, p.slowT > 0 ? 0x9ab4ff : p.weakT > 0 ? 0xd0a0ff : 0xffffff);
+      this.flash(v.spr, p.hurtT > 0.12, p.withdrawal ? 0x9a9aa8 : p.slowT > 0 ? 0x9ab4ff : p.weakT > 0 ? 0xd0a0ff : 0xffffff);
       v.spr.setRotation(p.dashT > 0 ? (p.dashX >= 0 ? 0.35 : -0.35) : 0);
       if (p.dashT > 0 && !p.dead) {
         // a fading trail behind the dash
@@ -422,11 +449,28 @@ export class GameScene extends Phaser.Scene {
       v.glow!.setPosition(gx, gy).setDepth(p.y - 2).setVisible(!p.dead && look.glow !== null).setTint(look.glow ?? 0xffffff).setScale(1 + Math.sin(time / 200) * 0.15).setAlpha(0.8 * look.soft);
       if (p.dead) return;
       const g = this.wui.g;
-      if (p.parryT > 0) {
+      const pr = parryRadius(p);
+      if (p.parryT > 0 && p.classId === 'slick') {
+        // Focus: a gold ring that thins out as it runs down
+        const left = p.parryT / Math.max(0.01, p.focusMax);
+        g.fillStyle(0xffd23e, 0.08).fillCircle(p.x, p.y - 12, pr);
+        g.lineStyle(2 + left * 5, 0xffd23e, 0.9).strokeCircle(p.x, p.y - 12, pr - 2);
+        g.lineStyle(2, 0xffffff, 0.5 + Math.sin(time / 60) * 0.3).strokeCircle(p.x, p.y - 12, pr - 10);
+        g.lineStyle(4, 0xffffff, 0.9).beginPath().arc(p.x, p.y - 12, pr + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left).strokePath();
+      } else if (p.parryT > 0) {
         // the parry is "up": a bright ring
         g.lineStyle(5, 0xffffff, 0.95).strokeCircle(p.x, p.y - 12, PARRY.radius - 8);
         g.lineStyle(3, 0x5af0ff, 0.8).strokeCircle(p.x, p.y - 12, PARRY.radius - 2);
-      } else if (p.parryFlash > 0) g.lineStyle(6, 0x5af0ff, p.parryFlash * 3).strokeCircle(p.x, p.y - 12, PARRY.radius + (0.3 - p.parryFlash) * 160);
+      } else if (p.parryFlash > 0 && p.classId === 'slick') g.lineStyle(4, 0xffd23e, p.parryFlash * 3).strokeCircle(p.x, p.y - 12, pr + 4);
+      else if (p.parryFlash > 0) g.lineStyle(6, 0x5af0ff, p.parryFlash * 3).strokeCircle(p.x, p.y - 12, PARRY.radius + (0.3 - p.parryFlash) * 160);
+      if (p.abilityT > 0) {
+        // Slick charging a burst (red, grows to its real size) or a heal (green)
+        const k = p.abilityT / SLICK.chargeTime, burst = p.abilityKind === 'burst', col = burst ? 0xff5a3a : 0x35d455;
+        if (burst) { g.fillStyle(col, 0.1).fillCircle(p.x, p.y - 6, SLICK.burstRadius * k); g.lineStyle(3, col, 0.8).strokeCircle(p.x, p.y - 6, SLICK.burstRadius * k); g.lineStyle(1, col, 0.35).strokeCircle(p.x, p.y - 6, SLICK.burstRadius); }
+        else g.lineStyle(6, col, 0.85).beginPath().arc(p.x, p.y - 12, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k).strokePath();
+        this.wui.text(p.x, p.y - 74, `${burst ? 'BURST' : 'HEAL'} ${Math.round(k * 100)}%`, 13, css(col), 0.5, 1);
+      }
+      if (p.classId === 'jimmy' && p.withdrawal) this.wui.text(p.x, p.y - 74, 'WITHDRAWAL', 13, Math.floor(time / 160) % 2 ? '#ff5a5a' : '#c8b8e0', 0.5, 1);
       if (p.slowT > 0) this.wui.text(p.x, p.y - 74, 'SLOWED', 12, '#9ab4ff', 0.5, 1);
       if (p.weakT > 0) this.wui.text(p.x, p.y - (p.slowT > 0 ? 88 : 74), 'WEAKENED', 12, '#d0a0ff', 0.5, 1);
       const charge = WEAPON_BASES[p.weapon.baseId].charge;
@@ -588,6 +632,7 @@ export class GameScene extends Phaser.Scene {
       if (p.kind === 'elevator') {
         v.spr.setTexture(p.open ? 'prop_elevator_open' : 'prop_elevator_closed');
         this.wui.text(p.x, p.y + 30, !p.open ? 'LOCKED' : this.world.floor.def.kind === 'club' ? '$ CASH OUT $' : '▲ UP ▲', 14, p.open ? '#35d455' : '#ff5a5a', 0.5, 0, p.open ? 0.7 + Math.sin(time / 150) * 0.3 : 0.8);
+        if (p.open && this.world.floor.def.kind === 'club') this.wui.text(p.x, p.y + 48, 'or KEEP CLIMBING ▲', 12, '#ffd23e', 0.5, 0);
       } else if (p.kind === 'slot') {
         const spinning = (p.spinT ?? 0) > 0;
         v.glow!.setAlpha(spinning ? 0.9 : 0.35 + Math.sin(time / 300 + p.id) * 0.15).setTint(spinning ? [0xffd23e, 0xff5ad1, 0x2ee6d6][Math.floor(time / 90) % 3] : 0xffd23e);
@@ -618,6 +663,19 @@ export class GameScene extends Phaser.Scene {
       u.text(24, ly, `KILL BOOST x${p.boostStacks}  +speed +fire rate`, 14, '#5af0ff');
       u.bar(24, ly + 22, 200, 4, p.boostT / KILL_REWARD.boostTime, 0x5af0ff);
       ly += 44;
+    }
+    if (p.classId === 'jimmy') {
+      // buzz, and the craving clock
+      const cap = Math.max(p.buzz, w.floor.enemyTotal), fight = w.floor.def.kind === 'fight';
+      u.text(24, ly, `BUZZ ${p.buzz}${fight ? ' / ' + cap : ''}   +${Math.round(p.buzz * JIMMY.damagePerBuzz * 100)}% damage  +${Math.round(p.buzz * JIMMY.fireRatePerBuzz * 100)}% fire rate  +${Math.round(p.buzz * JIMMY.speedPerBuzz * 100)}% speed`, 14, '#9aff6a');
+      ly += 22;
+      if (p.withdrawal) { u.text(24, ly, 'WITHDRAWAL — slow, weak and fragile until your next kill', 14, Math.floor(time / 160) % 2 ? '#ff5a5a' : '#ffffff'); ly += 22; }
+      else if (fight) {
+        const k = p.cravingT / JIMMY.cravingTime, low = p.cravingT < 6;
+        u.bar(24, ly + 4, 200, 8, k, low ? (Math.floor(time / 120) % 2 ? 0xff3b3b : 0xffd23e) : 0x9aff6a);
+        u.text(236, ly + 8, `next kill within ${p.cravingT.toFixed(0)}s${w.floor.bossAwake && !w.floor.objectiveDone ? '  (slowed: boss fight)' : p.menu ? '  (paused: menu)' : ''}`, 12, low ? '#ff8a8a' : '#c8b8e0', 0, 0.5);
+        ly += 22;
+      } else { u.text(24, ly, 'No cravings on this floor. Relax.', 12, '#c8b8e0'); ly += 20; }
     }
     if (p.inSafeRoom) { u.text(24, ly, 'SAFE ROOM — nothing can hurt you in here', 14, '#35d455'); ly += 22; }
     if (p.slowT > 0) { u.text(24, ly, `SLOWED ${p.slowT.toFixed(1)}s`, 14, '#9ab4ff'); ly += 20; }
@@ -669,7 +727,21 @@ export class GameScene extends Phaser.Scene {
       u.text(x + 55, H - 46, label, 12, readyNow ? css(color) : '#7a6a90', 0.5, 0.5);
     };
     pip(470, 'SHIFT  dash', p.dashCd, DASH.cooldown, 0x5af0ff);
-    pip(700, 'SPACE  parry', p.parryCd, PARRY.window + PARRY.cooldown, 0xffffff);
+    if (p.classId === 'slick') {
+      if (p.focusOn) { u.bar(700, H - 30, 110, 8, p.parryT / Math.max(0.01, p.focusMax), 0xffd23e); u.text(755, H - 46, `FOCUS  ${p.parryT.toFixed(1)}s`, 12, '#ffd23e', 0.5, 0.5); }
+      else pip(700, 'SPACE  focus', p.parryCd, p.parryCdMax, 0xffd23e);
+      // the count, and how to spend it
+      const has = p.count > 0;
+      u.text(640, H - 96, `COUNT ${p.count} / ${SLICK.maxCount}`, 20, has ? '#ffd23e' : '#7a6a90', 0.5, 0.5);
+      u.bar(540, H - 80, 200, 6, p.count / SLICK.maxCount, 0xffd23e);
+      u.text(640, H - 64, 'hold F: burst      hold G: heal', 12, has ? '#ffffff' : '#7a6a90', 0.5, 0.5);
+      if (w.floor.def.kind === 'fight') {
+        const heat = p.focusUses % SLICK.heatLimit, hot = heat >= SLICK.heatLimit - 2;
+        u.text(830, H - 46, 'HEAT', 12, hot ? '#ff5a5a' : '#c8b8e0', 0, 0.5);
+        for (let i = 0; i < SLICK.heatLimit; i++) u.rect(830 + i * 9, H - 32, 7, 10, i < heat ? (hot ? 0xff3b3b : 0xffa23e) : 0x2a2030);
+        u.text(830, H - 14, `next focus lasts ${Math.max(SLICK.focusMinTime, SLICK.focusTime - SLICK.focusShrink * p.focusUses).toFixed(1)}s`, 11, '#c8b8e0', 0, 0.5);
+      }
+    } else pip(700, 'SPACE  parry', p.parryCd, p.parryCdMax, 0xffffff);
 
     // chip selector
     u.text(W - 24, H - 96, 'RIGHT CLICK: throw chip   WHEEL / C: pick chip', 12, '#c8b8e0', 1, 0);
@@ -697,6 +769,7 @@ export class GameScene extends Phaser.Scene {
     if (p.menu?.kind === 'slot') this.drawSlotMenu(time, dt);
     else if (p.menu?.kind === 'cashier') this.drawCashierMenu();
     else if (p.menu?.kind === 'blackjack') this.drawBlackjackMenu();
+    else if (p.menu?.kind === 'elevator') this.drawElevatorMenu();
     else if (!p.dead) {
       const t = interactTarget(w, p);
       if (t) u.text(640, H - 150, `[E] ${t.label}`, t.gearPickupId !== undefined ? 16 : 22, '#ffffff', 0.5, 0.5);
@@ -762,12 +835,18 @@ export class GameScene extends Phaser.Scene {
     u.text(cx + 14, 114, 'CONTROLS', 12, '#c8b8e0');
     const rows: [string, string][] = [
       ['W A S D', 'move'], ['Mouse', 'aim'], ['Left click', 'shoot (hold to charge the Neon Rail)'], ['R', 'reload'],
-      ['Shift', 'dash — you cannot be hurt mid-dash'], ['Space', 'parry — press just before a hit lands'], ['Q', 'switch gun'],
+      ['Shift', 'dash — you cannot be hurt mid-dash'],
+      ...(p.classId === 'slick' ? [['Space', 'FOCUS — a ring that soaks up shots'], ['Hold F / G', 'spend your count: burst / heal']] as [string, string][] : [['Space', 'parry — press just before a hit lands']] as [string, string][]),
+      ['Q', 'switch gun'],
       ['Right click', 'throw a chip (hold to wind up)'], ['Wheel / C', 'pick which chip'], ['E', 'use / pick up'],
       ['Esc / P / Tab', 'pause, and see your guns'], ['M', 'sound on / off'],
     ];
     rows.forEach(([k, v], i) => { u.text(cx + 14, 140 + i * 26, k, 13, '#5af0ff'); u.text(cx + 130, 140 + i * 26, v, 12, '#ffffff'); });
-    u.text(cx + 14, 464, 'PARRY sends shots back 5x harder and stuns\nanyone who swings at you. Purple attacks\ncannot be parried: dash instead.', 12, '#ffd23e');
+    const tip = p.classId === 'slick' ? 'FOCUS lasts up to 4 seconds but gets shorter\neach use on a floor, and a miss means a long\nwait. Overuse it and security comes for you.'
+      : p.classId === 'jimmy' ? 'Every kill adds BUZZ. Go too long without a\nkill and WITHDRAWAL hits: half your buzz gone,\nand you are weak until the next kill.'
+      : 'PARRY sends shots back 5x harder and stuns\nanyone who swings at you. Purple attacks\ncannot be parried: dash instead.';
+    u.text(cx + 14, 470, tip, 12, '#ffd23e');
+    u.text(640, 560, `${CLASSES[p.classId].name} — ${CLASSES[p.classId].className}: ${CLASSES[p.classId].blurb}`, 14, '#ffffff', 0.5, 0.5);
   }
 
   private edgeArrow(wx: number, wy: number, label: string, color: number) {
@@ -923,6 +1002,19 @@ export class GameScene extends Phaser.Scene {
     }
     u.text(640, Y + PH - 50, `You have ${p.chips} chips`, 16, '#ffd23e', 0.5, 0.5);
     u.text(640, Y + PH - 22, '[E] leave the table (walking away mid-hand counts as standing)', 12, '#c8b8e0', 0.5, 0.5);
+  }
+
+  /** The Ballers Club elevator: end the run here, or carry on into endless mode. */
+  private drawElevatorMenu() {
+    const u = this.hud, w = this.world;
+    const X = 340, Y = 210, PW = 600, PH = 270;
+    u.panel(X, Y, PW, PH, 0xffd23e);
+    u.text(640, Y + 30, 'THE ELEVATOR', 24, '#ffd23e', 0.5, 0.5);
+    u.text(640, Y + 62, `You are on floor ${w.floorIndex + 1}. The house always has more floors.`, 14, '#c8b8e0', 0.5, 0.5);
+    if (u.button(X + 40, Y + 90, PW - 80, 48, '[1] CASH OUT — end the run a winner', true, 0x35d455)) this.actions.push({ type: 'elevator', choice: 'cashOut' });
+    if (u.button(X + 40, Y + 152, PW - 80, 48, `[2] KEEP CLIMBING — floor ${w.floorIndex + 2}, everything stronger`, true, 0xff5a5a)) this.actions.push({ type: 'elevator', choice: 'climb' });
+    u.text(640, Y + 222, 'Climbing keeps your guns, chips and health. Enemies get tougher every ten floors.', 12, '#c8b8e0', 0.5, 0.5);
+    u.text(640, Y + PH - 16, '[E] close', 12, '#c8b8e0', 0.5, 0.5);
   }
 
   private drawCashierMenu() {

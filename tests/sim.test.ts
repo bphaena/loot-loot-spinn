@@ -1,17 +1,17 @@
 // Automated checks of the game rules for Milestone 1. Run with: npm test
 import { describe, expect, it } from 'vitest';
-import { BLACKJACK, CASHIER, CHIP_DENOMS, DASH, KENNY, PARRY, PLAYER, POPULATION, TILE } from '../src/data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, DASH, ENDLESS, JIMMY, KENNY, PARRY, PLAYER, POPULATION, SLICK, TILE } from '../src/data/balance';
 import { ENEMIES } from '../src/data/enemies';
 import { RUN_FLOORS } from '../src/data/floors';
 import { RARITIES } from '../src/data/rarities';
 import { GEAR_TUNING, WEAPON_BASES } from '../src/data/weapons';
-import { hurtEnemy, rngOf } from '../src/sim/core';
+import { hurtEnemy, killEnemy, rngOf, spawnProjectile } from '../src/sim/core';
 import { spawnEnemy } from '../src/sim/enemies';
 import { applySpin, effectiveStats, makeGear, rollGear, rollSpin, spinCost, toggleLock } from '../src/sim/gear';
 import { blackjackMove, handValue } from '../src/sim/blackjack';
 import { center, inBossRoom, tileAt, tileHeight } from '../src/sim/map';
 import { createWorld, enterFloor, step, STEP } from '../src/sim/sim';
-import { emptyInput, T_SOLID, T_TABLE, type InputCmd, type World } from '../src/sim/types';
+import { emptyInput, T_SOLID, T_TABLE, type InputCmd, type Player, type World } from '../src/sim/types';
 
 function run(w: World, seconds: number, input: (t: number) => Partial<InputCmd> = () => ({})) {
   const n = Math.round(seconds / STEP);
@@ -511,7 +511,180 @@ describe('run structure', () => {
     expect(el.open).toBe(true);
     p.x = el.x; p.y = el.y + TILE;
     run(w, 0.02, () => ({ interact: true }));
+    // the elevator asks: cash out, or keep climbing
+    expect(p.menu?.kind).toBe('elevator');
+    expect(w.status).toBe('playing');
+    run(w, 0.02, () => ({ actions: [{ type: 'elevator', choice: 'cashOut' }] }));
     expect(w.status).toBe('won');
+  });
+});
+
+describe('endless mode', () => {
+  it('from the Ballers Club you can keep climbing: the ten floors repeat with everything 8 levels higher', () => {
+    const w = createWorld(2);
+    enterFloor(w, CLUB);
+    const p = w.players[0];
+    p.chips = 1234;
+    const gun = p.weapon;
+    const el = w.floor.props.find((q) => q.kind === 'elevator')!;
+    p.x = el.x; p.y = el.y + TILE;
+    run(w, 0.02, () => ({ interact: true }));
+    run(w, 0.02, () => ({ actions: [{ type: 'elevator', choice: 'climb' }] }));
+    expect(w.status).toBe('playing');
+    expect(w.floorIndex).toBe(10);
+    expect(w.floor.def.kind).toBe('fight');
+    expect(w.floor.def.boss).toBe('groom');
+    expect(w.floor.def.level).toBe(RUN_FLOORS[0].level! + ENDLESS.levelsPerLap);
+    expect(w.floor.def.title).toContain('Floor 11');
+    expect(p.chips).toBe(1234);
+    expect(p.weapon).toBe(gun);
+    const boss = w.enemies.find((e) => e.type === 'groom')!;
+    expect(boss.level).toBe(1 + ENDLESS.levelsPerLap);
+    // and it keeps going: floor 15 is a rest floor, 20 another Ballers Club, 21 another lap up
+    enterFloor(w, 14); expect(w.floor.def.kind).toBe('rest');
+    enterFloor(w, 19); expect(w.floor.def.kind).toBe('club');
+    enterFloor(w, 20); expect(w.floor.def.level).toBe(RUN_FLOORS[0].level! + 2 * ENDLESS.levelsPerLap);
+  });
+});
+
+describe('Slick (D15) — Focus', () => {
+  const slick = () => { const w = createWorld(5, ['slick']); const p = w.players[0]; w.enemies.length = 0; return { w, p }; };
+  const shootAt = (w: World, p: Player, n: number) => {
+    for (let i = 0; i < n; i++) spawnProjectile(w, { kind: 'coin', x: p.x + 90 + i * 14, y: p.y, vx: -260, vy: 0, damage: 10 });
+  };
+  it('Space puts up a ring for 4 seconds that soaks shots into his count instead of sending them back', () => {
+    const { w, p } = slick();
+    run(w, 0.02, () => ({ parry: true }));
+    expect(p.parryT).toBeGreaterThan(3.9);
+    shootAt(w, p, 5);
+    run(w, 1);
+    expect(p.count).toBe(5);
+    expect(p.hp).toBe(p.maxHp);
+    expect(w.projectiles.length).toBe(0); // absorbed, not reflected
+    expect(p.parryT).toBeGreaterThan(2.5); // still up
+  });
+  it('a Focus that catches nothing costs a much longer wait than one that catches something', () => {
+    const a = slick();
+    run(a.w, 0.02, () => ({ parry: true }));
+    run(a.w, SLICK.focusTime + 0.1);
+    expect(a.p.parryCd).toBeGreaterThan(SLICK.missCooldown - 0.3);
+    const b = slick();
+    run(b.w, 0.02, () => ({ parry: true }));
+    shootAt(b.w, b.p, 1);
+    run(b.w, SLICK.focusTime + 0.1);
+    expect(b.p.parryCd).toBeLessThan(SLICK.cooldown);
+    expect(SLICK.missCooldown).toBeGreaterThan(PARRY.cooldown * 4);
+  });
+  it('each use on a floor lasts less, and overusing it brings three guards who never give up', () => {
+    const { w, p } = slick();
+    p.maxHp = p.hp = 1e6;
+    const lasts: number[] = [];
+    for (let i = 0; i < SLICK.heatLimit; i++) {
+      p.parryCd = 0; p.parryT = 0; p.focusOn = false;
+      run(w, 0.02, () => ({ parry: true }));
+      lasts.push(p.focusMax);
+    }
+    expect(lasts[1]).toBeLessThan(lasts[0]);
+    expect(lasts[lasts.length - 1]).toBeGreaterThanOrEqual(SLICK.focusMinTime);
+    const guards = w.enemies.filter((e) => e.type === 'security' && e.hunt);
+    expect(guards.length).toBe(SLICK.guards);
+    // lead them far from where they appeared: they keep coming
+    const far = Math.hypot(guards[0].x - p.x, guards[0].y - p.y);
+    run(w, 3);
+    expect(guards.every((g) => g.state !== 'return' && g.state !== 'guard')).toBe(true);
+    expect(Math.hypot(guards[0].x - p.x, guards[0].y - p.y)).toBeLessThan(far);
+    // a new floor starts fresh
+    enterFloor(w, 1);
+    expect(p.focusUses).toBe(0);
+  });
+  it('holding F spends the count on a burst; half a charge spends half for half the damage', () => {
+    const { w, p } = slick();
+    const dmg = (hold: number) => {
+      w.enemies.length = 0; w.events.length = 0;
+      const e = spawnEnemy(w, 'security', p.x + 80, p.y, 1);
+      e.hp = e.maxHp = 1e6; e.state = 'idle';
+      p.count = 20; p.abilityT = 0;
+      run(w, hold, () => ({ burstHeld: true }));
+      run(w, 0.05);
+      const ev = w.events.find((x) => x.type === 'spend') as { amount: number };
+      return { hit: e.hp < 1e6, amount: ev.amount, left: p.count };
+    };
+    const full = dmg(SLICK.chargeTime + 0.1), half = dmg(SLICK.chargeTime / 2);
+    expect(full.left).toBe(0);
+    expect(half.left).toBe(10);
+    expect(full.hit && half.hit).toBe(true); // everything close by is caught in the blast
+    expect(half.amount / full.amount).toBeCloseTo(0.5, 1);
+  });
+  it('holding G spends the count on healing instead', () => {
+    const { w, p } = slick();
+    p.hp = 20; p.count = 20;
+    run(w, SLICK.chargeTime + 0.1, () => ({ healHeld: true }));
+    run(w, 0.05);
+    expect(p.count).toBe(0);
+    expect(p.hp).toBe(20 + 20 * SLICK.healPerCount);
+  });
+});
+
+describe('Jimmy (D16) — buzz and withdrawal', () => {
+  const jimmy = () => { const w = createWorld(6, ['jimmy']); return { w, p: w.players[0] }; };
+  const kill = (w: World, p: Player) => { const e = spawnEnemy(w, 'old', p.x + 300, p.y, 1); killEnemy(w, e, p); };
+  it('every kill adds buzz, which raises damage, fire rate and speed, capped by the floor', () => {
+    const { w, p } = jimmy();
+    expect(w.floor.enemyTotal).toBeGreaterThan(20);
+    for (let i = 0; i < 10; i++) kill(w, p);
+    expect(p.buzz).toBe(10);
+    const e = spawnEnemy(w, 'security', p.x + 300, p.y, 1);
+    e.hp = e.maxHp = 1e6;
+    p.buzz = 0; let base = 0; for (let i = 0; i < 400; i++) base += hurtEnemy(w, e, 100, p);
+    p.buzz = 50; let high = 0; for (let i = 0; i < 400; i++) high += hurtEnemy(w, e, 100, p);
+    expect(high / base).toBeGreaterThan(1 + 50 * JIMMY.damagePerBuzz - 0.2);
+    // the cap: never more buzz than the floor has enemies
+    p.buzz = w.floor.enemyTotal;
+    kill(w, p);
+    expect(p.buzz).toBe(w.floor.enemyTotal);
+    p.buzz = 9999;
+    enterFloor(w, 1);
+    expect(p.buzz).toBe(w.floor.enemyTotal);
+  });
+  it('too long without a kill brings withdrawal: half the buzz gone and weak until the next kill', () => {
+    const { w, p } = jimmy();
+    w.enemies.length = 0;
+    p.buzz = 20;
+    run(w, JIMMY.cravingTime - 1);
+    expect(p.withdrawal).toBe(false);
+    run(w, 1.2);
+    expect(p.withdrawal).toBe(true);
+    expect(p.buzz).toBe(10);
+    run(w, 30);
+    expect(p.buzz).toBe(10); // it does not keep draining
+    kill(w, p);
+    expect(p.withdrawal).toBe(false);
+    expect(p.cravingT).toBe(JIMMY.cravingTime);
+  });
+  it('the clock stops in menus, runs slowly in a boss fight and is off on the rest floor', () => {
+    const { w, p } = jimmy();
+    w.enemies.length = 0;
+    const slot = w.floor.props.find((q) => q.kind === 'slot')!;
+    p.x = slot.x; p.y = slot.y + 50;
+    run(w, 0.02, () => ({ interact: true }));
+    expect(p.menu?.kind).toBe('slot');
+    const t = p.cravingT;
+    run(w, 5);
+    expect(p.cravingT).toBe(t);
+    const j = createWorld(6, ['jimmy']);
+    const jp = j.players[0], br = j.floor.bossRoom!;
+    jp.maxHp = jp.hp = 1e6;
+    jp.x = br.doorX; jp.y = br.doorY - 150;
+    run(j, 0.1);
+    expect(j.floor.bossAwake).toBe(true);
+    const t2 = jp.cravingT;
+    run(j, 2);
+    expect(t2 - jp.cravingT).toBeCloseTo(2 * JIMMY.bossFightRate, 1);
+    enterFloor(j, REST);
+    jp.withdrawal = true; enterFloor(j, REST);
+    expect(jp.withdrawal).toBe(false);
+    run(j, JIMMY.cravingTime + 5);
+    expect(jp.withdrawal).toBe(false);
   });
 });
 

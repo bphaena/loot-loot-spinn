@@ -6,7 +6,7 @@ Browser game (desktop, keyboard + mouse): a Risk-of-Rain-style dungeon climb thr
 
 ## Where things stand
 - **Sections 7 and 8 of the brief list the owner's changes after playing; they override the rest of the brief.** (Section 8 removed jumping: Space is parry, Shift is dash.)
-- One dial for overall difficulty: `DIFFICULTY` in `src/data/balance.ts`.
+- One dial for overall difficulty: `DIFFICULTY` in `src/data/balance.ts`. Class numbers: `KENNY`, `SLICK`, `JIMMY`; endless mode: `ENDLESS` (same file). Floors past 10 come from `floorAt()` in `src/data/floors.ts`.
 - `docs/ROADMAP.md` — what gets built next and in what order, every waiting idea, and the open questions for each. Sections 7, 8 and 9 of the brief are the owner's changes and override the rest. Do not start an update until the owner gives the go-ahead.
 - `docs/CHECKLIST.md` — every design item (D1…D30) and milestone item with its status. Update it whenever something is finished.
 - `docs/HOW_IT_WORKS.md` — plain-language write-up of every mechanic and number plus the architecture. Keep it current when rules or numbers change.

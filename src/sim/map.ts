@@ -64,7 +64,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
   const bathrooms: Bathroom[] = [];
   const wraps: Floor['wraps'] = [];
   const midX = Math.floor(w / 2);
-  const floor: Floor = { def, index, w, h, tiles, props, bathrooms, wraps, spawn: { x: center(midX), y: center(h - 3) }, time: 0, spawnT: 0, objectiveDone: false, bossAwake: false, gate: [], gateClosed: false, fightT: 0 };
+  const floor: Floor = { def, index, w, h, tiles, props, bathrooms, wraps, spawn: { x: center(midX), y: center(h - 3) }, time: 0, spawnT: 0, objectiveDone: false, bossAwake: false, gate: [], enemyTotal: 0, gateClosed: false, fightT: 0 };
 
   // Elevator up at the top, arrival pad at the bottom.
   addProp('elevator', midX, 0, false);

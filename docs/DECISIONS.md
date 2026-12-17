@@ -37,6 +37,19 @@ The owner beat the game in about 15 minutes and found it trivially easy. Their r
 - Bug fixed (owner found it on floor 3, 2026-12-17): the High Roller's chip rings left white chips worth 0 lying on the floor that did nothing when picked up. Only chips a player threw now land on the floor.
 - Bug fixed: standing in a puddle used to make you briefly immune to everything else. Puddles and clouds now hurt on their own timer.
 
+## Update A: endless mode, Slick, Jimmy (2026-12-17, on beta)
+Owner's decisions: endless mode after floor 10; Slick's Focus (4-second ring absorbing shots into a count, hold to charge a burst or a heal, half charge = half the count for half the effect), which replaces the original D15 wording; Focus is "a slightly better parry", a miss costs a much longer cooldown, it gets shorter the more it is used on a floor, and overuse brings three security guards; Jimmy's stat is called "buzz", capped per floor by how many enemies the floor has; withdrawal if he goes too long without a kill, with menus and boss fights stopping or slowing the clock.
+
+My calls where the owner did not specify (all numbers are in `src/data/balance.ts`, `ENDLESS`, `SLICK`, `JIMMY`):
+- I read "it should be a slightly better parry... spawns 3 security guards" as being about Slick's Focus, not Jimmy (it followed the Jimmy paragraph).
+- Endless: the Ballers Club elevator opens a choice (cash out / keep climbing) instead of a second elevator. +8 enemy levels and +50% loot luck per lap. Cashing out at any Ballers Club counts as a win.
+- Focus: ring radius 62 (parry is 46). It also blocks melee hits and shockwaves like a parry (+3 count), so it is never worse than a parry. Absorbed shots are not reflected. Unparryable attacks stay unblockable. Cooldown 1.2s after a catch, 5s after a miss. Each use on a floor is 0.3s shorter, down to 1.2s. Security arrives on every 8th use on a floor; the guards never return to a post. Uses on safe floors do not count.
+- Count: max 40, kept between floors. Burst (hold F): 190-pixel blast, each count worth 0.9 of one shot of the held gun (min 10). Heal (hold G): 1.5 health per count. Full charge is 1 second.
+- Buzz: +1.2% damage, +0.5% fire rate, +0.3% speed per point. Cap = enemies the floor started with; excess is trimmed on arriving at a floor.
+- Craving clock: 20 seconds, reset by any kill and on arriving at a floor. Stops in menus (not in bathrooms, by the owner's "can't spend too long in a safe room"), runs at 0.35 speed in a boss fight, off on the rest floor and Ballers Club.
+- Withdrawal: lose half the buzz once, then -30% speed, -40% damage, +50% damage taken until the next kill. A rest floor clears it.
+- Character select is on the title screen; "run again" keeps the character.
+
 ## Run structure (changed by owner 2026-12-16)
 - A run is 10 floors: casino fight floors 1-4, a safe rest floor on 5, casino fight floors 6-9, and the Ballers Club on 10. There is no separate boss floor any more.
 - Each fight floor has a **boss room**: a walled room with one door on its south side, somewhere in the far (top) part of the floor. Clearing everything in it unlocks the elevator. Owner chose the mix: the Groom and his bachelor party on floors 1-3 and 6-8, the Pit Boss on floors 4 and 9.
