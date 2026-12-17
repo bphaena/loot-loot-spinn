@@ -13,16 +13,16 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D4 | Security always outside a bathroom | done | |
 | D5 | Between-floors area / multiplayer hub | in progress | The Ballers Club (floor 10) is a single-player end-game hub with gear slots, cashier and blackjack. Online hub and the #1-player wager: Milestone 7. Q1 is answered (see brief) |
 | D6 | Fight, then spin for prizes and chips | in progress | Loot is weapons for now; separate power-up items not yet |
-| D7 | Slot machines and plinko replace barrels | in progress | Gear slot machines done. Plinko: Milestone 3 |
+| D7 | Slot machines and plinko replace barrels | in progress | Gear slot machines done. Plinko is now defined (drop gun parts, risk slider): Update D in `docs/ROADMAP.md` |
 | D8 | Save up for jackpots | done | Jackpot meter |
 | D9 | Games in safe rooms | in progress | Gear slot machine in each bathroom; blackjack on the rest floor and in the Ballers Club. More games: Milestone 3 |
-| D10 | Game-themed fights on floors | not started | Milestone 3 |
-| D11 | Themed-clear buffs (21 shots on blackjack…) | not started | Milestone 3. Shots per run are already counted |
+| D10 | Game-themed fights on floors | not started | Becomes game-themed side rooms behind doors: Update B |
+| D11 | Themed-clear buffs (21 shots on blackjack…) | not started | Update B. Shots per run are already counted |
 | D12 | Casino people, levels, random spawns, distinct behaviour | done | Changed by owner: enemies are placed randomly but are finite, nothing respawns |
 | D13 | Enemy roster | in progress | Old Timer, Drunk, Card Shark, Cocktail Waitress, High Roller, bachelor party + Groom, Security done. Bachelorettes + bride, Fremont performers, more: Milestone 5 |
 | D14 | Kenny — Gambler | done | Default Q2 |
-| D15 | Slick — Counter | not started | Milestone 2 (listed in class data) |
-| D16 | Jimmy — Addict | not started | Milestone 2 (listed in class data) |
+| D15 | Slick — Counter | not started | Ability decided by owner: Focus (absorb shots, spend them on a burst or a heal). Update A, next |
+| D16 | Jimmy — Addict | not started | Ability decided by owner: endless kill stacks, withdrawal if he stops killing. Update A, next |
 | D17 | Kill reward: health + speed/fire-rate boost | done | |
 | D18 | Teammate jump boost, 50% fall damage reduction | removed by owner | 2026-12-17: jump replaced by parry; jumping, fall damage and the jump boost are out of the design |
 | D19 | Feed the machines for better loot | not started | Milestone 4 |
@@ -82,5 +82,27 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | 8 | Bigger, harder boss rooms; Speed Dealer and Big Pharma added | done |
 | 9 | Parry, replacing jump | done |
 
-## Milestones 2–9
-All not started. See section 4 of `GAME_BRIEF.md`.
+## Releases and small fixes (2026-12-17)
+
+| Change | Status |
+|---|---|
+| Main game link, beta link and frozen old versions | done |
+| Mirrors in Big Pharma's room | tried in v4, removed in v5 |
+| High Roller no longer leaves worthless chips on the floor | done (v5) |
+
+## New ideas (section 9 of the brief) — order and open questions are in `docs/ROADMAP.md`
+
+| # | Idea | Update | Status |
+|---|---|---|---|
+| N1 | Endless mode after floor 10 | A | not started |
+| N2 | Character select | A | not started |
+| N3 | Slick: Focus | A | not started |
+| N4 | Jimmy: endless stacks and withdrawal | A | not started |
+| N5 | Open casino floor with doors into side rooms (game-themed, boss, later puzzle) and loot around the map | B | not started (boss rooms already work this way) |
+| N6 | Weapons made of 3-5 parts and up to 2 attachments; per-part locks; bonus for an unlocked spin | C | not started |
+| N7 | Rare parts that change how a gun behaves; ammo types | C | not started |
+| N8 | Plinko for gun parts with a risk slider | D | not started |
+| N9 | Find parts and swap them at the cashier for a fee | D | not started |
+
+## The brief's original milestones 2–9
+Milestone 2 is now Update A (its two bosses are already done). The rest are not started; see section 4 of `GAME_BRIEF.md` and the "Later" list in `docs/ROADMAP.md`.

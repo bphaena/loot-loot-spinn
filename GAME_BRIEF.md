@@ -185,8 +185,8 @@ For Milestone 1, use the defaults and log them in `docs/DECISIONS.md`. After Mil
 
 - **Q1.** My sentence about the hub was cut off: "the #1 in the game can put all his gear on the line to beat". To beat what? **Answered 2026-12-16:** "beat the odds, hype up the crowd, and easily clear the next few floors." (So: the #1 player can wager all his gear on a long-odds bet; winning hypes the crowd and lets him breeze through the next few floors.)
 - **Q2.** Kenny's "every hit is a jackpot after a kill". Default: for 3 seconds after a kill, every hit is a guaranteed critical "jackpot" hit with a slot-style flourish.
-- **Q3.** Slick's "buffed for first 10% of round". Default: "round" means the floor. Every kill on a floor gives him a stacking buff for that floor, and he also has a strong buff during the first 10% of the floor's par time, so fast early kills snowball.
-- **Q4.** Jimmy's "boosts perma stack". Default: a small part of every temporary boost he gets (such as the kill reward in D17) becomes permanent for the rest of the run and stacks.
+- **Q3.** Slick's "buffed for first 10% of round". **Answered 2026-12-17:** Slick's ability is Focus; see section 9, item 2. (Whether Focus replaces the D15 wording or adds to it is still to be confirmed.)
+- **Q4.** Jimmy's "boosts perma stack". **Answered 2026-12-17:** infinite stacking buffs from kills, with a withdrawal debuff if he goes too long without one; see section 9, item 3.
 - **Q5.** "Save up for jackpots or something". Default: a jackpot meter on screen that fills with each kill and pays a burst of chips and a loot roll when full.
 - **Q6.** Ammo and durability are implied by the cashier (D20). Default: guns use ammo with reloads, and equipment loses durability with use.
 - **Q7.** What I meant by "Coke x BJ dealer vines" for the Speed Dealer. Default reading: cocaine-fueled blackjack dealer vibes.
@@ -234,6 +234,22 @@ I beat it in about 15 minutes and it was trivially easy. **These override everyt
 7. Enemies more interesting and dynamic, with some high-quality bullet hell at times.
 8. Boss rooms bigger, more interesting and harder, with more interesting mechanics, and bring in the other boss types.
 9. A parry mechanic. **It replaces the jump** (I never used jump). This removes jumping, fall damage and the teammate jump boost (D18) from the design.
+
+---
+
+## 9. New ideas and decisions after playing v5 (2026-12-17)
+
+The game is fun now; I have nearly beaten the last boss a few times. **These override everything above, including the appendix.** The build order for them is in `docs/ROADMAP.md`.
+
+1. **Endless mode.** At floor 10 you can keep going. It repeats with everything at a higher level, so there is an endless mode after you win.
+2. **Slick's ability is "Focus"** (this answers Q3). He catches projectiles. For 4 seconds he has a parry-like ring that absorbs all bullets into his "count". Then he can hold down a button to either charge up an AOE burst that releases the stored ones, or do some healing. Half charge uses half the count and does half the damage or healing the full count would have done.
+3. **Jimmy** (this answers Q4). He can stack buffs from kills infinitely, but if he goes too long without a kill he gets a massive withdrawal debuff. Menus and boss fights stop or slow the countdown. He is meant to be a very snowbally character: big risks and big rewards. He has to move fast and cannot spend too long on a cleared floor or in a safe room.
+4. **Map design.** Big open casino floors like now, with doors on the walls that open into other areas: game-themed rooms, boss rooms, and eventually puzzle rooms. As you climb, each floor starts with the open casino floor, roaming enemies, the bathrooms, and some loot around the map.
+5. **Loot system: weapons made of parts.** Each weapon is a collection of 3 to 5 parts and up to 2 attachments, similar to Borderlands-style loot. Each part can be locked or rolled, or you can roll the whole weapon, with a bonus for not locking anything. Parts come with stats, and the rarity of a part determines how many trait slots it provides and what kind of stats it gives. Some rare parts or attachments should be able to change the character of the weapon. Maybe also "ammo types" as something that can be swapped, or cycling between special and standard ammo.
+6. **Swapping parts.** Eventually: find parts and swap them out at the cashier (or something like it) for a fee.
+7. **Plinko.** You drop parts of the gun like plinko balls. Where a part lands determines whether it gets an upgrade or a downgrade, and a risk slider determines by how much.
+8. **Releases.** A main game link that only changes when I say to release, a beta link for testing the newest changes, and old versions kept playable.
+9. Mirrors in Big Pharma's room were tried (v4) and removed (v5).
 
 ---
 
