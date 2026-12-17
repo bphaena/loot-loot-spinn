@@ -6,6 +6,7 @@ Browser game (desktop, keyboard + mouse): a Risk-of-Rain-style dungeon climb thr
 
 ## Where things stand
 - `docs/CHECKLIST.md` — every design item (D1…D30) and milestone item with its status. Update it whenever something is finished.
+- `docs/HOW_IT_WORKS.md` — plain-language write-up of every mechanic and number plus the architecture. Keep it current when rules or numbers change.
 - `docs/DECISIONS.md` — every default / judgment call, one line each. Add to it whenever you decide something the brief didn't.
 - Milestones are in section 4 of the brief. Do not start one until the previous is playable, pushed and live.
 
