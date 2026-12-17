@@ -1,7 +1,7 @@
 // Builds the floors: fight floors (with bathrooms and a boss room), the rest floor and the Ballers Club.
 
 import { TILE } from '../data/balance';
-import { BOSS_ROOM, type FloorDef } from '../data/floors';
+import { BOSS_ROOM, BOSS_ROOMS, type FloorDef } from '../data/floors';
 import type { Rng } from './rng';
 import { T_BATH, T_BOSS, T_FLOOR, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Bathroom, type Floor, type Prop } from './types';
 
@@ -64,7 +64,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
   const bathrooms: Bathroom[] = [];
   const wraps: Floor['wraps'] = [];
   const midX = Math.floor(w / 2);
-  const floor: Floor = { def, index, w, h, tiles, props, bathrooms, wraps, spawn: { x: center(midX), y: center(h - 3) }, time: 0, spawnT: 0, objectiveDone: false, bossAwake: false };
+  const floor: Floor = { def, index, w, h, tiles, props, bathrooms, wraps, spawn: { x: center(midX), y: center(h - 3) }, time: 0, spawnT: 0, objectiveDone: false, bossAwake: false, gate: [], gateClosed: false, fightT: 0 };
 
   // Elevator up at the top, arrival pad at the bottom.
   addProp('elevator', midX, 0, false);
@@ -101,25 +101,39 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
       sign.y -= 8;
     }
 
-    // The boss room: a walled room in the far (top) part of the floor with one door on its south side.
+    // The boss room: a big walled room in the far (top) part of the floor with one door on its south side.
     if (def.boss) {
-      const bw = BOSS_ROOM.width, bh = BOSS_ROOM.height;
+      const size = BOSS_ROOMS[def.boss] ?? BOSS_ROOMS.groom;
+      const bw = size.width, bh = size.height;
       let bx = rng.int(12, w - 13 - bw);
-      const by = rng.int(8, Math.max(8, Math.floor(h * 0.4) - bh));
+      const by = rng.int(8, Math.max(8, Math.floor(h * 0.42) - bh));
       // keep the way from the elevator down into the hall open
-      if (Math.abs(bx + bw / 2 - midX) < bw / 2 + 4) bx = bx + bw / 2 < midX ? midX - bw - 5 : midX + 5;
+      if (Math.abs(bx + bw / 2 - midX) < bw / 2 + 4) bx = bx + bw / 2 < midX ? Math.max(8, midX - bw - 5) : Math.min(w - 9 - bw, midX + 5);
       for (let y = by - 1; y <= by + bh; y++) for (let x = bx - 1; x <= bx + bw; x++) {
         const inside = x >= bx && x < bx + bw && y >= by && y < by + bh;
         set(x, y, inside ? T_BOSS : T_WALL);
       }
       const d0 = bx + Math.floor((bw - BOSS_ROOM.doorWidth) / 2);
-      for (let x = d0; x < d0 + BOSS_ROOM.doorWidth; x++) set(x, by + bh, T_BOSS);
+      for (let x = d0; x < d0 + BOSS_ROOM.doorWidth; x++) { set(x, by + bh, T_BOSS); floor.gate.push((by + bh) * w + x); }
       floor.bossRoom = { tx: bx, ty: by, tw: bw, th: bh, doorX: center(d0 + 1), doorY: center(by + bh) };
+      const cx = bx + Math.floor(bw / 2), cy = by + Math.floor(bh / 2);
+      const pillar = (x: number, y: number) => set(x, y, T_WALL);
+      const table = (x: number, y: number) => { set(x, y, T_TABLE); set(x + 1, y, T_TABLE); };
       if (def.boss === 'pitboss') {
-        // pillars and a couple of tables to fight around
-        for (const [px, py] of [[bx + 4, by + 3], [bx + bw - 5, by + 3], [bx + 4, by + bh - 4], [bx + bw - 5, by + bh - 4]]) set(px, py, T_WALL);
+        // four big pillars to break up his charge
+        for (const [px, py] of [[bx + 6, by + 5], [bx + bw - 8, by + 5], [bx + 6, by + bh - 7], [bx + bw - 8, by + bh - 7]]) { pillar(px, py); pillar(px + 1, py); pillar(px, py + 1); pillar(px + 1, py + 1); }
+      } else if (def.boss === 'bigpharma') {
+        // two rows of pillars: the only cover from his lasers
+        for (const px of [bx + 5, cx - 1, bx + bw - 6]) { pillar(px, by + 6); pillar(px, by + bh - 7); }
+        pillar(bx + 9, cy); pillar(bx + bw - 10, cy);
+      } else if (def.boss === 'speeddealer') {
+        // card tables (shots fly over them) and a pillar in each corner
+        for (const [px, py] of [[bx + 4, by + 4], [bx + bw - 5, by + 4], [bx + 4, by + bh - 5], [bx + bw - 5, by + bh - 5]]) pillar(px, py);
+        table(cx - 6, cy - 3); table(cx + 5, cy - 3); table(cx - 6, cy + 3); table(cx + 5, cy + 3);
       } else {
-        set(bx + 3, by + 6, T_TABLE); set(bx + 4, by + 6, T_TABLE); set(bx + bw - 5, by + 6, T_TABLE); set(bx + bw - 4, by + 6, T_TABLE);
+        // the wedding reception: banquet tables and a couple of pillars
+        pillar(bx + 6, cy); pillar(bx + bw - 7, cy);
+        for (const tx of [bx + 3, bx + 9, bx + bw - 11, bx + bw - 5]) { table(tx, by + 4); table(tx, by + bh - 5); }
       }
       addProp('bossSign', d0 - 1, by + bh, false);
       addProp('bossSign', d0 + BOSS_ROOM.doorWidth, by + bh, false);
@@ -128,7 +142,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
     const br = floor.bossRoom;
     const keepClear = (tx: number, ty: number) =>
       (Math.abs(tx - midX) < 5 && (ty > h - 8 || ty < 6)) || // spawn + elevator
-      (!!br && tx >= br.tx - 3 && tx <= br.tx + br.tw + 2 && ty >= br.ty - 3 && ty <= br.ty + br.th + 5) ||
+      (!!br && tx >= br.tx - 3 && tx <= br.tx + br.tw + 2 && ty >= br.ty - 3 && ty <= br.ty + br.th + 6) ||
       bathrooms.some((b) => tx >= b.tx - 5 && tx <= b.tx + b.tw + 4 && ty >= b.ty - 2 && ty <= b.ty + b.th + 1) ||
       wraps.some((wr) => Math.abs(ty - wr.ty) < 2 && Math.abs(tx - wr.tx) < 6);
 

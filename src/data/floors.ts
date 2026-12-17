@@ -8,11 +8,11 @@ export interface ThemeDef {
   floorTile: string;
   wallTile: string;
   wallFace: string;
-  enemyPool: string[]; // enemy types that make up the ordinary packs
+  enemyPool: string[]; // enemy types that make up the ordinary packs (how often, and from which floor, is in enemies.ts)
 }
 
 export const THEMES: Record<string, ThemeDef> = {
-  casino: { id: 'casino', name: 'Casino', floorTile: 'tile_casino_floor', wallTile: 'tile_casino_wall', wallFace: 'tile_casino_wallface', enemyPool: ['old', 'drunk'] },
+  casino: { id: 'casino', name: 'Casino', floorTile: 'tile_casino_floor', wallTile: 'tile_casino_wall', wallFace: 'tile_casino_wallface', enemyPool: ['old', 'drunk', 'dealer', 'waitress', 'highroller'] },
   rest: { id: 'rest', name: 'Rest Floor', floorTile: 'tile_rest_floor', wallTile: 'tile_casino_wall', wallFace: 'tile_casino_wallface', enemyPool: [] },
   club: { id: 'club', name: 'Ballers Club', floorTile: 'tile_club_floor', wallTile: 'tile_casino_wall', wallFace: 'tile_club_wallface', enemyPool: [] },
 };
@@ -34,14 +34,21 @@ export interface FloorDef {
   // Enemies are FINITE: this many packs are placed when the floor is built and nothing respawns.
   packs?: number;
   // The boss room: a walled room somewhere on the floor. Clearing it unlocks the elevator.
-  boss?: string; // 'groom' (comes with his bachelor party) or 'pitboss'
+  boss?: string; // 'groom' (comes with his bachelor party), 'speeddealer', 'bigpharma' or 'pitboss'
   bossLevel?: number;
   partySize?: number; // bachelors that come with the Groom
   gearSlots?: number; // gear slot machines out on the open floor (bathrooms each have one too)
   partitions?: number; // free-standing wall sections that break up the hall
 }
 
-export const BOSS_ROOM = { width: 18, height: 13, doorWidth: 3 }; // interior size in tiles
+// Boss room interior sizes in tiles (the screen shows about 27 x 15).
+export const BOSS_ROOM = { doorWidth: 3 };
+export const BOSS_ROOMS: Record<string, { width: number; height: number }> = {
+  groom: { width: 26, height: 18 },
+  speeddealer: { width: 28, height: 18 },
+  bigpharma: { width: 28, height: 20 },
+  pitboss: { width: 30, height: 20 },
+};
 
 const fight = (n: number, level: number, width: number, height: number, packs: number, boss: string, bossLevel: number, partySize: number, gearSlots: number): FloorDef => ({
   kind: 'fight', theme: 'casino', title: `Floor ${n} — The Casino Floor`, objective: 'Find the BOSS ROOM and clear it to unlock the elevator',
@@ -50,13 +57,13 @@ const fight = (n: number, level: number, width: number, height: number, packs: n
 
 export const RUN_FLOORS: FloorDef[] = [
   fight(1, 1, 100, 66, 12, 'groom', 1, 4, 2),
-  fight(2, 2, 100, 66, 14, 'groom', 2, 4, 2),
-  fight(3, 3, 110, 72, 16, 'groom', 3, 5, 2),
-  fight(4, 4, 110, 72, 18, 'pitboss', 1, 0, 3),
+  fight(2, 2, 100, 66, 14, 'speeddealer', 2, 0, 2),
+  fight(3, 3, 110, 72, 16, 'bigpharma', 3, 0, 2),
+  fight(4, 4, 110, 72, 18, 'pitboss', 4, 0, 3),
   { kind: 'rest', theme: 'rest', title: 'Floor 5 — Rest Floor', objective: 'Safe floor: cashier, gear slots and blackjack. Elevator when ready', width: 24, height: 16 },
-  fight(6, 5, 120, 80, 20, 'groom', 5, 6, 3),
-  fight(7, 6, 120, 80, 22, 'groom', 6, 6, 3),
-  fight(8, 7, 120, 80, 24, 'groom', 7, 6, 3),
-  fight(9, 8, 120, 80, 26, 'pitboss', 4, 0, 3),
+  fight(6, 5, 120, 80, 20, 'groom', 5, 7, 3),
+  fight(7, 6, 120, 80, 22, 'speeddealer', 6, 0, 3),
+  fight(8, 7, 120, 80, 24, 'bigpharma', 7, 0, 3),
+  fight(9, 8, 120, 80, 26, 'pitboss', 8, 0, 3),
   { kind: 'club', theme: 'club', title: 'Floor 10 — The Ballers Club', objective: 'You made it. Gamble all you like, then CASH OUT at the top', width: 32, height: 20 },
 ];

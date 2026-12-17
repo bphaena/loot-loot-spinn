@@ -13,7 +13,9 @@ export function makeGear(id: number, baseId: string, rarity: number, rng?: Rng):
   }
   const rolls = { damage: 1, fireRate: 1, magSize: 1, reloadTime: 1 } as Record<StatLine, number>;
   if (rng) for (const s of STAT_LINES) rolls[s] = rollLine(rng);
-  return { id, baseId, rarity, slots, rolls, featureLevel: 0, durability: GEAR_TUNING.maxDurability };
+  const g: Gear = { id, baseId, rarity, slots, rolls, featureLevel: 0, durability: GEAR_TUNING.maxDurability, mag: 0, reserve: WEAPON_BASES[baseId].startReserve, lockSlots: slots.map(() => false), lockLines: [] };
+  g.mag = effectiveStats(g).magSize;
+  return g;
 }
 
 function rollLine(rng: Rng): number {
@@ -50,6 +52,10 @@ export interface EffectiveStats {
   pellets: number;
   spread: number;
   bulletSpeed: number;
+  range: number;
+  knockback: number;
+  bulletRadius: number;
+  explodeRadius: number;
   critBonus: number;
   pierce: number;
   bounces: number;
@@ -77,9 +83,13 @@ export function effectiveStats(g: Gear): EffectiveStats {
     pellets: b.pellets,
     spread: b.spread,
     bulletSpeed: b.bulletSpeed,
-    critBonus: t.luckyCrit * countTrait(g, 'lucky'),
-    pierce: countTrait(g, 'piercing'),
-    bounces: countTrait(g, 'ricochet'),
+    range: b.range,
+    knockback: b.knockback ?? 0,
+    bulletRadius: b.bulletRadius ?? 4,
+    explodeRadius: b.explode?.radius ?? 0,
+    critBonus: (b.critBonus ?? 0) + t.luckyCrit * countTrait(g, 'lucky'),
+    pierce: (b.pierce ?? 0) + countTrait(g, 'piercing'),
+    bounces: (b.bounces ?? 0) + countTrait(g, 'ricochet'),
     vampire: t.vampireHeal * countTrait(g, 'vampire'),
     chipBonus: t.chipmagnetBonus * countTrait(g, 'chipmagnet'),
     wearMult: Math.pow(t.sturdyWear, countTrait(g, 'sturdy')),
@@ -87,17 +97,38 @@ export function effectiveStats(g: Gear): EffectiveStats {
   };
 }
 
+export function lockCount(g: Gear): number {
+  return g.lockSlots.filter(Boolean).length + g.lockLines.length;
+}
+
+/** Price of one spin: base x rarity x 1.5 for every locked reel or line. */
 export function spinCost(g: Gear): number {
-  return Math.round(GEAR_TUNING.baseSpinCost * RARITIES[g.rarity].spinCostMult);
+  return Math.round(GEAR_TUNING.baseSpinCost * RARITIES[g.rarity].spinCostMult * Math.pow(GEAR_TUNING.lockCostMult, lockCount(g)));
+}
+
+export function featureChance(g: Gear): number {
+  return GEAR_TUNING.featureChance * Math.pow(GEAR_TUNING.featureDecay, g.featureLevel);
+}
+
+/** Lock or unlock one trait reel or stat line. */
+export function toggleLock(g: Gear, what: 'slot' | 'line', index: number): void {
+  if (what === 'slot') {
+    if (index >= 0 && index < g.slots.length) g.lockSlots[index] = !g.lockSlots[index];
+  } else {
+    const s = STAT_LINES[index];
+    if (!s) return;
+    if (g.lockLines.includes(s)) g.lockLines = g.lockLines.filter((x) => x !== s); else g.lockLines.push(s);
+  }
 }
 
 // D25 / D26 — work out what a spin of the gear slot machine lands on.
 export function rollSpin(g: Gear, rng: Rng, forceFeature = false): SpinResult {
   const gt = GEAR_TUNING;
-  const slots: (string | null)[] = g.slots.map(() => (rng.chance(gt.blankReelChance) ? null : rng.pick(TRAIT_IDS)));
+  // locked reels and lines keep what they have
+  const slots: (string | null)[] = g.slots.map((cur, i) => (g.lockSlots[i] ? cur : rng.chance(gt.blankReelChance) ? null : rng.pick(TRAIT_IDS)));
   const rolls = {} as Record<StatLine, number>;
-  for (const s of STAT_LINES) rolls[s] = rollLine(rng);
-  const feature = forceFeature || rng.chance(gt.featureChance);
+  for (const s of STAT_LINES) rolls[s] = g.lockLines.includes(s) ? g.rolls[s] : rollLine(rng);
+  const feature = forceFeature || rng.chance(featureChance(g));
   let newRarity = g.rarity;
   if (feature) {
     // a feature never makes a line worse
@@ -113,6 +144,7 @@ export function rollSpin(g: Gear, rng: Rng, forceFeature = false): SpinResult {
 export function applySpin(g: Gear, r: SpinResult): void {
   g.slots = r.slots.slice();
   g.rolls = { ...r.rolls };
+  while (g.lockSlots.length < g.slots.length) g.lockSlots.push(false);
   if (r.feature) {
     g.featureLevel += 1;
     g.rarity = r.newRarity;

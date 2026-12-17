@@ -6,7 +6,7 @@ import type { StatLine } from '../data/weapons';
 
 export const T_FLOOR = 0;
 export const T_WALL = 1;
-export const T_TABLE = 2; // low obstacle: you can jump onto / over it
+export const T_TABLE = 2; // low obstacle: blocks walking, but shots fly over it
 export const T_BATH = 3; // bathroom floor = safe room
 export const T_WRAP = 4; // the far door of a bathroom: walk in, come out the other side of the map
 export const T_SOLID = 5; // invisible solid under a tall prop (slot machine, counter...)
@@ -20,6 +20,12 @@ export interface Gear {
   rolls: Record<StatLine, number>; // the "lines": multiplier per stat
   featureLevel: number;
   durability: number;
+  // ammo travels with the gun (so a gun in your second slot, or on the floor, keeps what it had)
+  mag: number;
+  reserve: number;
+  // gear slot machine locks: locked reels / lines are not re-rolled, but each lock makes the spin cost more
+  lockSlots: boolean[];
+  lockLines: StatLine[];
 }
 
 export type MenuState = null | { kind: 'slot' | 'cashier' | 'blackjack'; propId: number };
@@ -38,11 +44,20 @@ export interface BlackjackHand {
 export interface Player {
   id: number;
   classId: string;
-  x: number; y: number; z: number; vz: number;
-  peakZ: number; // highest point of the current jump/fall, for fall damage
-  boostedFall: boolean; // set by a teammate boost (D18, later)
-  onGround: boolean;
+  x: number; y: number;
   aim: number; // radians
+  // dash (Shift) and parry (Space)
+  dashT: number; dashCd: number; dashX: number; dashY: number;
+  parryT: number; parryCd: number;
+  parryFlash: number; // counts down after a successful parry (for the screen)
+  slowT: number; weakT: number; // debuffs
+  tickT: number; // time until a puddle / gas cloud can hurt again
+  // second weapon slot
+  stash: Gear | null;
+  switchT: number;
+  burstLeft: number; burstT: number; // burst guns
+  gunCharge: number; // charge guns: how long the trigger has been held
+  bloom: number; // extra spread built up by holding the trigger
   moving: boolean;
   hp: number; maxHp: number;
   chips: number;
@@ -84,6 +99,13 @@ export interface Enemy {
   moving: boolean;
   hurtT: number;
   buffT: number;
+  stunT: number; // parried: cannot act, takes extra damage
+  kx: number; ky: number; // knockback speed
+  n: number; // shots fired so far in the current attack
+  a: number; // spare angle (spirals)
+  atk: number; // attacks made so far (to cycle through patterns)
+  t2: number; // spare timer (boss specials)
+  pot: number; // Speed Dealer: chips drained so far
   angry: boolean;
   seed: number;
   targetId: number;
@@ -94,7 +116,8 @@ export interface Enemy {
 
 export interface Projectile {
   id: number;
-  kind: 'bullet' | 'chip' | 'coin' | 'dice' | 'champagne' | 'reflect';
+  kind: 'bullet' | 'chip' | 'coin' | 'dice' | 'champagne' | 'reflect' | 'card' | 'cork' | 'pill' | 'curse' | 'shell' | 'rail' | 'pcard';
+  look: string; // which picture to draw (the gun base for player bullets)
   fromPlayer: boolean;
   ownerId: number;
   x: number; y: number; z: number;
@@ -107,6 +130,12 @@ export interface Projectile {
   chipValue: number; // for thrown chips
   chipIdx: number;
   charged: boolean;
+  homing: number; // radians per second it steers toward the nearest player
+  explode: number; // blast radius when it lands (0 = none)
+  knockback: number;
+  effect: '' | 'slow' | 'weak'; // debuff applied to a player it hits
+  unblockable: boolean; // cannot be parried
+  parried: boolean; // an enemy shot the player sent back
   hit: number[]; // enemy ids already hit (for piercing)
   dead: boolean;
 }
@@ -131,6 +160,31 @@ export interface Shockwave {
   dead: boolean;
 }
 
+// A circle on the floor: first a warning, then it goes off, then (optionally) it lingers as a hazard.
+export interface Zone {
+  id: number;
+  x: number; y: number; r: number;
+  delay: number; // warning time left before it goes off
+  life: number; // how long it lingers after going off
+  damage: number; // when it goes off
+  tick: number; // damage per second while standing in the lingering hazard
+  effect: '' | 'slow' | 'weak';
+  effectTime: number;
+  look: 'blast' | 'puddle' | 'cloud';
+  dead: boolean;
+}
+
+// A laser beam that turns. First a thin warning line, then it burns.
+export interface Beam {
+  id: number;
+  ownerId: number;
+  angle: number; turn: number; // radians, radians per second
+  delay: number; life: number;
+  width: number; length: number; reach: number; // reach = where it currently hits a wall
+  damage: number;
+  dead: boolean;
+}
+
 export interface SpinResult {
   slots: (string | null)[];
   rolls: Record<StatLine, number>;
@@ -140,7 +194,7 @@ export interface SpinResult {
 
 export interface Prop {
   id: number;
-  kind: 'slot' | 'slotDecor' | 'cashier' | 'elevator' | 'arrival' | 'bathSign' | 'sink' | 'blackjack' | 'bossSign' | 'clubSign';
+  kind: 'slot' | 'slotDecor' | 'cashier' | 'elevator' | 'arrival' | 'bathSign' | 'sink' | 'blackjack' | 'bossSign' | 'clubSign' | 'pillarDecor';
   x: number; y: number;
   open?: boolean; // elevator
   // gear slot machine state
@@ -165,6 +219,9 @@ export interface Floor {
   bathrooms: Bathroom[];
   wraps: { tx: number; ty: number; side: 'west' | 'east' }[];
   bossRoom?: { tx: number; ty: number; tw: number; th: number; doorX: number; doorY: number }; // interior, in tiles; door in world pixels
+  gate: number[]; // tile indexes of the boss room doorway
+  gateClosed: boolean; // the doorway is sealed while the boss fight is on
+  fightT: number; // seconds since the boss fight started
   spawn: { x: number; y: number };
   time: number;
   spawnT: number;
@@ -189,12 +246,17 @@ export type SimEvent =
   | { type: 'wrap'; playerId: number }
   | { type: 'floor'; index: number }
   | { type: 'shockwave'; x: number; y: number }
-  | { type: 'land'; x: number; y: number }
+  | { type: 'dash'; x: number; y: number }
+  | { type: 'parry'; x: number; y: number; melee: boolean }
+  | { type: 'explosion'; x: number; y: number; r: number }
+  | { type: 'zone'; x: number; y: number; look: string }
+  | { type: 'drain'; x: number; y: number; amount: number }
   | { type: 'bossRoomCleared' }
   | { type: 'bossRoomEntered'; boss: string };
 
 export type Action =
   | { type: 'spin' }
+  | { type: 'lock'; what: 'slot' | 'line'; index: number }
   | { type: 'buy'; item: 'health' | 'ammo' | 'repair' }
   | { type: 'blackjack'; move: 'deal' | 'hit' | 'stand' | 'double' | 'betUp' | 'betDown' }
   | { type: 'closeMenu' };
@@ -205,7 +267,9 @@ export interface InputCmd {
   aimX: number; aimY: number; // world position being aimed at
   fire: boolean;
   throwHeld: boolean;
-  jump: boolean;
+  dash: boolean;
+  parry: boolean;
+  switchWeapon: boolean;
   reload: boolean;
   interact: boolean;
   chipNext: boolean;
@@ -214,7 +278,7 @@ export interface InputCmd {
 }
 
 export function emptyInput(): InputCmd {
-  return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, throwHeld: false, jump: false, reload: false, interact: false, chipNext: false, chipPrev: false, actions: [] };
+  return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, throwHeld: false, dash: false, parry: false, switchWeapon: false, reload: false, interact: false, chipNext: false, chipPrev: false, actions: [] };
 }
 
 export interface World {
@@ -228,9 +292,11 @@ export interface World {
   projectiles: Projectile[];
   pickups: Pickup[];
   shockwaves: Shockwave[];
+  zones: Zone[];
+  beams: Beam[];
   jackpot: { value: number; target: number; count: number };
   events: SimEvent[];
   status: 'playing' | 'won' | 'lost';
   endT: number; // countdown before the win/death screen shows
-  stats: { kills: number; chipsEarned: number; jackpots: number; spins: number; features: number; hands: number };
+  stats: { kills: number; chipsEarned: number; jackpots: number; spins: number; features: number; hands: number; parries: number };
 }

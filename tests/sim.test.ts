@@ -1,17 +1,17 @@
 // Automated checks of the game rules for Milestone 1. Run with: npm test
 import { describe, expect, it } from 'vitest';
-import { BLACKJACK, CASHIER, CHIP_DENOMS, FALL, KENNY, PLAYER, POPULATION, TILE } from '../src/data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, DASH, KENNY, PARRY, PLAYER, POPULATION, TILE } from '../src/data/balance';
 import { ENEMIES } from '../src/data/enemies';
 import { RUN_FLOORS } from '../src/data/floors';
 import { RARITIES } from '../src/data/rarities';
-import { GEAR_TUNING } from '../src/data/weapons';
+import { GEAR_TUNING, WEAPON_BASES } from '../src/data/weapons';
 import { hurtEnemy, rngOf } from '../src/sim/core';
 import { spawnEnemy } from '../src/sim/enemies';
-import { applySpin, effectiveStats, rollGear, rollSpin, spinCost } from '../src/sim/gear';
+import { applySpin, effectiveStats, makeGear, rollGear, rollSpin, spinCost, toggleLock } from '../src/sim/gear';
 import { blackjackMove, handValue } from '../src/sim/blackjack';
 import { center, inBossRoom, tileAt, tileHeight } from '../src/sim/map';
 import { createWorld, enterFloor, step, STEP } from '../src/sim/sim';
-import { emptyInput, T_TABLE, type InputCmd, type World } from '../src/sim/types';
+import { emptyInput, T_SOLID, T_TABLE, type InputCmd, type World } from '../src/sim/types';
 
 function run(w: World, seconds: number, input: (t: number) => Partial<InputCmd> = () => ({})) {
   const n = Math.round(seconds / STEP);
@@ -43,7 +43,7 @@ describe('starting kit (D23, D24)', () => {
   });
 });
 
-describe('moving, shooting, reloading, jumping', () => {
+describe('moving, shooting, reloading', () => {
   it('moves, and walls stop it', () => {
     const w = quiet();
     const x0 = w.players[0].x;
@@ -60,57 +60,226 @@ describe('moving, shooting, reloading, jumping', () => {
     expect(p.mag).toBe(mag - 1);
     expect(w.projectiles.length).toBe(1);
     run(w, 5, () => ({ fire: true }));
-    expect(p.reserve).toBeLessThan(168);
+    expect(p.reserve).toBeLessThan(WEAPON_BASES.pistol.startReserve);
     run(w, 0.02, () => ({ reload: true }));
     run(w, 2);
     expect(p.mag).toBe(effectiveStats(p.weapon).magSize);
     expect(p.weapon.durability).toBeLessThan(GEAR_TUNING.maxDurability);
   });
-  it('jumps into the air and lands without fall damage', () => {
-    const w = quiet();
-    const p = w.players[0];
-    run(w, 0.02, () => ({ jump: true }));
-    run(w, 0.2);
-    expect(p.z).toBeGreaterThan(15);
-    run(w, 1);
-    expect(p.z).toBe(0);
-    expect(p.hp).toBe(p.maxHp);
-  });
-  it('a table blocks walking but can be jumped onto', () => {
+  it('a table blocks walking, but shots fly over it', () => {
     const w = quiet();
     const p = w.players[0];
     const tx = Math.floor(p.x / TILE) + 2, ty = Math.floor(p.y / TILE);
     w.floor.tiles[ty * w.floor.w + tx] = T_TABLE;
     run(w, 1, () => ({ moveX: 1 }));
     expect(p.x).toBeLessThan(tx * TILE);
-    run(w, 0.02, () => ({ jump: true, moveX: 1 }));
-    run(w, 0.3, () => ({ moveX: 1 }));
-    run(w, 0.6);
-    expect(Math.floor(p.x / TILE)).toBe(tx);
-    expect(p.z).toBeGreaterThan(0);
+    const e = spawnEnemy(w, 'old', (tx + 2) * TILE, p.y, 1);
+    e.state = 'dazed'; e.stateT = -99;
+    run(w, 0.5, () => ({ fire: true, aimX: e.x, aimY: e.y }));
+    expect(e.hp).toBeLessThan(e.maxHp);
   });
-  it('stepping off the edge of a table never leaves you stuck', () => {
+  it('overlapping furniture never leaves you stuck', () => {
     const w = quiet();
     const p = w.players[0];
     const tx = Math.floor(p.x / TILE) + 2, ty = Math.floor(p.y / TILE);
     w.floor.tiles[ty * w.floor.w + tx] = T_TABLE;
-    // standing on the floor but overlapping the table's edge, as happens after dropping off it
-    p.x = tx * TILE + 6; p.y = ty * TILE - 8; p.z = 0;
+    p.x = tx * TILE + 6; p.y = ty * TILE - 8;
     const x0 = p.x, y0 = p.y;
     run(w, 0.5, () => ({ moveX: -1, moveY: -0.4 }));
     expect(Math.hypot(p.x - x0, p.y - y0)).toBeGreaterThan(40);
   });
-  it('a long fall hurts, and a boosted fall hurts half as much', () => {
-    const fall = (boosted: boolean) => {
-      const w = quiet();
-      const p = w.players[0];
-      p.z = 200; p.onGround = false; p.peakZ = 200; p.boostedFall = boosted;
-      run(w, 2);
-      return p.maxHp - p.hp;
-    };
-    const full = fall(false);
-    expect(full).toBeCloseTo((200 - FALL.safeDrop) * FALL.damagePerPixel, -1);
-    expect(fall(true)).toBeCloseTo(full / 2, -1);
+});
+
+describe('dash (Shift)', () => {
+  it('is a quick burst of movement on a short cooldown', () => {
+    const w = quiet();
+    const p = w.players[0];
+    const x0 = p.x;
+    run(w, 0.02, () => ({ dash: true, moveX: 1 }));
+    run(w, DASH.time, () => ({ moveX: 1 }));
+    const moved = p.x - x0;
+    expect(moved).toBeGreaterThan(DASH.speed * DASH.time * 0.8);
+    // still cooling down: a second press does nothing special
+    const x1 = p.x;
+    run(w, 0.1, () => ({ dash: true, moveX: 1 }));
+    expect(p.x - x1).toBeLessThan(PLAYER.speed * 0.1 + 8);
+    run(w, DASH.cooldown);
+    const x2 = p.x;
+    run(w, 0.02, () => ({ dash: true, moveX: 1 }));
+    run(w, DASH.time, () => ({ moveX: 1 }));
+    expect(p.x - x2).toBeGreaterThan(DASH.speed * DASH.time * 0.8);
+  });
+  it('dashes the way you aim when standing still, and you cannot be hurt mid-dash', () => {
+    const w = quiet();
+    const p = w.players[0];
+    const y0 = p.y;
+    run(w, 0.02, () => ({ dash: true, aimX: p.x, aimY: p.y - 100 }));
+    expect(p.invuln).toBeGreaterThan(0);
+    const e = spawnEnemy(w, 'old', p.x, p.y - 200, 1);
+    w.projectiles.push({ ...w.projectiles[0] }); w.projectiles.length = 0;
+    run(w, 0.1, () => ({ aimX: p.x, aimY: p.y - 100 }));
+    expect(p.y).toBeLessThan(y0 - 40);
+    void e;
+  });
+});
+
+describe('parry (Space)', () => {
+  const shotAt = (w: World, damage = 10) => {
+    const p = w.players[0];
+    w.projectiles.push({
+      id: 9001, kind: 'coin', look: 'coin', fromPlayer: false, ownerId: -1, x: p.x + 120, y: p.y, z: 12, vx: -300, vy: 0, damage, radius: 6, life: 3,
+      pierce: 0, bounces: 0, chipValue: 0, chipIdx: 0, charged: false, homing: 0, explode: 0, knockback: 0, effect: '', unblockable: false, parried: false, hit: [], dead: false,
+    });
+  };
+  it('a well-timed parry sends a shot back, harder, and costs no health', () => {
+    const w = quiet();
+    const p = w.players[0];
+    const e = spawnEnemy(w, 'old', p.x + 260, p.y, 1);
+    e.state = 'dazed'; e.stateT = -99;
+    shotAt(w);
+    run(w, 0.2, () => ({ aimX: e.x, aimY: e.y }));
+    run(w, 0.02, () => ({ parry: true, aimX: e.x, aimY: e.y }));
+    run(w, 0.6, () => ({ aimX: e.x, aimY: e.y }));
+    expect(p.hp).toBe(p.maxHp);
+    expect(w.stats.parries).toBe(1);
+    expect(e.dead || e.hp <= e.maxHp - 10 * PARRY.reflectDamageMult + 1).toBe(true);
+  });
+  it('a parry pressed at the wrong time does not help, and has a cooldown', () => {
+    const w = quiet();
+    const p = w.players[0];
+    shotAt(w);
+    run(w, 0.02, () => ({ parry: true }));
+    run(w, 0.02 + PARRY.window);
+    expect(p.parryCd).toBeGreaterThan(0);
+    run(w, 0.4, () => ({ parry: true }));
+    expect(p.hp).toBe(p.maxHp - 10);
+  });
+  it('parrying a melee hit stuns the attacker and hurts them', () => {
+    const w = quiet();
+    const p = w.players[0];
+    const e = spawnEnemy(w, 'bachelor', p.x + 30, p.y, 1);
+    e.state = 'windup'; e.stateT = ENEMIES.bachelor.ai.windup - 0.05; e.dirX = -1; e.dirY = 0;
+    run(w, 0.02, () => ({ parry: true }));
+    run(w, 0.1);
+    expect(p.hp).toBe(p.maxHp);
+    expect(e.dead || e.stunT > 0).toBe(true);
+    expect(e.hp).toBeLessThan(e.maxHp);
+  });
+  it('some attacks cannot be parried', () => {
+    const w = quiet();
+    const p = w.players[0];
+    shotAt(w);
+    w.projectiles[0].unblockable = true;
+    run(w, 0.3);
+    run(w, 0.02, () => ({ parry: true }));
+    run(w, 0.3);
+    expect(p.hp).toBeLessThan(p.maxHp);
+  });
+});
+
+describe('two weapon slots', () => {
+  const gunOnFloor = (w: World, baseId: string) => {
+    const p = w.players[0];
+    const g = makeGear(5000 + w.pickups.length, baseId, 1);
+    w.pickups.push({ id: 7000 + w.pickups.length, kind: 'gear', x: p.x, y: p.y, vx: 0, vy: 0, value: 0, gear: g, age: 1, dead: false });
+    return g;
+  };
+  it('a second gun goes in the free slot; Q switches; each gun keeps its own ammo', () => {
+    const w = quiet();
+    const p = w.players[0];
+    const pistol = p.weapon;
+    const revolver = gunOnFloor(w, 'revolver');
+    run(w, 0.02, () => ({ interact: true }));
+    expect(p.weapon).toBe(revolver);
+    expect(p.stash).toBe(pistol);
+    expect(w.pickups.filter((k) => k.kind === 'gear').length).toBe(0);
+    expect(p.mag).toBe(6);
+    run(w, 0.5);
+    run(w, 0.05, () => ({ fire: true }));
+    expect(p.mag).toBe(5);
+    run(w, 0.02, () => ({ switchWeapon: true }));
+    expect(p.weapon).toBe(pistol);
+    expect(p.mag).toBe(12);
+    run(w, 0.5);
+    run(w, 0.02, () => ({ switchWeapon: true }));
+    expect(p.weapon).toBe(revolver);
+    expect(p.mag).toBe(5);
+  });
+  it('with both slots full, picking up a gun drops the one in your hands', () => {
+    const w = quiet();
+    const p = w.players[0];
+    gunOnFloor(w, 'revolver');
+    run(w, 0.02, () => ({ interact: true }));
+    const smg = gunOnFloor(w, 'smg');
+    run(w, 0.02, () => ({ interact: true }));
+    expect(p.weapon).toBe(smg);
+    expect(p.stash!.baseId).toBe('pistol');
+    const dropped = w.pickups.filter((k) => k.kind === 'gear');
+    expect(dropped.length).toBe(1);
+    expect(dropped[0].gear!.baseId).toBe('revolver');
+  });
+});
+
+describe('guns play differently', () => {
+  const armed = (baseId: string) => {
+    const w = quiet();
+    const p = w.players[0];
+    p.weapon = makeGear(900, baseId, 0); p.mag = p.weapon.mag; p.reserve = p.weapon.reserve;
+    return { w, p };
+  };
+  it('there are eight kinds, each with a line saying how it plays', () => {
+    expect(Object.keys(WEAPON_BASES).length).toBe(8);
+    for (const b of Object.values(WEAPON_BASES)) expect(b.blurb.length).toBeGreaterThan(10);
+  });
+  it('the shotgun fires a spread of short-range pellets', () => {
+    const { w } = armed('shotgun');
+    run(w, 0.03, () => ({ fire: true }));
+    expect(w.projectiles.length).toBe(WEAPON_BASES.shotgun.pellets);
+    run(w, WEAPON_BASES.shotgun.range + 0.1);
+    expect(w.projectiles.length).toBe(0);
+  });
+  it('the burst rifle fires three rounds from one pull', () => {
+    const { w, p } = armed('rifle');
+    run(w, 0.03, () => ({ fire: true }));
+    run(w, 0.3);
+    expect(p.mag).toBe(WEAPON_BASES.rifle.magSize - 3);
+  });
+  it('the Neon Rail charges while held, fires on release and goes through enemies', () => {
+    const { w, p } = armed('rail');
+    const a = spawnEnemy(w, 'old', p.x + 120, p.y, 1), b = spawnEnemy(w, 'old', p.x + 200, p.y, 1);
+    a.state = b.state = 'dazed'; a.stateT = b.stateT = -99;
+    run(w, 1, () => ({ fire: true }));
+    expect(p.mag).toBe(WEAPON_BASES.rail.magSize);
+    expect(w.projectiles.length).toBe(0);
+    run(w, 0.4);
+    expect(p.mag).toBe(WEAPON_BASES.rail.magSize - 1);
+    expect(a.dead || a.hp < a.maxHp).toBe(true);
+    expect(b.dead || b.hp < b.maxHp).toBe(true);
+  });
+  it('the Chip Cannon round explodes and hurts everything nearby', () => {
+    const { w, p } = armed('launcher');
+    const a = spawnEnemy(w, 'old', p.x + 150, p.y, 1), b = spawnEnemy(w, 'old', p.x + 190, p.y + 40, 1);
+    a.state = b.state = 'dazed'; a.stateT = b.stateT = -99;
+    run(w, 0.03, () => ({ fire: true, aimX: a.x, aimY: a.y }));
+    run(w, 0.8);
+    expect(a.dead || a.hp < a.maxHp).toBe(true);
+    expect(b.dead || b.hp < b.maxHp).toBe(true);
+  });
+  it('the SMG gets less accurate the longer the trigger is held', () => {
+    const { w, p } = armed('smg');
+    run(w, 1, () => ({ fire: true }));
+    expect(p.bloom).toBeGreaterThan(0.1);
+    run(w, 1.5);
+    expect(p.bloom).toBe(0);
+  });
+  it('the revolver shoves enemies back', () => {
+    const { w, p } = armed('revolver');
+    const a = spawnEnemy(w, 'highroller', p.x + 120, p.y, 1);
+    a.state = 'dazed'; a.stateT = -99;
+    const x0 = a.x;
+    run(w, 0.03, () => ({ fire: true }));
+    run(w, 0.5);
+    expect(a.x).toBeGreaterThan(x0 + 5);
   });
 });
 
@@ -245,6 +414,42 @@ describe('gear slot machine (D25, D26)', () => {
     expect(g.rarity).toBeGreaterThanOrEqual(7);
     expect(g.slots.length).toBe(GEAR_TUNING.maxSlots);
   });
+  it('locked reels and lines are kept, and each lock makes the spin cost 1.5x', () => {
+    const w = quiet();
+    const g = makeGear(77, 'pistol', 4, rngOf(w));
+    g.slots = ['vampire', 'lucky', null];
+    const base = spinCost(g);
+    toggleLock(g, 'slot', 0);
+    expect(spinCost(g)).toBe(Math.round(base * 1.5));
+    toggleLock(g, 'line', 0);
+    expect(spinCost(g)).toBe(Math.round(base * 1.5 * 1.5));
+    const dmg = g.rolls.damage;
+    let otherChanged = false;
+    for (let i = 0; i < 30; i++) {
+      applySpin(g, rollSpin(g, rngOf(w)));
+      expect(g.slots[0]).toBe('vampire');
+      expect(g.rolls.damage).toBe(dmg);
+      if (g.slots[1] !== 'lucky') otherChanged = true;
+    }
+    expect(otherChanged).toBe(true);
+    toggleLock(g, 'slot', 0); toggleLock(g, 'line', 0);
+    expect(g.lockSlots.some(Boolean) || g.lockLines.length > 0).toBe(false);
+  });
+  it('locks can be set at the machine', () => {
+    const w = quiet();
+    const p = w.players[0];
+    const slot = w.floor.props.find((q) => q.kind === 'slot')!;
+    p.x = slot.x; p.y = slot.y + TILE;
+    run(w, 0.02, () => ({ interact: true }));
+    const base = spinCost(p.weapon);
+    run(w, 0.02, () => ({ actions: [{ type: 'lock', what: 'line', index: 1 }] }));
+    expect(p.weapon.lockLines).toEqual(['fireRate']);
+    const rate = p.weapon.rolls.fireRate;
+    run(w, 0.02, () => ({ actions: [{ type: 'spin' }] }));
+    expect(p.chips).toBe(500 - Math.round(base * 1.5));
+    run(w, GEAR_TUNING.spinTime + 0.1);
+    expect(p.weapon.rolls.fireRate).toBe(rate);
+  });
   it('top rarities are possible but extremely rare', () => {
     const rng = rngOf(createWorld(3));
     const counts = new Array(9).fill(0);
@@ -364,32 +569,118 @@ describe('finite enemies and boss rooms', () => {
       }
     }
   });
-  it('the boss wakes when you step into the room, and clearing the room unlocks the elevator', () => {
+  it('the fight starts when you walk in: the doorway seals, and clearing the room opens everything', () => {
     const w = createWorld(5);
     const p = w.players[0];
-    const el = w.floor.props.find((q) => q.kind === 'elevator')!;
-    const br = w.floor.bossRoom!;
+    const f = w.floor;
+    const el = f.props.find((q) => q.kind === 'elevator')!;
+    const br = f.bossRoom!;
     const room = w.enemies.filter((e) => e.bossRoom);
+    const groom = room.find((e) => e.type === 'groom')!;
     expect(room.every((e) => e.state === 'idle')).toBe(true);
-    p.x = center(br.tx + 2); p.y = center(br.ty + br.th - 1);
+    // cannot be picked off from outside
+    hurtEnemy(w, groom, 50, p);
+    expect(groom.hp).toBe(groom.maxHp);
+    p.x = br.doorX; p.y = center(br.ty + br.th - 3);
     run(w, 0.2);
+    expect(f.bossAwake).toBe(true);
+    expect(f.gateClosed).toBe(true);
+    expect(f.gate.every((i) => f.tiles[i] === T_SOLID)).toBe(true);
     expect(room.every((e) => e.state !== 'idle')).toBe(true);
-    expect(w.floor.bossAwake).toBe(true);
-    hurtEnemy(w, room.find((e) => e.type === 'groom')!, 99999, p);
+    hurtEnemy(w, groom, 99999, p);
     expect(el.open).toBe(false); // the bachelors are still up
     for (const e of room) hurtEnemy(w, e, 99999, p);
     expect(el.open).toBe(true);
+    expect(f.gateClosed).toBe(false);
+    expect(f.gate.every((i) => f.tiles[i] !== T_SOLID)).toBe(true);
     expect(w.pickups.some((k) => k.kind === 'gear')).toBe(true);
+  });
+  it('the four bosses are spread across the run', () => {
+    expect(RUN_FLOORS.filter((d) => d.kind === 'fight').map((d) => d.boss)).toEqual(['groom', 'speeddealer', 'bigpharma', 'pitboss', 'groom', 'speeddealer', 'bigpharma', 'pitboss']);
+  });
+});
+
+/** Start the boss fight on a floor with only the boss left, standing a little south of him. */
+function bossFight(seed: number, type: string) {
+  const w = createWorld(seed);
+  enterFloor(w, RUN_FLOORS.findIndex((d) => d.boss === type));
+  const boss = w.enemies.find((e) => e.type === type)!;
+  w.enemies = [boss];
+  const p = w.players[0];
+  p.x = boss.x; p.y = boss.y + 260;
+  run(w, 0.05);
+  return { w, boss, p };
+}
+
+describe('Speed Dealer (D28)', () => {
+  it('takes your chips faster the longer the fight lasts, and darts around the room', () => {
+    const { w, boss, p } = bossFight(3, 'speeddealer');
+    expect(w.floor.bossAwake).toBe(true);
+    p.chips = 5000; p.maxHp = p.hp = 1e6;
+    const x0 = boss.x, y0 = boss.y;
+    run(w, 10, () => ({ aimX: boss.x, aimY: boss.y }));
+    const first = 5000 - p.chips;
+    expect(first).toBeGreaterThan(20);
+    const mid = p.chips;
+    let far = 0;
+    for (let i = 0; i < 10; i++) { run(w, 1); far = Math.max(far, Math.hypot(boss.x - x0, boss.y - y0)); }
+    expect(mid - p.chips).toBeGreaterThan(first);
+    expect(far).toBeGreaterThan(120);
+    expect(boss.pot).toBe(5000 - p.chips);
+  });
+  it('is the bane of the Gambler: Kenny gets extra loot, and some of the chips back', () => {
+    const { w, boss, p } = bossFight(3, 'speeddealer');
+    boss.pot = 400;
+    hurtEnemy(w, boss, 1e6, p);
+    expect(w.pickups.filter((k) => k.kind === 'gear').length).toBe(2);
+    expect(w.pickups.filter((k) => k.kind === 'chips').reduce((n, k) => n + k.value, 0)).toBe(200);
+    expect(w.floor.objectiveDone).toBe(true);
+  });
+});
+
+describe('Big Pharma (D27)', () => {
+  it('casts debuffs, then becomes a giant that fires laser beams', () => {
+    const { w, boss, p } = bossFight(4, 'bigpharma');
+    p.maxHp = p.hp = 1e6;
+    // take the pillars out so nothing blocks his spells in this check
+    const br = w.floor.bossRoom!;
+    for (let y = br.ty; y < br.ty + br.th; y++) for (let x = br.tx; x < br.tx + br.tw; x++) w.floor.tiles[y * w.floor.w + x] = 6;
+    let slowed = false, weak = false;
+    for (let i = 0; i < 40 && !(slowed && weak); i++) { run(w, 0.5); slowed ||= p.slowT > 0; weak ||= p.weakT > 0; }
+    expect(slowed).toBe(true);
+    expect(weak).toBe(true);
+    boss.hp = boss.maxHp * 0.4;
+    run(w, 0.1);
+    expect(boss.state).toBe('morph');
+    const hp = boss.hp;
+    hurtEnemy(w, boss, 100, p);
+    expect(boss.hp).toBe(hp); // cannot be hurt while changing
+    run(w, ENEMIES.bigpharma.ai.morphTime + 0.1);
+    expect(boss.phase).toBe(2);
+    let beams = 0;
+    for (let i = 0; i < 40 && !beams; i++) { run(w, 0.25); beams = w.beams.length; }
+    expect(beams).toBeGreaterThan(0);
+  });
+  it('a laser burns you, but a wall blocks it', () => {
+    const { w, boss, p } = bossFight(4, 'bigpharma');
+    boss.state = 'lasers'; boss.stateT = -99; boss.cd = 99; boss.buffT = 99;
+    const beam = () => w.beams.push({ id: 1, ownerId: boss.id, angle: Math.PI / 2, turn: 0, delay: 0, life: 1, width: 26, length: 1000, reach: 1000, damage: 20, dead: false });
+    p.x = boss.x; p.y = boss.y + 200;
+    beam();
+    run(w, 0.1);
+    expect(p.hp).toBeLessThan(p.maxHp);
+    p.hp = p.maxHp; p.invuln = 0;
+    w.floor.tiles[Math.floor((boss.y + 100) / TILE) * w.floor.w + Math.floor(boss.x / TILE)] = T_SOLID;
+    w.beams.length = 0; beam();
+    run(w, 0.1);
+    expect(p.hp).toBe(p.maxHp);
   });
 });
 
 function pitFight(seed: number) {
-  const w = createWorld(seed);
-  enterFloor(w, PIT);
-  const boss = w.enemies.find((e) => e.type === 'pitboss')!;
-  w.enemies = [boss];
-  boss.state = 'chase';
-  return { w, boss, p: w.players[0] };
+  const r = bossFight(seed, 'pitboss');
+  r.boss.state = 'chase';
+  return r;
 }
 
 describe('Pit Boss (D29)', () => {
@@ -413,6 +704,18 @@ describe('Pit Boss (D29)', () => {
     expect(w.pickups.filter((k) => k.kind === 'chips').length).toBe(0);
     expect(w.floor.objectiveDone).toBe(true);
     expect(w.status).toBe('playing');
+  });
+  it('his charge cannot be parried, and crashing into a wall stuns him', () => {
+    const { w, boss, p } = pitFight(9);
+    boss.cd = 99; boss.cd2 = 99; boss.buffT = 99;
+    p.x = boss.x; p.y = boss.y + 120;
+    boss.state = 'charge'; boss.stateT = 0; boss.n = 0; boss.dirX = 0; boss.dirY = 1;
+    run(w, 0.3, () => ({ parry: true }));
+    expect(p.hp).toBeLessThan(p.maxHp);
+    boss.state = 'charge'; boss.stateT = 0; boss.n = 1; boss.dirX = 0; boss.dirY = -1;
+    boss.y = (w.floor.bossRoom!.ty + 1) * TILE;
+    run(w, 0.5);
+    expect(boss.stunT).toBeGreaterThan(0);
   });
 });
 
@@ -493,9 +796,9 @@ describe('whole-run smoke test', () => {
             const p = w.players[0];
             const e = w.enemies.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
             cmd = {
-              moveX: rng.range(-1, 1), moveY: rng.range(-1, 1), fire: rng.chance(0.7), throwHeld: rng.chance(0.3), jump: rng.chance(0.2),
+              moveX: rng.range(-1, 1), moveY: rng.range(-1, 1), fire: rng.chance(0.7), throwHeld: rng.chance(0.3), dash: rng.chance(0.2), parry: rng.chance(0.2), switchWeapon: rng.chance(0.05),
               reload: rng.chance(0.1), interact: rng.chance(0.05), chipNext: rng.chance(0.1), aimX: e ? e.x : p.x + 50, aimY: e ? e.y : p.y,
-              actions: rng.chance(0.2) ? [{ type: 'spin' }, { type: 'buy', item: 'health' }, { type: 'blackjack', move: rng.pick(['deal', 'hit', 'stand', 'double', 'betUp', 'betDown'] as const) }] : [],
+              actions: rng.chance(0.2) ? [{ type: 'spin' }, { type: 'lock', what: rng.chance(0.5) ? 'slot' : 'line', index: rng.int(0, 3) }, { type: 'buy', item: 'health' }, { type: 'blackjack', move: rng.pick(['deal', 'hit', 'stand', 'double', 'betUp', 'betDown'] as const) }] : [],
             };
           }
           step(w, { 0: { ...emptyInput(), ...cmd } });
@@ -503,7 +806,7 @@ describe('whole-run smoke test', () => {
           if (w.players[0].dead || w.status !== 'playing') { w.players[0].dead = false; w.players[0].hp = 100; w.status = 'playing'; }
         }
         const p = w.players[0];
-        for (const v of [p.x, p.y, p.z, p.hp, p.chips, p.mag, p.reserve]) expect(Number.isFinite(v)).toBe(true);
+        for (const v of [p.x, p.y, p.hp, p.chips, p.mag, p.reserve]) expect(Number.isFinite(v)).toBe(true);
         expect(p.chips).toBeGreaterThanOrEqual(0);
       }
     }

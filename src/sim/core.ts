@@ -1,11 +1,12 @@
 // Shared game-rule helpers: movement against the map, damage, kills, drops, the jackpot meter.
 
-import { CHIP_DENOMS, DROPS, JACKPOT, KENNY, KILL_REWARD, PLAYER, TILE } from '../data/balance';
+import { CHIP_DENOMS, DEBUFFS, DIFFICULTY, DROPS, JACKPOT, KENNY, KILL_REWARD, PARRY, PLAYER, TILE } from '../data/balance';
+import { CLASSES } from '../data/classes';
 import { ENEMIES, LEVEL_SCALING } from '../data/enemies';
 import { effectiveStats, rollGear } from './gear';
-import { elevatorOf, isSafeTile, tileAt, tileAtWorld, tileHeight } from './map';
+import { elevatorOf, isSafeTile, tileAt, tileHeight } from './map';
 import { Rng } from './rng';
-import type { Enemy, Floor, Gear, Pickup, Player, Projectile, World } from './types';
+import { T_BOSS, type Enemy, type Floor, type Gear, type Pickup, type Player, type Projectile, type World } from './types';
 
 // One random stream per world. Kept outside the World object so the World stays plain data.
 const rngs = new WeakMap<World, Rng>();
@@ -45,9 +46,31 @@ export function moveBody(f: Floor, b: { x: number; y: number }, dx: number, dy: 
   return moved;
 }
 
-export function groundHeight(f: Floor, x: number, y: number): number {
-  const h = tileHeight(tileAtWorld(f, x, y));
-  return h > 1000 ? 0 : h;
+/** How big an enemy's body is (Big Pharma grows in his second phase). */
+export function enemyRadius(e: Enemy): number {
+  const def = ENEMIES[e.type];
+  return def.radius * (e.type === 'bigpharma' && e.phase === 2 ? def.ai.giantScale : 1);
+}
+
+/** The player's parry caught something. */
+export function parrySuccess(w: World, p: Player, melee: boolean): void {
+  p.parryCd = 0;
+  p.parryFlash = 0.3;
+  p.invuln = Math.max(p.invuln, PARRY.successInvuln);
+  w.stats.parries++;
+  w.events.push({ type: 'parry', x: p.x, y: p.y, melee });
+}
+
+/** A blast: hurts every enemy within r. */
+export function explodeAt(w: World, x: number, y: number, r: number, damage: number, by: Player | null): void {
+  w.events.push({ type: 'explosion', x, y, r });
+  for (const e of w.enemies) {
+    if (e.dead) continue;
+    const d = dist(x, y, e.x, e.y);
+    if (d > r + enemyRadius(e)) continue;
+    hurtEnemy(w, e, damage, by);
+    if (!ENEMIES[e.type].boss && d > 1) { e.kx += ((e.x - x) / d) * 120; e.ky += ((e.y - y) / d) * 120; }
+  }
 }
 
 export function nearestPlayer(w: World, x: number, y: number, includeSafe = false): Player | null {
@@ -62,8 +85,8 @@ export function nearestPlayer(w: World, x: number, y: number, includeSafe = fals
 
 export function spawnProjectile(w: World, o: Partial<Projectile> & { kind: Projectile['kind']; x: number; y: number; vx: number; vy: number; damage: number }): Projectile {
   const p: Projectile = {
-    id: newId(w), fromPlayer: false, ownerId: -1, z: 12, radius: 5, life: 1.6, pierce: 0, bounces: 0,
-    chipValue: 0, chipIdx: 0, charged: false, hit: [], dead: false, ...o,
+    id: newId(w), fromPlayer: false, ownerId: -1, z: 12, radius: 5, life: 1.6, pierce: 0, bounces: 0, look: o.kind,
+    chipValue: 0, chipIdx: 0, charged: false, homing: 0, explode: 0, knockback: 0, effect: '', unblockable: false, parried: false, hit: [], dead: false, ...o,
   };
   w.projectiles.push(p);
   return p;
@@ -99,13 +122,15 @@ export function healPlayer(p: Player, amount: number): void {
   if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + amount);
 }
 
-export function damagePlayer(w: World, p: Player, amount: number): boolean {
-  if (p.dead || p.invuln > 0 || p.inSafeRoom || w.status !== 'playing') return false;
-  amount = Math.round(amount);
+/** hazard = slow damage from standing in something: it has its own timer and gives no moment of safety */
+export function damagePlayer(w: World, p: Player, amount: number, hazard = false): boolean {
+  if (p.dead || p.inSafeRoom || w.status !== 'playing') return false;
+  if (hazard ? p.tickT > 0 || p.dashT > 0 : p.invuln > 0) return false;
+  amount = Math.max(1, Math.round(amount));
   p.hp -= amount;
-  p.invuln = PLAYER.hurtInvuln;
+  if (hazard) p.tickT = PLAYER.hurtInvuln; else p.invuln = PLAYER.hurtInvuln;
   p.hurtT = 0.25;
-  w.events.push({ type: 'damage', x: p.x, y: p.y - p.z, amount, crit: false, jackpot: false, toPlayer: true });
+  w.events.push({ type: 'damage', x: p.x, y: p.y, amount, crit: false, jackpot: false, toPlayer: true });
   if (p.hp <= 0) {
     p.hp = 0;
     p.dead = true;
@@ -116,12 +141,17 @@ export function damagePlayer(w: World, p: Player, amount: number): boolean {
 }
 
 export function enemyDamageMult(e: Enemy): number {
-  return 1 + (e.level - 1) * LEVEL_SCALING.damagePerLevel;
+  return (1 + (e.level - 1) * LEVEL_SCALING.damagePerLevel) * DIFFICULTY.enemyDamage;
 }
 
 /** A player's attack lands on an enemy. Works out jackpot hits (Kenny), applies damage, handles the kill. */
 export function hurtEnemy(w: World, e: Enemy, baseDamage: number, by: Player | null, critBonus = 0): number {
   if (e.dead) return 0;
+  // boss room enemies cannot be picked off from the doorway: the fight starts when you step inside
+  if (e.bossRoom && !w.floor.bossAwake) return 0;
+  if (e.state === 'morph') return 0;
+  if (by && by.weakT > 0) baseDamage *= DEBUFFS.weakMult;
+  if (e.stunT > 0) baseDamage *= PARRY.stunnedDamageTaken;
   const rng = rngOf(w);
   const jackpot = !!by && by.classId === 'kenny' && by.jackpotT > 0; // D14
   const crit = jackpot || rng.chance(PLAYER.baseCritChance + critBonus);
@@ -162,8 +192,15 @@ export function killEnemy(w: World, e: Enemy, by: Player | null): void {
     if (rng.chance(DROPS.healthChance)) spawnPickup(w, 'health', e.x, e.y, DROPS.healthAmount);
     if (def.miniBoss || rng.chance(DROPS.gearChance)) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, def.miniBoss ? DROPS.miniBossLuck : 1), 60);
   } else {
-    // a boss drops no chips, but does leave a (lucky) weapon behind
-    spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, DROPS.bossLuck), 60);
+    // a boss leaves a (lucky) weapon behind. D27-D29: the class a boss is the bane of gets extra loot from it.
+    const bane = !!by && !!def.bane && CLASSES[by.classId]?.bane === e.type;
+    spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, bane ? DROPS.baneLuck : DROPS.bossLuck), 60);
+    if (bane) {
+      for (let i = 0; i < DROPS.baneExtraGuns; i++) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, DROPS.baneLuck), 110);
+      w.events.push({ type: 'text', x: e.x, y: e.y - 80, text: 'BANE BONUS: extra loot!', color: 0x2ee6d6 });
+    }
+    // the Speed Dealer gives back part of what he took
+    if (e.pot > 0) dropChips(w, e.x, e.y, e.pot * def.ai.potReturn, 260);
   }
 
   // D8 — kills fill the jackpot meter
@@ -177,12 +214,17 @@ export function killEnemy(w: World, e: Enemy, by: Player | null): void {
     w.events.push({ type: 'text', x: e.x, y: e.y - 50, text: 'THE WEDDING IS OFF!', color: 0xffffff });
   }
   if (def.boss) {
-    w.projectiles.length = 0;
+    w.projectiles = w.projectiles.filter((q) => q.fromPlayer);
     w.shockwaves.length = 0;
+    w.zones.length = 0;
+    w.beams.length = 0;
   }
   // The boss room is cleared when everything that belongs to it is beaten: that unlocks the elevator.
   if (e.bossRoom && !w.enemies.some((o) => o.bossRoom && !o.dead)) {
     completeObjective(w);
+    // the doorway opens again
+    for (const i of w.floor.gate) w.floor.tiles[i] = T_BOSS;
+    w.floor.gateClosed = false;
     w.events.push({ type: 'bossRoomCleared' });
   }
 }

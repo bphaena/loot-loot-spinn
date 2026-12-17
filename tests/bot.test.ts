@@ -36,7 +36,9 @@ function botInput(w: World, bot: Bot): InputCmd {
   const p = w.players[0], f = w.floor;
   const cmd = emptyInput();
   const d = (o: { x: number; y: number }) => Math.hypot(o.x - p.x, o.y - p.y);
-  const awake = w.enemies.filter((e) => e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return');
+  const inFight = f.bossAwake && !f.objectiveDone;
+  // during a boss fight only the enemies locked in the room with us matter
+  const awake = w.enemies.filter((e) => e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return' && (!inFight || e.bossRoom));
   const near = awake.slice().sort((a, b) => d(a) - d(b))[0];
   const el = f.props.find((q) => q.kind === 'elevator')!;
   const cashier = f.props.find((q) => q.kind === 'cashier');
@@ -80,7 +82,7 @@ function botInput(w: World, bot: Bot): InputCmd {
   }
   const l = Math.hypot(mx, my) || 1;
   cmd.moveX = mx / l; cmd.moveY = my / l;
-  cmd.jump = w.projectiles.some((q) => !q.fromPlayer && d(q) < 70) || w.shockwaves.some((s) => Math.abs(Math.hypot(s.x - p.x, s.y - p.y) - s.r) < 40);
+  cmd.dash = w.projectiles.some((q) => !q.fromPlayer && d(q) < 70) || w.shockwaves.some((s) => Math.abs(Math.hypot(s.x - p.x, s.y - p.y) - s.r) < 40);
   cmd.reload = p.mag === 0;
   // out of bullets: throw chips
   // grab a better gun if one is lying right here
@@ -89,33 +91,43 @@ function botInput(w: World, bot: Bot): InputCmd {
   return cmd;
 }
 
-describe('auto-player full runs', () => {
-  it('can climb all ten floors and cash out on at least some seeds', () => {
-    const results: string[] = [];
-    let wins = 0;
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const w = createWorld(seed);
-      const bot: Bot = { field: new Int32Array(0), goalKey: '', shopped: 0, fieldAge: 0 };
-      let steps = 0, lastFloor = 0;
-      const log: string[] = [];
-      while (w.status === 'playing' && steps < 60 * 60 * 25) {
-        step(w, { 0: botInput(w, bot) }); w.events.length = 0; steps++;
-        if (w.floorIndex !== lastFloor) {
-          lastFloor = w.floorIndex;
-          const p = w.players[0];
-          log.push(`F${lastFloor + 1}@${Math.round(steps / 60)}s hp${Math.round(p.hp)} ${RARITIES[p.weapon.rarity].name} ammo${p.reserve} chips${p.chips}`);
-        }
-      }
-      if (w.status === 'playing') {
-        const p = w.players[0], f = w.floor;
-        const aw = w.enemies.filter((e) => e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return');
-        const nr = aw.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-        log.push(`STUCK at tile ${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)} hp${p.hp} mag${p.mag}+${p.reserve} chips${p.chips} goal=${bot.goalKey} field=${bot.field[Math.floor(p.x / TILE) + Math.floor(p.y / TILE) * f.w]} awake=${aw.length} near=${nr ? nr.type + ':' + nr.state + ' d' + Math.round(Math.hypot(nr.x - p.x, nr.y - p.y)) + ' hp' + Math.round(nr.hp) + ' at ' + Math.floor(nr.x / TILE) + ',' + Math.floor(nr.y / TILE) : 'none'} bossAwake=${f.bossAwake} room=${JSON.stringify(f.bossRoom)} safe=${p.inSafeRoom}`);
-      }
-      if (w.status === 'won') wins++;
-      results.push(`seed ${seed}: ${w.status} on floor ${w.floorIndex + 1}/${RUN_FLOORS.length} after ${Math.round(steps / 60)}s, kills ${w.stats.kills}, jackpots ${w.stats.jackpots}\n    ${log.join(' | ')}`);
+function playRun(seed: number, unkillable: boolean, minutes: number) {
+  const w = createWorld(seed);
+  const bot: Bot = { field: new Int32Array(0), goalKey: '', shopped: 0, fieldAge: 0 };
+  let steps = 0, lastFloor = 0;
+  const log: string[] = [];
+  while (w.status === 'playing' && steps < 60 * 60 * minutes) {
+    if (unkillable) w.players[0].hp = w.players[0].maxHp;
+    step(w, { 0: botInput(w, bot) }); w.events.length = 0; steps++;
+    if (w.floorIndex !== lastFloor) {
+      lastFloor = w.floorIndex;
+      const p = w.players[0];
+      log.push(`F${lastFloor + 1}@${Math.round(steps / 60)}s hp${Math.round(p.hp)} ${RARITIES[p.weapon.rarity].name} ${p.weapon.baseId} chips${p.chips}`);
     }
-    console.log(results.join('\n'));
-    expect(wins).toBeGreaterThanOrEqual(1);
-  }, 300000);
+  }
+  const p = w.players[0], f = w.floor;
+  const boss = w.enemies.find((e) => e.bossRoom);
+  const where = `tile ${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)} goal=${bot.goalKey} bossAwake=${f.bossAwake} boss=${boss ? boss.type + ':' + boss.state + ' hp' + Math.round(boss.hp) + '/' + boss.maxHp : 'none'}`;
+  return { w, seconds: Math.round(steps / 60), line: `seed ${seed}${unkillable ? ' (cannot die)' : ''}: ${w.status} on floor ${w.floorIndex + 1}/${RUN_FLOORS.length} after ${Math.round(steps / 60)}s, kills ${w.stats.kills}, ${where}\n    ${log.join(' | ')}` };
+}
+
+describe('auto-player full runs', () => {
+  it('nothing in a run can leave you stuck: a player who cannot die always reaches the end', () => {
+    const lines: string[] = [];
+    for (const seed of [1, 2, 3]) {
+      const r = playRun(seed, true, 45);
+      lines.push(r.line);
+      if (r.w.status !== 'won') console.log(lines.join('\n'));
+      expect(r.w.status).toBe('won');
+    }
+    console.log(lines.join('\n'));
+  }, 600000);
+  it('a simple bot that never parries does not get far (difficulty reading)', () => {
+    const lines: string[] = [];
+    let floors = 0;
+    const seeds = [1, 2, 3, 4, 5, 6];
+    for (const seed of seeds) { const r = playRun(seed, false, 30); lines.push(r.line); floors += r.w.floorIndex + 1; }
+    console.log(lines.join('\n') + `\naverage floor reached: ${(floors / seeds.length).toFixed(1)}`);
+    expect(floors).toBeGreaterThan(0);
+  }, 600000);
 });

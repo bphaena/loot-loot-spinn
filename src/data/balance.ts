@@ -6,9 +6,6 @@ export const PLAYER = {
   maxHp: 100,
   speed: 190,
   radius: 13,
-  jumpVelocity: 235,
-  gravity: 720,
-  bodyHeight: 30,
   hurtInvuln: 0.5,
   startChips: 500, // D23
   startWeapon: 'pistol', // D23 (grey)
@@ -19,16 +16,48 @@ export const PLAYER = {
   interactRadius: 70,
 };
 
-// Fall damage exists from the start (D18 needs it later). A normal jump never reaches the threshold.
-export const FALL = {
-  safeDrop: 90,
-  damagePerPixel: 0.5,
-  boostedReduction: 0.5, // 50% less when the fall came from a teammate boost
+// One overall difficulty dial. 1 = as designed. Raise or lower these to make the whole game harder or easier.
+export const DIFFICULTY = {
+  enemyHp: 1,
+  enemyDamage: 1,
+  enemySpeed: 1,
+};
+
+// Shift: a quick dash. You cannot be hurt while dashing.
+export const DASH = {
+  speed: 660,
+  time: 0.15,
+  cooldown: 0.8,
+  invuln: 0.2,
+};
+
+// Space: parry. Press it just before a hit lands.
+export const PARRY = {
+  window: 0.2, // seconds the parry is "up" after pressing
+  cooldown: 0.6, // wait after a parry that caught nothing
+  radius: 46, // shots this close are caught
+  successInvuln: 0.35,
+  reflectSpeedMult: 1.7, // a caught shot flies back this much faster...
+  reflectDamageMult: 5, // ...and hits this much harder (or at least reflectWeaponMult x your gun's damage)
+  reflectWeaponMult: 2,
+  stunTime: 1.7, // a parried melee attacker is stunned this long
+  bossStunTime: 0.9,
+  stunnedDamageTaken: 1.5, // stunned enemies take this much more damage
+  counterWeaponMult: 2, // parrying a melee hit also hurts the attacker: this x your gun's damage
+};
+
+export const WEAPON_SLOTS = {
+  switchTime: 0.25, // seconds before the other gun can fire
+};
+
+export const DEBUFFS = {
+  slowMult: 0.6, // SLOWED: move speed
+  weakMult: 0.6, // WEAKENED: damage you deal
 };
 
 // D17 — kill reward
 export const KILL_REWARD = {
-  heal: 4,
+  heal: 2,
   boostTime: 4,
   speedBonus: 0.2,
   fireRateBonus: 0.25,
@@ -67,11 +96,13 @@ export const JACKPOT = {
 
 export const DROPS = {
   ammoChance: 0.2,
-  healthChance: 0.08,
+  healthChance: 0.06,
   healthAmount: 15,
   gearChance: 0.02,
   miniBossLuck: 2, // the Groom's weapon drop is this much luckier
-  bossLuck: 4, // the Pit Boss's weapon drop
+  bossLuck: 4, // a boss's weapon drop
+  baneLuck: 6, // ...when the boss is your class's natural enemy (D27-D29: "yields him extra loot")
+  baneExtraGuns: 1,
   pickupLife: 40,
   // boss rooms: if a player in the fight is out of spare ammo, an ammo box appears this often so the fight can't dead-end
   mercyAmmoEvery: 8,
@@ -91,8 +122,8 @@ export const CASHIER = {
 
 // Enemies are finite: packs are placed when a floor is built and nothing respawns.
 export const POPULATION = {
-  packMin: 2, // enemies per pack
-  packMax: 5,
+  packMin: 3, // enemies per pack
+  packMax: 6,
   minDistFromSpawn: 850, // no pack closer than this to where you arrive
   packSpacing: 400, // packs are at least this far apart
   aggroRange: 430, // an idle enemy notices a player this close
