@@ -50,6 +50,14 @@ export const WEAPON_SLOTS = {
   switchTime: 0.25, // seconds before the other gun can fire
 };
 
+/** Mirrors in Big Pharma's room: stand next to one and his laser bounces back at him. */
+export const MIRROR = {
+  useRange: 100, // how close a player must be to the mirror for it to work, in pixels
+  cooldown: 6, // seconds before the same mirror works again
+  damageFrac: 0.06, // of the boss's full health, per reflection
+  stunTime: 1.8, // he is stunned (and takes extra damage) this long
+};
+
 export const DEBUFFS = {
   slowMult: 0.6, // SLOWED: move speed
   weakMult: 0.6, // WEAKENED: damage you deal

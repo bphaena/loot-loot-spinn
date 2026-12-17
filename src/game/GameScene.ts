@@ -3,7 +3,7 @@
 
 import Phaser from 'phaser';
 import { assetImage, createAssets, playSound, toggleMute } from '../assets/loader';
-import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, KILL_REWARD, PARRY, TILE } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, KILL_REWARD, MIRROR, PARRY, TILE } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { THEMES } from '../data/floors';
 import { RARITIES, RARITY_CHIPPY } from '../data/rarities';
@@ -11,7 +11,7 @@ import { GEAR_TUNING, STAT_LINES, TRAITS, TRAIT_IDS, WEAPON_BASES } from '../dat
 import { currentBet, handValue } from '../sim/blackjack';
 import { effectiveStats, featureChance, gearName, lockCount, spinCost } from '../sim/gear';
 import { chipIdxForValue, createWorld, enterFloor, interactTarget, repairCost, step, STEP } from '../sim/sim';
-import { T_BATH, T_BOSS, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
+import { T_BATH, T_BOSS, T_MIRROR, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
 import type { EndData } from './EndScene';
 import { css, FONT, Ui } from './ui';
 
@@ -259,6 +259,17 @@ export class GameScene extends Phaser.Scene {
         cam.shake(110, 0.006); cam.flash(90, 140, 240, 255);
         this.burst(ev.x, ev.y - 14, 0x5af0ff, 10, 260); this.burst(ev.x, ev.y - 14, 0xffffff, 6, 180);
         break;
+      case 'reflect': {
+        playSound(this, 'parry'); playSound(this, 'explosion'); this.hitstop = 0.09;
+        cam.shake(200, 0.01); cam.flash(120, 200, 245, 255);
+        this.float(ev.x, ev.y - 60, 'REFLECTED!', '#5af0ff', 28, 1100);
+        this.burst(ev.tx, ev.ty, 0x5af0ff, 14, 320); this.burst(ev.x, ev.y, 0xffffff, 8, 200);
+        const line = this.add.graphics().setDepth(94000).setBlendMode(Phaser.BlendModes.ADD);
+        line.lineStyle(30, 0x5af0ff, 0.5).lineBetween(ev.x, ev.y, ev.tx, ev.ty);
+        line.lineStyle(10, 0xffffff, 1).lineBetween(ev.x, ev.y, ev.tx, ev.ty);
+        this.tweens.add({ targets: line, alpha: 0, duration: 380, onComplete: () => line.destroy() });
+        break;
+      }
       case 'explosion': {
         playSound(this, 'explosion'); cam.shake(140, 0.007);
         this.burst(ev.x, ev.y, 0xffd23e, 12, 300); this.burst(ev.x, ev.y, 0x35d455, 8, 220);
@@ -270,7 +281,7 @@ export class GameScene extends Phaser.Scene {
       case 'drain': this.float(ev.x, ev.y - 60, `-${ev.amount} chips`, '#ff5a5a', 16, 800); break;
       case 'bossRoomEntered':
         playSound(this, 'bossRoom'); cam.shake(300, 0.008);
-        this.say(ENEMIES[ev.boss].name.toUpperCase(), { groom: 'The doors are sealed. Clear the room!', speeddealer: 'He takes your chips the longer this lasts. Be quick!', bigpharma: 'Pillars block his spells... and his lasers.', pitboss: 'His charge cannot be parried. Make him hit a wall!' }[ev.boss] ?? 'Clear the room!', '#ff3b3b', 4);
+        this.say(ENEMIES[ev.boss].name.toUpperCase(), { groom: 'The doors are sealed. Clear the room!', speeddealer: 'He takes your chips the longer this lasts. Be quick!', bigpharma: 'Pillars block his lasers. Stand by a MIRROR to bounce them back!', pitboss: 'His charge cannot be parried. Make him hit a wall!' }[ev.boss] ?? 'Clear the room!', '#ff3b3b', 4);
         break;
       case 'bossRoomCleared':
         this.say('BOSS ROOM CLEARED', 'The elevator at the top is unlocked', '#35d455', 4);
@@ -312,7 +323,8 @@ export class GameScene extends Phaser.Scene {
       if (t === T_WALL) {
         const below = ty + 1 < f.h ? f.tiles[(ty + 1) * f.w + tx] : T_WALL;
         put(below === T_WALL ? theme.wallTile : theme.wallFace, tx, ty);
-      } else if (t === T_BATH) put('tile_bath', tx, ty);
+      } else if (t === T_MIRROR) put('tile_boss_floor', tx, ty);
+      else if (t === T_BATH) put('tile_bath', tx, ty);
       else if (t === T_WRAP) put('tile_wrap', tx, ty);
       else if (t === T_BOSS) put('tile_boss_floor', tx, ty);
       else { put(theme.floorTile, tx, ty); if (t === T_TABLE) put('tile_table', tx, ty); }
@@ -348,7 +360,7 @@ export class GameScene extends Phaser.Scene {
       this.explored[i] = 1; changed = true;
       const t = f.tiles[i];
       if (t === T_BOSS && !this.bossFound) { this.bossFound = true; this.say('BOSS ROOM FOUND', 'It is marked in red on your map', '#ff3b3b', 3); playSound(this, 'menu'); }
-      c.fillStyle = t === T_WALL ? '#9a8ab8' : t === T_BATH ? '#6ac8ff' : t === T_WRAP ? '#2ee6d6' : t === T_BOSS ? '#a8202e' : t === T_TABLE || t === T_SOLID ? '#5e3a50' : '#3a1a2c';
+      c.fillStyle = t === T_MIRROR ? '#bff4ff' : t === T_WALL ? '#9a8ab8' : t === T_BATH ? '#6ac8ff' : t === T_WRAP ? '#2ee6d6' : t === T_BOSS ? '#a8202e' : t === T_TABLE || t === T_SOLID ? '#5e3a50' : '#3a1a2c';
       c.fillRect(tx, ty, 1, 1);
     }
     if (changed) tex.refresh();
@@ -517,6 +529,21 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(0x1a0a12, 1).fillRect(x, y, TILE, TILE);
       for (let k = 0; k < 4; k++) g.fillStyle(k % 2 ? 0xffd23e : 0xc8202e, 1).fillRect(x + 4 + k * 11, y, 7, TILE);
       g.fillStyle(0x5a4a1c, 1).fillRect(x, y + 8, TILE, 5).fillRect(x, y + TILE - 14, TILE, 5);
+    }
+    const me = this.me;
+    for (const m of f.mirrors) {
+      if (f.tiles[m.ty * f.w + m.tx] !== T_MIRROR) continue;
+      const x = m.tx * TILE, y = m.ty * TILE, ready = m.cd <= 0;
+      const near = ready && !!me && Math.hypot(me.x - (x + TILE / 2), me.y - (y + TILE / 2)) < MIRROR.useRange;
+      g.fillStyle(0x000000, 0.35).fillEllipse(x + TILE / 2, y + TILE - 2, TILE, 12);
+      g.fillStyle(ready ? 0xd8b040 : 0x5a5060, 1).fillRect(x + 3, y - 14, TILE - 6, TILE + 10);
+      g.fillStyle(ready ? 0x9fe8ff : 0x3a4654, 1).fillRect(x + 8, y - 9, TILE - 16, TILE);
+      if (ready) {
+        const s = (time / 14 + m.tx * 17) % 90;
+        g.fillStyle(0xffffff, 0.75).fillRect(x + 8, y - 9 + Math.min(TILE - 8, s), TILE - 16, 5);
+        g.fillStyle(0xffffff, 0.5).fillTriangle(x + 10, y + 8, x + 24, y - 7, x + 16, y - 7);
+      } else g.fillStyle(0x5af0ff, 0.9).fillRect(x + 8, y + TILE - 12, (TILE - 16) * (1 - m.cd / MIRROR.cooldown), 3);
+      if (near) g.lineStyle(3, 0x5af0ff, 0.5 + Math.abs(Math.sin(time / 120)) * 0.5).strokeRect(x + 1, y - 16, TILE - 2, TILE + 14);
     }
     const wg = this.wui.g;
     for (const b of w.beams) {

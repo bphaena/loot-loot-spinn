@@ -83,6 +83,13 @@ try {
   await sleep(5200); await shot('17-big-pharma');
   await world((w) => { const b = w.enemies.find((e) => e.type === 'bigpharma'); b.hp = b.maxHp * 0.45; });
   await sleep(4300); await shot('18-big-pharma-lasers');
+  // stand behind a mirror with him on the other side: the next laser bounces back
+  await world((w) => { const m = w.floor.mirrors[0], b = w.enemies.find((e) => e.type === 'bigpharma'), p = w.players[0]; w.beams.length = 0; p.x = (m.tx + 0.5) * 48; p.y = (m.ty + 0.5) * 48 - 60; b.x = p.x; b.y = p.y + 330; b.state = 'chase'; b.atk = 0; b.cd = 0; b.buffT = 99; });
+  await sleep(700); await shot('18b-mirror-ready');
+  let bounced = false;
+  for (let i = 0; i < 40 && !bounced; i++) { await sleep(100); bounced = await page.evaluate('window.__lls.world().floor.mirrors[0].cd > 0'); }
+  if (!bounced) throw new Error('The mirror did not bounce the laser back');
+  await shot('18c-mirror-reflect');
 
   // Pit Boss
   await page.evaluate('window.__lls.enterFloor(3)'); await sleep(800); await god(); await intoRoom();

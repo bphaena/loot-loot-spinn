@@ -639,6 +639,35 @@ describe('Speed Dealer (D28)', () => {
 });
 
 describe('Big Pharma (D27)', () => {
+  it('a laser that lands on a mirror bounces back, but only while a player stands by the mirror', () => {
+    const { w, boss, p } = bossFight(4, 'bigpharma');
+    p.maxHp = p.hp = 1e6;
+    const f = w.floor, m = f.mirrors[0];
+    expect(f.mirrors.length).toBe(4);
+    const mx = (m.tx + 0.5) * 48, my = (m.ty + 0.5) * 48;
+    const aim = () => {
+      w.beams.length = 0;
+      boss.phase = 2; boss.state = 'lasers'; boss.stateT = 0; boss.stunT = 0; boss.cd = 99; boss.buffT = 99;
+      boss.x = mx + 200; boss.y = my + 6;
+      w.beams.push({ id: 9000 + w.beams.length, ownerId: boss.id, angle: Math.atan2(my - boss.y, mx - boss.x), turn: 0, delay: 0, life: 5, width: 26, length: 1000, reach: 1000, damage: 20, dead: false });
+    };
+    // nobody near the mirror: it is just cover
+    p.x = mx - 400; p.y = my; aim();
+    const hp = boss.hp;
+    run(w, 1 / 60);
+    expect(boss.hp).toBe(hp);
+    // standing behind the mirror: the beam goes back, hurts and stuns him, and ends his lasers
+    p.x = mx - 60; p.y = my; aim();
+    run(w, 1 / 60);
+    expect(boss.hp).toBeLessThan(hp);
+    expect(boss.stunT).toBeGreaterThan(0);
+    expect(w.beams.length).toBe(0);
+    expect(m.cd).toBeGreaterThan(0);
+    // the same mirror needs a rest before it works again
+    const hp2 = boss.hp; aim();
+    run(w, 1 / 60);
+    expect(boss.hp).toBe(hp2);
+  });
   it('casts debuffs, then becomes a giant that fires laser beams', () => {
     const { w, boss, p } = bossFight(4, 'bigpharma');
     p.maxHp = p.hp = 1e6;

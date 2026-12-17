@@ -35,6 +35,8 @@ The owner beat the game in about 15 minutes and found it trivially easy. Their r
 - Co-op note: when one player starts a boss fight, any living players outside the room are pulled in next to them.
 - Bug fixed: standing in a puddle used to make you briefly immune to everything else. Puddles and clouds now hurt on their own timer.
 
+- **Mirrors in Big Pharma's room** (owner suggested 2026-12-17: mirrors you can use to reflect his lasers back). My reading: four fixed mirrors; no aiming needed. A live laser landing on a mirror bounces back only while a player stands within 100 pixels of it, so it is a positioning play, not a free hit. 6% of his health, 1.8s stun, ends his lasers, 6s rest per mirror. Numbers are in `MIRROR` in `src/data/balance.ts`.
+
 ## Run structure (changed by owner 2026-12-16)
 - A run is 10 floors: casino fight floors 1-4, a safe rest floor on 5, casino fight floors 6-9, and the Ballers Club on 10. There is no separate boss floor any more.
 - Each fight floor has a **boss room**: a walled room with one door on its south side, somewhere in the far (top) part of the floor. Clearing everything in it unlocks the elevator. Owner chose the mix: the Groom and his bachelor party on floors 1-3 and 6-8, the Pit Boss on floors 4 and 9.
