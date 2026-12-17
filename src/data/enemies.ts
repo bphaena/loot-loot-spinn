@@ -17,7 +17,7 @@ export interface EnemyDef {
   ai: Record<string, number>;
 }
 
-export const LEVEL_SCALING = { hpPerLevel: 0.3, damagePerLevel: 0.15, chipsPerLevel: 0.25 };
+export const LEVEL_SCALING = { hpPerLevel: 0.22, damagePerLevel: 0.1, chipsPerLevel: 0.25 };
 
 export const ENEMIES: Record<string, EnemyDef> = {
   // Slow. Keeps their distance and lobs coins out of a coin bucket.
@@ -38,7 +38,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Mini boss. Sprays champagne in a cone and rallies his bachelors.
   groom: {
     id: 'groom', name: 'The Groom', hp: 520, speed: 68, radius: 17, scale: 1.4, chips: 140, jackpot: 40, miniBoss: true, spawnWeight: 0,
-    ai: { sprayRange: 400, sprayWindup: 0.65, sprayCooldown: 3.4, sprayCount: 7, sprayArc: 0.9, spraySpeed: 270, sprayDamage: 9, rallyCooldown: 8, rallyTime: 4, partySize: 4 },
+    ai: { sprayRange: 400, sprayWindup: 0.65, sprayCooldown: 3.4, sprayCount: 7, sprayArc: 0.9, spraySpeed: 270, sprayDamage: 9, rallyCooldown: 8, rallyTime: 4 },
   },
   // Posted outside bathrooms. Ignores you until you get close or attack, then charges with a baton.
   security: {

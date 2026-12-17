@@ -24,7 +24,7 @@ function rollLine(rng: Rng): number {
 export function rollRarity(rng: Rng, luck = 1): number {
   // luck > 1 makes the rarer tiers more likely
   const idx = RARITIES.map((_, i) => i);
-  return rng.weighted(idx, (i) => RARITIES[i].dropWeight * Math.pow(luck, i));
+  return rng.weighted(idx, (i) => RARITIES[i].dropWeight * Math.pow(luck, i / 3));
 }
 
 export function rollGear(id: number, rng: Rng, luck = 1): Gear {

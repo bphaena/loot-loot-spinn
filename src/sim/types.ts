@@ -10,6 +10,7 @@ export const T_TABLE = 2; // low obstacle: you can jump onto / over it
 export const T_BATH = 3; // bathroom floor = safe room
 export const T_WRAP = 4; // the far door of a bathroom: walk in, come out the other side of the map
 export const T_SOLID = 5; // invisible solid under a tall prop (slot machine, counter...)
+export const T_BOSS = 6; // boss room floor
 
 export interface Gear {
   id: number;
@@ -21,7 +22,18 @@ export interface Gear {
   durability: number;
 }
 
-export type MenuState = null | { kind: 'slot' | 'cashier'; propId: number };
+export type MenuState = null | { kind: 'slot' | 'cashier' | 'blackjack'; propId: number };
+
+// One player's blackjack hand. Cards are 0..51 (rank = card % 13 with 0 = Ace, suit = floor(card / 13)).
+export interface BlackjackHand {
+  phase: 'player' | 'done';
+  bet: number;
+  deck: number[];
+  player: number[];
+  dealer: number[];
+  result: '' | 'blackjack' | 'win' | 'lose' | 'bust' | 'push';
+  payout: number; // chips handed back when the hand ended (0 on a loss)
+}
 
 export interface Player {
   id: number;
@@ -38,6 +50,7 @@ export interface Player {
   mag: number;
   reserve: number;
   reloadT: number;
+  scrounging: boolean; // reloading with no spare ammo (slow, free)
   fireCd: number;
   chipIdx: number; // selected chip denomination
   chargeT: number; // how long the chip throw has been wound up
@@ -51,6 +64,8 @@ export interface Player {
   kills: number;
   shots: number;
   inSafeRoom: boolean;
+  bjBetIdx: number; // which bet size is selected at the blackjack table
+  bj: BlackjackHand | null;
 }
 
 export interface Enemy {
@@ -73,6 +88,7 @@ export interface Enemy {
   seed: number;
   targetId: number;
   phase: number;
+  bossRoom: boolean; // belongs to the boss room: must be beaten to unlock the elevator
   dead: boolean;
 }
 
@@ -124,7 +140,7 @@ export interface SpinResult {
 
 export interface Prop {
   id: number;
-  kind: 'slot' | 'slotDecor' | 'cashier' | 'elevator' | 'arrival' | 'bathSign' | 'sink';
+  kind: 'slot' | 'slotDecor' | 'cashier' | 'elevator' | 'arrival' | 'bathSign' | 'sink' | 'blackjack' | 'bossSign' | 'clubSign';
   x: number; y: number;
   open?: boolean; // elevator
   // gear slot machine state
@@ -148,10 +164,12 @@ export interface Floor {
   props: Prop[];
   bathrooms: Bathroom[];
   wraps: { tx: number; ty: number; side: 'west' | 'east' }[];
+  bossRoom?: { tx: number; ty: number; tw: number; th: number; doorX: number; doorY: number }; // interior, in tiles; door in world pixels
   spawn: { x: number; y: number };
   time: number;
   spawnT: number;
   objectiveDone: boolean;
+  bossAwake: boolean; // has the boss room fight started
 }
 
 // Things that happened this step, for the screen and speakers to react to.
@@ -171,11 +189,14 @@ export type SimEvent =
   | { type: 'wrap'; playerId: number }
   | { type: 'floor'; index: number }
   | { type: 'shockwave'; x: number; y: number }
-  | { type: 'land'; x: number; y: number };
+  | { type: 'land'; x: number; y: number }
+  | { type: 'bossRoomCleared' }
+  | { type: 'bossRoomEntered'; boss: string };
 
 export type Action =
   | { type: 'spin' }
   | { type: 'buy'; item: 'health' | 'ammo' | 'repair' }
+  | { type: 'blackjack'; move: 'deal' | 'hit' | 'stand' | 'double' | 'betUp' | 'betDown' }
   | { type: 'closeMenu' };
 
 // What one player wants to do this step. The simulation only ever sees these.
@@ -211,5 +232,5 @@ export interface World {
   events: SimEvent[];
   status: 'playing' | 'won' | 'lost';
   endT: number; // countdown before the win/death screen shows
-  stats: { kills: number; chipsEarned: number; jackpots: number; spins: number; features: number };
+  stats: { kills: number; chipsEarned: number; jackpots: number; spins: number; features: number; hands: number };
 }

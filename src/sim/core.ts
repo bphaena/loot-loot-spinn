@@ -37,6 +37,9 @@ export function blocked(f: Floor, x: number, y: number, r: number, z: number, is
 /** Move with sliding along walls. Returns true if it moved at all. */
 export function moveBody(f: Floor, b: { x: number; y: number }, dx: number, dy: number, r: number, z: number, isEnemy: boolean): boolean {
   let moved = false;
+  // If we are somehow already overlapping an obstacle (for example after dropping off the edge of a
+  // table), shrink to a point so we can always walk back out instead of being frozen in place.
+  if (blocked(f, b.x, b.y, r, z, isEnemy)) r = 1;
   if (dx !== 0 && !blocked(f, b.x + dx, b.y, r, z, isEnemy)) { b.x += dx; moved = true; }
   if (dy !== 0 && !blocked(f, b.x, b.y + dy, r, z, isEnemy)) { b.y += dy; moved = true; }
   return moved;
@@ -157,7 +160,10 @@ export function killEnemy(w: World, e: Enemy, by: Player | null): void {
   if (!def.boss) {
     if (rng.chance(DROPS.ammoChance)) spawnPickup(w, 'ammo', e.x, e.y, 1);
     if (rng.chance(DROPS.healthChance)) spawnPickup(w, 'health', e.x, e.y, DROPS.healthAmount);
-    if (def.miniBoss || rng.chance(DROPS.gearChance)) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, def.miniBoss ? 2 : 1), 60);
+    if (def.miniBoss || rng.chance(DROPS.gearChance)) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, def.miniBoss ? DROPS.miniBossLuck : 1), 60);
+  } else {
+    // a boss drops no chips, but does leave a (lucky) weapon behind
+    spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, DROPS.bossLuck), 60);
   }
 
   // D8 — kills fill the jackpot meter
@@ -169,20 +175,17 @@ export function killEnemy(w: World, e: Enemy, by: Player | null): void {
   if (e.type === 'groom') {
     for (const o of w.enemies) if (o.type === 'bachelor' && !o.dead) o.angry = true;
     w.events.push({ type: 'text', x: e.x, y: e.y - 50, text: 'THE WEDDING IS OFF!', color: 0xffffff });
-    completeObjective(w);
   }
   if (def.boss) {
-    completeObjective(w);
     w.projectiles.length = 0;
     w.shockwaves.length = 0;
-    if (w.floorIndex === lastFloorIndex(w)) { w.status = 'won'; w.endT = 2.6; }
+  }
+  // The boss room is cleared when everything that belongs to it is beaten: that unlocks the elevator.
+  if (e.bossRoom && !w.enemies.some((o) => o.bossRoom && !o.dead)) {
+    completeObjective(w);
+    w.events.push({ type: 'bossRoomCleared' });
   }
 }
-
-// set by sim.ts so core doesn't need to know the floor list
-let floorCount = 3;
-export function setFloorCount(n: number) { floorCount = n; }
-function lastFloorIndex(_w: World) { return floorCount - 1; }
 
 export function completeObjective(w: World): void {
   if (w.floor.objectiveDone) return;

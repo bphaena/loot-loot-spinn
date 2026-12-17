@@ -66,13 +66,18 @@ export const JACKPOT = {
 };
 
 export const DROPS = {
-  ammoChance: 0.14,
+  ammoChance: 0.2,
   healthChance: 0.08,
   healthAmount: 15,
   gearChance: 0.02,
+  miniBossLuck: 2, // the Groom's weapon drop is this much luckier
+  bossLuck: 4, // the Pit Boss's weapon drop
   pickupLife: 40,
-  // boss floors: if a player is out of spare ammo, an ammo box appears this often so the fight can't dead-end
+  // boss rooms: if a player in the fight is out of spare ammo, an ammo box appears this often so the fight can't dead-end
   mercyAmmoEvery: 8,
+  ammoBoxMags: 2,
+  // With no spare ammo at all you can still reload by scrounging loose rounds: a free magazine, but this many times slower
+  scroungeReloadMult: 3, // an ammo box is worth this many magazines
 };
 
 // D20 — cashier prices
@@ -84,14 +89,24 @@ export const CASHIER = {
   repairPricePerPoint: 1,
 };
 
-// Random spawns on fight floors
-export const DIRECTOR = {
-  firstSpawnDelay: 2,
-  spawnInterval: 3.2,
-  spawnIntervalMin: 1.4,
-  maxAlive: 14,
-  minSpawnDist: 520,
-  levelEverySeconds: 50,
+// Enemies are finite: packs are placed when a floor is built and nothing respawns.
+export const POPULATION = {
+  packMin: 2, // enemies per pack
+  packMax: 5,
+  minDistFromSpawn: 850, // no pack closer than this to where you arrive
+  packSpacing: 400, // packs are at least this far apart
+  aggroRange: 430, // an idle enemy notices a player this close
+  alertRange: 260, // ...and wakes its friends within this distance
+  wanderRadius: 44,
+  eliteChance: 0.2, // chance a pack member is one level higher
+};
+
+// Blackjack table (in the rest floor and the Ballers Club for now)
+export const BLACKJACK = {
+  bets: [5, 10, 25, 50, 100, 250, 500, 1000],
+  defaultBetIdx: 2,
+  blackjackPays: 1.5, // a natural 21 pays 3 to 2
+  dealerStandsOn: 17,
 };
 
 // D14 / Q2 — Kenny

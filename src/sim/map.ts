@@ -1,9 +1,9 @@
-// Builds the floors: fight floors (with bathrooms), the rest floor and the boss floor.
+// Builds the floors: fight floors (with bathrooms and a boss room), the rest floor and the Ballers Club.
 
 import { TILE } from '../data/balance';
-import type { FloorDef } from '../data/floors';
+import { BOSS_ROOM, type FloorDef } from '../data/floors';
 import type { Rng } from './rng';
-import { T_BATH, T_FLOOR, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Bathroom, type Floor, type Prop } from './types';
+import { T_BATH, T_BOSS, T_FLOOR, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Bathroom, type Floor, type Prop } from './types';
 
 export const TABLE_HEIGHT = 16;
 
@@ -25,11 +25,19 @@ export function isSafeTile(t: number): boolean {
 }
 export const center = (t: number) => t * TILE + TILE / 2;
 
+/** Is this world position inside the floor's boss room? */
+export function inBossRoom(f: Floor, x: number, y: number): boolean {
+  const b = f.bossRoom;
+  if (!b) return false;
+  const tx = x / TILE, ty = y / TILE;
+  return tx >= b.tx && tx < b.tx + b.tw && ty >= b.ty && ty < b.ty + b.th;
+}
+
 export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: () => number }): Floor {
   const w = def.width, h = def.height;
   const tiles = new Uint8Array(w * h);
   const set = (x: number, y: number, t: number) => { tiles[y * w + x] = t; };
-  const get = (x: number, y: number) => tiles[y * w + x];
+  const get = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? T_WALL : tiles[y * w + x]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) set(x, y, x === 0 || y === 0 || x === w - 1 || y === h - 1 ? T_WALL : T_FLOOR);
 
   const props: Prop[] = [];
@@ -41,10 +49,22 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
     props.push(p);
     return p;
   };
+  /** a prop two tiles wide, centred on the seam between them */
+  const addWide = (kind: Prop['kind'], tx: number, ty: number): Prop => {
+    const p = addProp(kind, tx, ty);
+    set(tx + 1, ty, T_SOLID);
+    p.x += TILE / 2;
+    return p;
+  };
+  const addCashier = (tx: number, ty: number) => {
+    for (let x = tx; x < tx + 4; x++) set(x, ty, T_SOLID);
+    const c = addProp('cashier', tx + 1, ty);
+    c.x += TILE / 2;
+  };
   const bathrooms: Bathroom[] = [];
   const wraps: Floor['wraps'] = [];
   const midX = Math.floor(w / 2);
-  const floor: Floor = { def, index, w, h, tiles, props, bathrooms, wraps, spawn: { x: center(midX), y: center(h - 3) }, time: 0, spawnT: 0, objectiveDone: false };
+  const floor: Floor = { def, index, w, h, tiles, props, bathrooms, wraps, spawn: { x: center(midX), y: center(h - 3) }, time: 0, spawnT: 0, objectiveDone: false, bossAwake: false };
 
   // Elevator up at the top, arrival pad at the bottom.
   addProp('elevator', midX, 0, false);
@@ -54,7 +74,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
     // D3 — up to two bathrooms, one on the west wall and one on the east wall.
     const count = Math.min(def.maxBathrooms ?? 2, rng.chance(0.75) ? 2 : 1);
     const sides: ('west' | 'east')[] = rng.chance(0.5) ? ['west', 'east'] : ['east', 'west'];
-    const cy = Math.floor(h / 2) + rng.int(-4, 4);
+    const cy = Math.floor(h / 2) + rng.int(-6, 6);
     for (let i = 0; i < 2; i++) {
       const side = sides[i];
       const hasRoom = i < count;
@@ -81,34 +101,87 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
       sign.y -= 8;
     }
 
-    // Casino furniture on a coarse grid so there is always a way around it.
+    // The boss room: a walled room in the far (top) part of the floor with one door on its south side.
+    if (def.boss) {
+      const bw = BOSS_ROOM.width, bh = BOSS_ROOM.height;
+      let bx = rng.int(12, w - 13 - bw);
+      const by = rng.int(8, Math.max(8, Math.floor(h * 0.4) - bh));
+      // keep the way from the elevator down into the hall open
+      if (Math.abs(bx + bw / 2 - midX) < bw / 2 + 4) bx = bx + bw / 2 < midX ? midX - bw - 5 : midX + 5;
+      for (let y = by - 1; y <= by + bh; y++) for (let x = bx - 1; x <= bx + bw; x++) {
+        const inside = x >= bx && x < bx + bw && y >= by && y < by + bh;
+        set(x, y, inside ? T_BOSS : T_WALL);
+      }
+      const d0 = bx + Math.floor((bw - BOSS_ROOM.doorWidth) / 2);
+      for (let x = d0; x < d0 + BOSS_ROOM.doorWidth; x++) set(x, by + bh, T_BOSS);
+      floor.bossRoom = { tx: bx, ty: by, tw: bw, th: bh, doorX: center(d0 + 1), doorY: center(by + bh) };
+      if (def.boss === 'pitboss') {
+        // pillars and a couple of tables to fight around
+        for (const [px, py] of [[bx + 4, by + 3], [bx + bw - 5, by + 3], [bx + 4, by + bh - 4], [bx + bw - 5, by + bh - 4]]) set(px, py, T_WALL);
+      } else {
+        set(bx + 3, by + 6, T_TABLE); set(bx + 4, by + 6, T_TABLE); set(bx + bw - 5, by + 6, T_TABLE); set(bx + bw - 4, by + 6, T_TABLE);
+      }
+      addProp('bossSign', d0 - 1, by + bh, false);
+      addProp('bossSign', d0 + BOSS_ROOM.doorWidth, by + bh, false);
+    }
+
+    const br = floor.bossRoom;
     const keepClear = (tx: number, ty: number) =>
-      (Math.abs(tx - midX) < 4 && (ty > h - 7 || ty < 5)) || // spawn + elevator
+      (Math.abs(tx - midX) < 5 && (ty > h - 8 || ty < 6)) || // spawn + elevator
+      (!!br && tx >= br.tx - 3 && tx <= br.tx + br.tw + 2 && ty >= br.ty - 3 && ty <= br.ty + br.th + 5) ||
       bathrooms.some((b) => tx >= b.tx - 5 && tx <= b.tx + b.tw + 4 && ty >= b.ty - 2 && ty <= b.ty + b.th + 1) ||
       wraps.some((wr) => Math.abs(ty - wr.ty) < 2 && Math.abs(tx - wr.tx) < 6);
+
+    // Free-standing wall sections break the big hall into areas. Each keeps a 2-tile gap
+    // from everything else, so they can never seal anything off.
+    for (let i = 0; i < (def.partitions ?? 0); i++) {
+      for (let tries = 0; tries < 30; tries++) {
+        const horiz = rng.chance(0.5), len = rng.int(6, 14);
+        const pw = horiz ? len : 1, ph = horiz ? 1 : len;
+        const px = rng.int(4, w - 5 - pw), py = rng.int(4, h - 5 - ph);
+        let ok = true;
+        for (let y = py - 2; y < py + ph + 2 && ok; y++) for (let x = px - 2; x < px + pw + 2; x++) if (get(x, y) !== T_FLOOR || keepClear(x, y)) { ok = false; break; }
+        if (!ok) continue;
+        for (let y = py; y < py + ph; y++) for (let x = px; x < px + pw; x++) set(x, y, T_WALL);
+        break;
+      }
+    }
+
+    // Casino furniture on a coarse grid so there is always a way around it.
     for (let gy = 3; gy < h - 4; gy += 4) for (let gx = 3; gx < w - 4; gx += 4) {
       const tx = gx + rng.int(0, 1), ty = gy + rng.int(0, 1);
       if (keepClear(tx, ty) || get(tx, ty) !== T_FLOOR || get(tx + 1, ty) !== T_FLOOR) continue;
       const roll = rng.next();
-      if (roll < 0.3) { set(tx, ty, T_TABLE); set(tx + 1, ty, T_TABLE); }
-      else if (roll < 0.48) { addProp('slotDecor', tx, ty); addProp('slotDecor', tx + 1, ty); }
+      if (roll < 0.26) { set(tx, ty, T_TABLE); set(tx + 1, ty, T_TABLE); }
+      else if (roll < 0.4) { addProp('slotDecor', tx, ty); addProp('slotDecor', tx + 1, ty); }
     }
-    // One gear slot machine out on the open floor (risky to use mid-fight).
-    for (let tries = 0; tries < 200; tries++) {
-      const tx = midX + rng.int(-8, 8), ty = Math.floor(h / 2) + rng.int(-5, 5);
-      if (get(tx, ty) === T_FLOOR && get(tx, ty + 1) === T_FLOOR && !keepClear(tx, ty)) { addProp('slot', tx, ty); break; }
+    // Gear slot machines out on the open floor (risky to use mid-fight), spread apart.
+    const placed: { tx: number; ty: number }[] = [];
+    for (let n = 0; n < (def.gearSlots ?? 1); n++) {
+      for (let tries = 0; tries < 300; tries++) {
+        const tx = rng.int(8, w - 9), ty = rng.int(8, h - 10);
+        if (get(tx, ty) !== T_FLOOR || get(tx, ty + 1) !== T_FLOOR || keepClear(tx, ty)) continue;
+        if (placed.some((s) => Math.hypot(s.tx - tx, s.ty - ty) < 22)) continue;
+        addProp('slot', tx, ty);
+        placed.push({ tx, ty });
+        break;
+      }
     }
   } else if (def.kind === 'rest') {
-    // cashier booth top-left, gear slot machine top-right
-    for (let x = 3; x <= 6; x++) set(x, 3, T_SOLID);
-    const c = addProp('cashier', 4, 3);
-    c.x += TILE / 2;
+    // cashier top-left, gear slot machine top-right, a blackjack table in the middle
+    addCashier(3, 3);
     addProp('slot', w - 5, 3);
-    set(4, 8, T_TABLE); set(5, 8, T_TABLE); set(w - 6, 8, T_TABLE); set(w - 5, 8, T_TABLE);
+    addWide('blackjack', midX - 1, 8);
+    set(4, 11, T_TABLE); set(5, 11, T_TABLE); set(w - 6, 11, T_TABLE); set(w - 5, 11, T_TABLE);
   } else {
-    // boss arena: four pillars
-    for (const [px, py] of [[6, 5], [w - 7, 5], [6, h - 7], [w - 7, h - 7]]) set(px, py, T_WALL);
-    set(midX - 3, Math.floor(h / 2), T_TABLE); set(midX + 3, Math.floor(h / 2), T_TABLE);
+    // The Ballers Club: cashier, a row of gear slot machines, two blackjack tables
+    addCashier(3, 3);
+    for (const sx of [w - 10, w - 8, w - 6, w - 4]) addProp('slot', sx, 3);
+    addWide('blackjack', 8, 10);
+    addWide('blackjack', w - 10, 10);
+    for (const [tx, ty] of [[4, 15], [w - 6, 15], [midX - 6, 14], [midX + 5, 14]]) { set(tx, ty, T_TABLE); set(tx + 1, ty, T_TABLE); }
+    const sign = addProp('clubSign', midX, 0, false);
+    sign.x -= TILE * 6;
   }
   return floor;
 }
@@ -118,7 +191,7 @@ export function elevatorOf(f: Floor): Prop {
   return f.props.find((p) => p.kind === 'elevator')!;
 }
 
-/** A random open floor position (not safe room, not furniture). */
+/** A random open floor position (not a safe room, boss room or furniture). */
 export function randomOpenSpot(f: Floor, rng: Rng): { x: number; y: number } {
   for (let i = 0; i < 500; i++) {
     const tx = rng.int(1, f.w - 2), ty = rng.int(1, f.h - 2);

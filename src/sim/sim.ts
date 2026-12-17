@@ -1,29 +1,29 @@
 // The game simulation: create a run, then call step() 60 times a second with each player's input.
 // Nothing in here touches the screen, the keyboard or the mouse.
 
-import { CASHIER, CHIP_DENOMS, CHIP_THROW, DIRECTOR, DROPS, FALL, JACKPOT, KILL_REWARD, PLAYER, TILE } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DROPS, FALL, JACKPOT, KILL_REWARD, PLAYER, POPULATION, TILE } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { RUN_FLOORS, THEMES } from '../data/floors';
 import { GEAR_TUNING, WEAPON_BASES } from '../data/weapons';
 import {
   blocked, chipIdxForValue, damagePlayer, dist, groundHeight, healPlayer, hurtEnemy, moveBody, newId, rngOf,
-  setFloorCount, spawnPickup, spawnProjectile, completeObjective,
+  spawnPickup, spawnProjectile, completeObjective,
 } from './core';
+import { blackjackMove, leaveTable } from './blackjack';
 import { separateEnemies, spawnEnemy, stepEnemy } from './enemies';
 import { applySpin, effectiveStats, makeGear, rollSpin, spinCost } from './gear';
-import { buildFloor, center, elevatorOf, isSafeTile, randomOpenSpot, tileAtWorld, tileHeight } from './map';
+import { buildFloor, center, elevatorOf, inBossRoom, isSafeTile, randomOpenSpot, tileAtWorld, tileHeight } from './map';
 import type { Action, Gear, InputCmd, Player, Projectile, Prop, World } from './types';
 
 export const STEP = 1 / 60;
 
 export function createWorld(seed: number, classIds: string[] = ['kenny']): World {
-  setFloorCount(RUN_FLOORS.length);
   const w: World = {
     seed, time: 0, nextId: 1, floorIndex: 0, floor: null as never,
     players: [], enemies: [], projectiles: [], pickups: [], shockwaves: [],
     jackpot: { value: 0, target: JACKPOT.startTarget, count: 0 },
     events: [], status: 'playing', endT: 0,
-    stats: { kills: 0, chipsEarned: 0, jackpots: 0, spins: 0, features: 0 },
+    stats: { kills: 0, chipsEarned: 0, jackpots: 0, spins: 0, features: 0, hands: 0 },
   };
   classIds.forEach((c, i) => w.players.push(makePlayer(w, i, c)));
   enterFloor(w, 0);
@@ -38,13 +38,14 @@ function makePlayer(w: World, id: number, classId: string): Player {
     hp: PLAYER.maxHp, maxHp: PLAYER.maxHp, chips: PLAYER.startChips, // D23: 500 chips
     weapon, mag: st.magSize, reserve: WEAPON_BASES[weapon.baseId].startReserve, reloadT: 0, fireCd: 0,
     chipIdx: 1, chargeT: 0, throwCd: 0, boostT: 0, boostStacks: 0, jackpotT: 0, invuln: 0, hurtT: 0,
-    dead: false, menu: null, kills: 0, shots: 0, inSafeRoom: false,
+    dead: false, menu: null, kills: 0, shots: 0, inSafeRoom: false, scrounging: false, bjBetIdx: BLACKJACK.defaultBetIdx, bj: null,
   };
 }
 
 export function enterFloor(w: World, index: number): void {
   const rng = rngOf(w);
   const def = RUN_FLOORS[index];
+  for (const p of w.players) { leaveTable(w, p); p.bj = null; }
   w.floorIndex = index;
   w.floor = buildFloor(def, index, rng, { next: () => newId(w) });
   w.enemies = []; w.projectiles = []; w.pickups = []; w.shockwaves = [];
@@ -53,30 +54,62 @@ export function enterFloor(w: World, index: number): void {
     p.x = f.spawn.x + (i - (w.players.length - 1) / 2) * 40; p.y = f.spawn.y;
     p.z = 0; p.vz = 0; p.onGround = true; p.menu = null; p.chargeT = 0; p.inSafeRoom = false;
   });
-  f.spawnT = DIRECTOR.firstSpawnDelay;
+  f.spawnT = DROPS.mercyAmmoEvery;
 
-  if (def.kind === 'fight') {
-    // D4 — security is always posted outside a bathroom
-    for (const b of f.bathrooms) {
-      const doorX = b.side === 'west' ? b.tx + b.tw + 2 : b.tx - 3;
-      spawnEnemy(w, 'security', center(doorX), center(b.ty + 3), 1 + index);
-    }
-    // a bachelor party with a groom mini boss, somewhere in the far half of the floor
-    const gx = center(rng.int(8, f.w - 9)), gy = center(rng.int(5, Math.floor(f.h / 2) - 3));
-    const spot = blocked(f, gx, gy, 20, 0, true) ? randomOpenSpot(f, rng) : { x: gx, y: gy };
-    spawnEnemy(w, 'groom', spot.x, spot.y, 1 + index);
-    for (let i = 0; i < ENEMIES.groom.ai.partySize; i++) {
-      const a = (i / ENEMIES.groom.ai.partySize) * Math.PI * 2;
-      let bx = spot.x + Math.cos(a) * 60, by = spot.y + Math.sin(a) * 60;
-      if (blocked(f, bx, by, 14, 0, true)) { bx = spot.x; by = spot.y; }
-      spawnEnemy(w, 'bachelor', bx, by, 1 + index);
-    }
-  } else if (def.kind === 'boss' && def.boss) {
-    spawnEnemy(w, def.boss, center(Math.floor(f.w / 2)), center(4), 1);
-  } else {
-    completeObjective(w); // rest floor: the elevator is already open
-  }
+  if (def.kind === 'fight') populate(w);
+  else completeObjective(w); // safe floors: the elevator is already open
   w.events.push({ type: 'floor', index });
+}
+
+/** Place every enemy the floor will ever have. Nothing respawns. */
+function populate(w: World): void {
+  const rng = rngOf(w);
+  const f = w.floor, def = f.def;
+  const level = def.level ?? 1;
+  const place = (type: string, cx: number, cy: number, i: number, n: number, radius: number, lvl: number) => {
+    const a = (i / Math.max(1, n)) * Math.PI * 2;
+    let x = cx + Math.cos(a) * radius, y = cy + Math.sin(a) * radius;
+    if (blocked(f, x, y, ENEMIES[type].radius + 2, 0, true)) { x = cx; y = cy; }
+    return spawnEnemy(w, type, x, y, lvl);
+  };
+
+  // D4 — security is always posted outside a bathroom
+  for (const b of f.bathrooms) {
+    const doorX = b.side === 'west' ? b.tx + b.tw + 2 : b.tx - 3;
+    spawnEnemy(w, 'security', center(doorX), center(b.ty + 3), level);
+  }
+
+  // The boss room
+  const br = f.bossRoom;
+  if (br && def.boss) {
+    const cx = (br.tx + br.tw / 2) * TILE, cy = (br.ty + br.th / 2 - 1) * TILE;
+    const boss = spawnEnemy(w, def.boss, cx, cy, def.bossLevel ?? level);
+    boss.bossRoom = true;
+    if (def.boss === 'groom') {
+      const n = def.partySize ?? 4;
+      for (let i = 0; i < n; i++) place('bachelor', cx, cy, i, n, 80, level).bossRoom = true;
+    }
+  }
+
+  // Ordinary packs, spread across the hall and away from where you arrive
+  const pool = THEMES[def.theme].enemyPool;
+  const centers: { x: number; y: number }[] = [];
+  for (let k = 0; k < (def.packs ?? 0) && pool.length > 0; k++) {
+    for (let tries = 0; tries < 80; tries++) {
+      const s = randomOpenSpot(f, rng);
+      if (dist(s.x, s.y, f.spawn.x, f.spawn.y) < POPULATION.minDistFromSpawn) continue;
+      if (centers.some((c) => dist(c.x, c.y, s.x, s.y) < POPULATION.packSpacing)) continue;
+      if (blocked(f, s.x, s.y, 20, 0, true)) continue;
+      if (br && dist(s.x, s.y, br.doorX, br.doorY) < POPULATION.packSpacing) continue; // leave the boss room door clear
+      centers.push(s);
+      const n = rng.int(POPULATION.packMin, POPULATION.packMax);
+      for (let i = 0; i < n; i++) {
+        const type = rng.weighted(pool, (id) => ENEMIES[id].spawnWeight);
+        place(type, s.x, s.y, i, n, 46, level + (rng.chance(POPULATION.eliteChance) ? 1 : 0));
+      }
+      break;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- step
@@ -172,7 +205,7 @@ function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
   // --- menus (gear slot machine, cashier)
   if (p.menu) {
     const prop = f.props.find((q) => q.id === p.menu!.propId);
-    if (!prop || dist(p.x, p.y, prop.x, prop.y) > PLAYER.interactRadius + 40) p.menu = null;
+    if (!prop || dist(p.x, p.y, prop.x, prop.y) > PLAYER.interactRadius + 40) closeMenu(w, p);
   }
   for (const a of cmd.actions) doAction(w, p, a);
   if (cmd.interact) interact(w, p);
@@ -182,15 +215,16 @@ function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
   if (p.reloadT > 0) {
     p.reloadT -= dt;
     if (p.reloadT <= 0) {
-      const take = Math.min(st.magSize - p.mag, p.reserve);
-      p.mag += take; p.reserve -= take;
+      if (p.scrounging) p.mag = st.magSize; // out of spare ammo: a slow, free magazine of loose rounds
+      else { const take = Math.min(st.magSize - p.mag, p.reserve); p.mag += take; p.reserve -= take; }
+      p.scrounging = false;
     }
-  } else if ((cmd.reload && p.mag < st.magSize && p.reserve > 0) || (p.mag === 0 && p.reserve > 0 && cmd.fire)) {
-    p.reloadT = st.reloadTime;
+  } else if ((cmd.reload && p.mag < st.magSize && (p.reserve > 0 || p.mag === 0)) || (p.mag === 0 && cmd.fire)) {
+    p.scrounging = p.reserve === 0;
+    p.reloadT = st.reloadTime * (p.scrounging ? DROPS.scroungeReloadMult : 1);
     w.events.push({ type: 'sound', name: 'reload' });
-  } else if (cmd.fire && p.fireCd <= 0 && !p.menu) {
-    if (p.mag > 0) fireGun(w, p, st, boost);
-    else { p.fireCd = 0.35; w.events.push({ type: 'sound', name: 'empty' }); }
+  } else if (cmd.fire && p.fireCd <= 0 && !p.menu && p.mag > 0) {
+    fireGun(w, p, st, boost);
   }
 
   // --- chips as a weapon (D21): hold to wind up, release to throw
@@ -254,13 +288,14 @@ export function interactTarget(w: World, p: Player): { prop?: Prop; gearPickupId
     if (d > PLAYER.interactRadius || d >= bd) continue;
     if (q.kind === 'slot') { bd = d; best = { prop: q, label: 'use the GEAR SLOT MACHINE' }; }
     else if (q.kind === 'cashier') { bd = d; best = { prop: q, label: 'talk to the CASHIER' }; }
-    else if (q.kind === 'elevator' && q.open) { bd = d; best = { prop: q, label: w.floorIndex >= RUN_FLOORS.length - 1 ? 'leave' : 'ride the elevator UP' }; }
+    else if (q.kind === 'blackjack') { bd = d; best = { prop: q, label: 'play BLACKJACK' }; }
+    else if (q.kind === 'elevator' && q.open) { bd = d; best = { prop: q, label: w.floorIndex >= RUN_FLOORS.length - 1 ? 'CASH OUT and end the run' : 'ride the elevator UP' }; }
   }
   return best;
 }
 
 function interact(w: World, p: Player): void {
-  if (p.menu) { p.menu = null; return; }
+  if (p.menu) { closeMenu(w, p); return; }
   const t = interactTarget(w, p);
   if (!t) return;
   if (t.gearPickupId !== undefined) {
@@ -270,12 +305,18 @@ function interact(w: World, p: Player): void {
     return;
   }
   const prop = t.prop!;
-  if (prop.kind === 'slot' || prop.kind === 'cashier') {
+  if (prop.kind === 'slot' || prop.kind === 'cashier' || prop.kind === 'blackjack') {
     p.menu = { kind: prop.kind, propId: prop.id };
     w.events.push({ type: 'sound', name: 'menu' });
-  } else if (prop.kind === 'elevator' && w.floorIndex < RUN_FLOORS.length - 1) {
-    enterFloor(w, w.floorIndex + 1);
+  } else if (prop.kind === 'elevator') {
+    if (w.floorIndex < RUN_FLOORS.length - 1) enterFloor(w, w.floorIndex + 1);
+    else { w.status = 'won'; w.endT = 0.8; } // cashing out of the Ballers Club ends the run
   }
+}
+
+function closeMenu(w: World, p: Player): void {
+  if (p.menu?.kind === 'blackjack') leaveTable(w, p);
+  p.menu = null;
 }
 
 function swapWeapon(w: World, p: Player, g: Gear): void {
@@ -284,14 +325,14 @@ function swapWeapon(w: World, p: Player, g: Gear): void {
   p.weapon = g;
   p.mag = effectiveStats(g).magSize;
   p.reserve = Math.round(frac * WEAPON_BASES[g.baseId].startReserve);
-  p.reloadT = 0;
+  p.reloadT = 0; p.scrounging = false;
   const drop = spawnPickup(w, 'gear', p.x, p.y + 30, 0, old, 0);
   drop.vx = 0; drop.vy = 0;
   w.events.push({ type: 'pickup', kind: 'gear', value: g.rarity, playerId: p.id });
 }
 
 function doAction(w: World, p: Player, a: Action): void {
-  if (a.type === 'closeMenu') { p.menu = null; return; }
+  if (a.type === 'closeMenu') { closeMenu(w, p); return; }
   if (!p.menu) return;
   const prop = w.floor.props.find((q) => q.id === p.menu!.propId);
   if (!prop) return;
@@ -307,6 +348,8 @@ function doAction(w: World, p: Player, a: Action): void {
     prop.spinT = GEAR_TUNING.spinTime;
     prop.spinPlayer = p.id;
     w.events.push({ type: 'spinStart', propId: prop.id });
+  } else if (a.type === 'blackjack' && p.menu.kind === 'blackjack') {
+    blackjackMove(w, p, a.move);
   } else if (a.type === 'buy' && p.menu.kind === 'cashier') {
     // D20 — chips for health, ammo and durability repairs
     const st = effectiveStats(p.weapon);
@@ -350,36 +393,17 @@ function stepProps(w: World, dt: number): void {
   }
 }
 
+/** Safety net: during a boss fight, a player with no spare ammo gets an ammo box now and then. */
 function stepDirector(w: World, dt: number): void {
   const f = w.floor;
-  if (f.def.kind === 'boss') {
-    f.spawnT -= dt;
-    if (f.spawnT <= 0) {
-      f.spawnT = DROPS.mercyAmmoEvery;
-      if (w.players.some((p) => !p.dead && p.reserve === 0) && !w.pickups.some((k) => k.kind === 'ammo')) {
-        const s = randomOpenSpot(f, rngOf(w));
-        const pk = spawnPickup(w, 'ammo', s.x, s.y, 1, undefined, 0);
-        pk.vx = 0; pk.vy = 0;
-      }
-    }
-    return;
-  }
-  if (f.def.kind !== 'fight') return;
-  const pool = THEMES[f.def.theme].enemyPool;
-  if (pool.length === 0) return;
+  if (!f.bossAwake || f.objectiveDone) return;
   f.spawnT -= dt;
   if (f.spawnT > 0) return;
-  const rng = rngOf(w);
-  f.spawnT = Math.max(DIRECTOR.spawnIntervalMin, DIRECTOR.spawnInterval - f.time / 60) * rng.range(0.7, 1.3);
-  const roamers = w.enemies.filter((e) => ENEMIES[e.type].spawnWeight > 0).length;
-  if (roamers >= DIRECTOR.maxAlive) return;
-  for (let tries = 0; tries < 30; tries++) {
-    const s = randomOpenSpot(f, rng);
-    if (w.players.some((p) => !p.dead && dist(p.x, p.y, s.x, s.y) < DIRECTOR.minSpawnDist)) continue;
-    const type = rng.weighted(pool, (id) => ENEMIES[id].spawnWeight);
-    const level = 1 + w.floorIndex + Math.floor(f.time / DIRECTOR.levelEverySeconds) + (rng.chance(0.25) ? 1 : 0);
-    spawnEnemy(w, type, s.x, s.y, level);
-    return;
+  f.spawnT = DROPS.mercyAmmoEvery;
+  const needy = w.players.find((p) => !p.dead && p.reserve === 0 && inBossRoom(f, p.x, p.y));
+  if (needy && !w.pickups.some((k) => k.kind === 'ammo')) {
+    const pk = spawnPickup(w, 'ammo', needy.x, needy.y, 1, undefined, 260);
+    pk.age = -0.6; // give it a moment to scatter before it can be grabbed
   }
 }
 
@@ -481,7 +505,7 @@ function stepPickups(w: World, dt: number): void {
         pk.dead = true;
         if (pk.kind === 'chips') { p.chips += pk.value; w.stats.chipsEarned += pk.value; }
         else if (pk.kind === 'health') healPlayer(p, pk.value);
-        else if (pk.kind === 'ammo') p.reserve += Math.round(effectiveStats(p.weapon).magSize * 1.5);
+        else if (pk.kind === 'ammo') p.reserve += Math.round(effectiveStats(p.weapon).magSize * DROPS.ammoBoxMags);
         w.events.push({ type: 'pickup', kind: pk.kind, value: pk.value, playerId: p.id });
         break;
       } else if (d < PLAYER.magnetRadius) {

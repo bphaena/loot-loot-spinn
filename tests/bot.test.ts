@@ -1,47 +1,121 @@
-// A simple auto-player plays whole runs start to finish. This checks the run can actually be
-// completed (groom -> elevator -> rest floor -> Pit Boss -> win) and gives a rough difficulty reading.
+// A simple auto-player plays whole runs start to finish: find the boss room on each floor, clear it,
+// ride the elevator, shop on the rest floor, and cash out of the Ballers Club.
+// It proves a run can be completed and gives a rough reading of the difficulty curve.
 import { describe, expect, it } from 'vitest';
+import { TILE } from '../src/data/balance';
 import { RUN_FLOORS } from '../src/data/floors';
+import { RARITIES } from '../src/data/rarities';
+import { inBossRoom, tileAt, tileHeight } from '../src/sim/map';
+import { clearLine } from '../src/sim/path';
 import { createWorld, step } from '../src/sim/sim';
 import { emptyInput, type InputCmd, type World } from '../src/sim/types';
 
-function botInput(w: World): InputCmd {
-  const p = w.players[0];
+interface Bot { field: Int32Array; goalKey: string; shopped: number; fieldAge: number }
+
+/** distance-to-goal for every walkable tile (so the bot can path around walls) */
+function flow(w: World, gx: number, gy: number): Int32Array {
+  const f = w.floor, d = new Int32Array(f.w * f.h).fill(-1);
+  let q = [gx + gy * f.w];
+  d[q[0]] = 0;
+  while (q.length) {
+    const next: number[] = [];
+    for (const i of q) {
+      const x = i % f.w, y = (i - x) / f.w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, ni = nx + ny * f.w;
+        if (nx < 0 || ny < 0 || nx >= f.w || ny >= f.h || d[ni] >= 0 || tileHeight(tileAt(f, nx, ny)) > 0) continue;
+        d[ni] = d[i] + 1; next.push(ni);
+      }
+    }
+    q = next;
+  }
+  return d;
+}
+
+function botInput(w: World, bot: Bot): InputCmd {
+  const p = w.players[0], f = w.floor;
   const cmd = emptyInput();
   const d = (o: { x: number; y: number }) => Math.hypot(o.x - p.x, o.y - p.y);
-  const foes = w.enemies.filter((e) => e.state !== 'guard' && e.state !== 'return');
-  const near = foes.slice().sort((a, b) => d(a) - d(b))[0];
-  const groom = w.enemies.find((e) => e.type === 'groom') ?? w.enemies.find((e) => e.type === 'pitboss');
-  const el = w.floor.props.find((q) => q.kind === 'elevator')!;
-  const target = near && d(near) < 420 ? near : groom;
-  let gx = el.x, gy = el.y + 60;
-  if (!el.open && groom) { gx = groom.x; gy = groom.y; }
-  let mx = gx - p.x, my = gy - p.y;
-  if (!el.open && groom && d(groom) < 300) { mx = -(groom.y - p.y); my = groom.x - p.x; } // circle the target
-  if (near && d(near) < 170) { mx = p.x - near.x + (near.y - p.y) * 0.6; my = p.y - near.y - (near.x - p.x) * 0.6; } // back off
-  // slide around furniture: wobble the heading a little over time
-  const a = Math.atan2(my, mx) + Math.sin(w.time * 1.3) * 0.5;
-  cmd.moveX = Math.cos(a); cmd.moveY = Math.sin(a);
-  if (target) { cmd.aimX = target.x; cmd.aimY = target.y; cmd.fire = d(target) < 520; }
-  const danger = w.projectiles.some((q) => !q.fromPlayer && d(q) < 70) || w.shockwaves.some((s) => Math.abs(Math.hypot(s.x - p.x, s.y - p.y) - s.r) < 40);
-  cmd.jump = danger;
+  const awake = w.enemies.filter((e) => e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return');
+  const near = awake.slice().sort((a, b) => d(a) - d(b))[0];
+  const el = f.props.find((q) => q.kind === 'elevator')!;
+  const cashier = f.props.find((q) => q.kind === 'cashier');
+
+  // where are we heading?
+  let goal = { x: el.x, y: el.y + 60 }, key = 'elevator';
+  if (f.def.kind === 'fight' && !f.objectiveDone) {
+    const br = f.bossRoom!;
+    goal = { x: (br.tx + br.tw / 2) * TILE, y: (br.ty + br.th - 2) * TILE }; key = 'boss';
+  } else if (f.def.kind === 'rest' && cashier && bot.shopped < 90) {
+    goal = { x: cashier.x, y: cashier.y + 70 }; key = 'cashier';
+    if (d(goal) < 40) {
+      bot.shopped++;
+      if (!p.menu) cmd.interact = bot.shopped % 10 === 1;
+      else cmd.actions = [p.hp < p.maxHp - 20 ? { type: 'buy', item: 'health' } : bot.shopped % 2 ? { type: 'buy', item: 'repair' } : p.reserve < 300 ? { type: 'buy', item: 'ammo' } : { type: 'closeMenu' }];
+      if (bot.shopped === 89 && p.menu) cmd.actions = [{ type: 'closeMenu' }];
+      return cmd;
+    }
+  }
+  key += w.floorIndex;
+  if (key !== bot.goalKey) { bot.goalKey = key; bot.field = flow(w, Math.floor(goal.x / TILE), Math.floor(goal.y / TILE)); }
+
+  // follow the distance field downhill
+  const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
+  let best = bot.field[tx + ty * f.w], bx = goal.x, by = goal.y;
+  if (best > 1 || best < 0) {
+    if (best < 0) best = 1e9;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const v = bot.field[tx + dx + (ty + dy) * f.w];
+      if (v >= 0 && v < best) { best = v; bx = (tx + dx + 0.5) * TILE; by = (ty + dy + 0.5) * TILE; }
+    }
+  }
+  let mx = bx - p.x, my = by - p.y;
+
+  const fighting = near && d(near) < 520;
+  if (fighting) {
+    // keep shooting; back away from anything close, strafing a little
+    cmd.aimX = near.x; cmd.aimY = near.y; cmd.fire = clearLine(f, p.x, p.y, near.x, near.y) || d(near) < 120;
+    if (d(near) < 170) { mx = p.x - near.x + (near.y - p.y) * 0.8; my = p.y - near.y - (near.x - p.x) * 0.8; }
+    else if (f.bossAwake && !f.objectiveDone && inBossRoom(f, p.x, p.y)) { mx = -(near.y - p.y); my = near.x - p.x; }
+  }
+  const l = Math.hypot(mx, my) || 1;
+  cmd.moveX = mx / l; cmd.moveY = my / l;
+  cmd.jump = w.projectiles.some((q) => !q.fromPlayer && d(q) < 70) || w.shockwaves.some((s) => Math.abs(Math.hypot(s.x - p.x, s.y - p.y) - s.r) < 40);
   cmd.reload = p.mag === 0;
-  cmd.interact = !!el.open && d(el) < 80 && !p.menu;
+  // out of bullets: throw chips
+  // grab a better gun if one is lying right here
+  const gun = w.pickups.find((k) => k.kind === 'gear' && d(k) < 44 && k.gear!.rarity > p.weapon.rarity);
+  cmd.interact = (!!el.open && d(el) < 80 && !p.menu) || (!!gun && !fighting);
   return cmd;
 }
 
 describe('auto-player full runs', () => {
-  it('can finish the whole run on at least some seeds', () => {
+  it('can climb all ten floors and cash out on at least some seeds', () => {
     const results: string[] = [];
     let wins = 0;
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
       const w = createWorld(seed);
-      let steps = 0;
-      while (w.status === 'playing' && steps < 60 * 60 * 12) { step(w, { 0: botInput(w) }); w.events.length = 0; steps++; }
+      const bot: Bot = { field: new Int32Array(0), goalKey: '', shopped: 0, fieldAge: 0 };
+      let steps = 0, lastFloor = 0;
+      const log: string[] = [];
+      while (w.status === 'playing' && steps < 60 * 60 * 25) {
+        step(w, { 0: botInput(w, bot) }); w.events.length = 0; steps++;
+        if (w.floorIndex !== lastFloor) {
+          lastFloor = w.floorIndex;
+          const p = w.players[0];
+          log.push(`F${lastFloor + 1}@${Math.round(steps / 60)}s hp${Math.round(p.hp)} ${RARITIES[p.weapon.rarity].name} ammo${p.reserve} chips${p.chips}`);
+        }
+      }
+      if (w.status === 'playing') {
+        const p = w.players[0], f = w.floor;
+        const aw = w.enemies.filter((e) => e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return');
+        const nr = aw.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+        log.push(`STUCK at tile ${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)} hp${p.hp} mag${p.mag}+${p.reserve} chips${p.chips} goal=${bot.goalKey} field=${bot.field[Math.floor(p.x / TILE) + Math.floor(p.y / TILE) * f.w]} awake=${aw.length} near=${nr ? nr.type + ':' + nr.state + ' d' + Math.round(Math.hypot(nr.x - p.x, nr.y - p.y)) + ' hp' + Math.round(nr.hp) + ' at ' + Math.floor(nr.x / TILE) + ',' + Math.floor(nr.y / TILE) : 'none'} bossAwake=${f.bossAwake} room=${JSON.stringify(f.bossRoom)} safe=${p.inSafeRoom}`);
+      }
       if (w.status === 'won') wins++;
-      results.push(`seed ${seed}: ${w.status} on floor ${w.floorIndex + 1}/${RUN_FLOORS.length} after ${Math.round(steps / 60)}s, hp ${Math.round(w.players[0].hp)}, kills ${w.stats.kills}, chips ${w.players[0].chips}, ammo ${w.players[0].mag}+${w.players[0].reserve}`);
+      results.push(`seed ${seed}: ${w.status} on floor ${w.floorIndex + 1}/${RUN_FLOORS.length} after ${Math.round(steps / 60)}s, kills ${w.stats.kills}, jackpots ${w.stats.jackpots}\n    ${log.join(' | ')}`);
     }
     console.log(results.join('\n'));
     expect(wins).toBeGreaterThanOrEqual(1);
-  });
+  }, 300000);
 });

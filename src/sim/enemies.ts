@@ -1,8 +1,10 @@
 // Enemy behaviour. Every type acts visibly differently (D12).
 
 import { ENEMIES, LEVEL_SCALING } from '../data/enemies';
-import { CHIP_THROW } from '../data/balance';
+import { CHIP_THROW, POPULATION } from '../data/balance';
 import { damagePlayer, dist, enemyDamageMult, moveBody, nearestPlayer, newId, rngOf, spawnProjectile } from './core';
+import { inBossRoom } from './map';
+import { clearLine, dirToPlayer } from './path';
 import type { Enemy, Player, World } from './types';
 
 export function spawnEnemy(w: World, type: string, x: number, y: number, level: number): Enemy {
@@ -11,11 +13,11 @@ export function spawnEnemy(w: World, type: string, x: number, y: number, level: 
   const hp = Math.round(def.hp * (1 + (level - 1) * LEVEL_SCALING.hpPerLevel));
   const e: Enemy = {
     id: newId(w), type, level, x, y, hp, maxHp: hp,
-    state: type === 'security' ? 'guard' : 'chase', stateT: 0,
+    state: type === 'security' ? 'guard' : 'idle', stateT: 0,
     cd: rng.range(0.5, 1.5), cd2: rng.range(3, 6),
     dirX: 0, dirY: 1, homeX: x, homeY: y, facing: 1, moving: false, hurtT: 0,
     buffT: type === 'pitboss' ? def.ai.randomCounterEvery : 0,
-    angry: false, seed: rng.next(), targetId: -1, phase: 1, dead: false,
+    angry: false, seed: rng.next(), targetId: -1, phase: 1, bossRoom: false, dead: false,
   };
   w.enemies.push(e);
   return e;
@@ -28,6 +30,11 @@ function go(w: World, e: Enemy, tx: number, ty: number, speed: number, dt: numbe
   const d = Math.hypot(dx, dy);
   if (d < 1) return;
   goDir(w, e, dx / d, dy / d, speed, dt);
+}
+/** Walk toward a player, going around walls and furniture when they are in the way. */
+function chase(w: World, e: Enemy, p: Player, speed: number, dt: number): void {
+  const v = dirToPlayer(w, e, p, ENEMIES[e.type].radius);
+  goDir(w, e, v.x, v.y, speed, dt);
 }
 function goDir(w: World, e: Enemy, nx: number, ny: number, speed: number, dt: number): void {
   const r = ENEMIES[e.type].radius;
@@ -61,6 +68,31 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
   const d = t ? dist(e.x, e.y, t.x, t.y) : Infinity;
   const dmg = enemyDamageMult(e);
 
+  // Enemies do nothing until a player comes close (or attacks them). Boss-room enemies wait
+  // for a player to step into the room.
+  if (e.state === 'idle') {
+    const noticed = e.bossRoom
+      ? w.players.some((p) => !p.dead && inBossRoom(w.floor, p.x, p.y))
+      : !!t && d < POPULATION.aggroRange;
+    if (e.angry || noticed) {
+      setState(e, 'chase');
+      // wake the rest of the pack
+      for (const o of w.enemies) {
+        if (o.state !== 'idle' || o.dead) continue;
+        if (e.bossRoom ? o.bossRoom : !o.bossRoom && dist(e.x, e.y, o.x, o.y) < POPULATION.alertRange) o.angry = true;
+      }
+      if (e.bossRoom && !w.floor.bossAwake) { w.floor.bossAwake = true; w.events.push({ type: 'bossRoomEntered', boss: e.type }); }
+    } else {
+      // mill about near where they were placed
+      if (!def.boss) {
+        const a = e.seed * 6.283 + Math.floor(w.time / 3 + e.seed * 10) * 2.4;
+        const hx = e.homeX + Math.cos(a) * POPULATION.wanderRadius, hy = e.homeY + Math.sin(a) * POPULATION.wanderRadius;
+        if (dist(e.x, e.y, hx, hy) > 8) go(w, e, hx, hy, def.speed * 0.35, dt);
+      }
+      return;
+    }
+  }
+
   switch (e.type) {
     case 'old': {
       if (e.state === 'windup') {
@@ -74,8 +106,9 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
           setState(e, 'chase');
         }
       } else if (t) {
-        if (d > ai.range) go(w, e, t.x, t.y, def.speed, dt);
-        else if (e.cd <= 0) { aimAt(e, t); setState(e, 'windup'); }
+        if (d > ai.range) chase(w, e, t, def.speed, dt);
+        else if (e.cd <= 0 && sees(w, e, t)) { aimAt(e, t); setState(e, 'windup'); }
+        else if (!sees(w, e, t)) chase(w, e, t, def.speed, dt);
         else if (d < ai.range * 0.45) goDir(w, e, (e.x - t.x) / d, (e.y - t.y) / d, def.speed * 0.7, dt);
       }
       break;
@@ -93,7 +126,8 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
         if (d < ai.lungeRange && e.cd <= 0) { aimAt(e, t); setState(e, 'windup'); }
         else {
           // stagger: weave from side to side on the way in
-          const a = Math.atan2(t.y - e.y, t.x - e.x) + Math.sin(w.time * 2.3 + e.seed * 20) * ai.wobble;
+          const v = dirToPlayer(w, e, t);
+          const a = Math.atan2(v.y, v.x) + Math.sin(w.time * 2.3 + e.seed * 20) * ai.wobble;
           goDir(w, e, Math.cos(a), Math.sin(a), def.speed, dt);
         }
       }
@@ -112,8 +146,11 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
         else if (d > 80) {
           // circle in as a pack rather than a straight line
           const a = e.seed * Math.PI * 2 + w.time * 0.9;
-          go(w, e, t.x + Math.cos(a) * 50, t.y + Math.sin(a) * 50, speed, dt);
-        } else if (d > ai.punchRange) go(w, e, t.x, t.y, speed, dt);
+          const v = dirToPlayer(w, e, t);
+          // straight line of sight: swing wide around the target; otherwise just follow the path
+          if (Math.abs(v.x * (t.y - e.y) - v.y * (t.x - e.x)) < 1) go(w, e, t.x + Math.cos(a) * 50, t.y + Math.sin(a) * 50, speed, dt);
+          else goDir(w, e, v.x, v.y, speed, dt);
+        } else if (d > ai.punchRange) chase(w, e, t, speed, dt);
       }
       break;
     }
@@ -131,8 +168,8 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
           for (const o of w.enemies) if (o.type === 'bachelor' && !o.dead) o.buffT = ai.rallyTime;
           w.events.push({ type: 'text', x: e.x, y: e.y - 60, text: "LET'S GOOO!", color: 0xffe14a });
         }
-        if (d < ai.sprayRange && e.cd <= 0) { aimAt(e, t); setState(e, 'windup'); }
-        else if (d > 190) go(w, e, t.x, t.y, def.speed, dt);
+        if (d < ai.sprayRange && e.cd <= 0 && sees(w, e, t)) { aimAt(e, t); setState(e, 'windup'); }
+        else if (d > 190) chase(w, e, t, def.speed, dt);
       }
       break;
     }
@@ -161,7 +198,7 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
         // chase
         if (!t || homeD > ai.leash) { setState(e, 'return'); e.angry = false; }
         else if (d < ai.batonRange + 13 && e.cd <= 0) { aimAt(e, t); setState(e, 'windup'); }
-        else if (d > ai.batonRange) go(w, e, t.x, t.y, def.speed, dt);
+        else if (d > ai.batonRange) chase(w, e, t, def.speed, dt);
       }
       break;
     }
@@ -206,11 +243,16 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
           aimAt(e, t);
           if (d < 210) setState(e, r < 0.6 ? 'stompWind' : 'chargeWind');
           else setState(e, r < 0.45 ? 'diceWind' : r < 0.8 ? 'chargeWind' : 'stompWind');
-        } else if (d > 70) go(w, e, t.x, t.y, def.speed * (e.phase === 2 ? 1.25 : 1), dt);
+        } else if (d > 70) chase(w, e, t, def.speed * (e.phase === 2 ? 1.25 : 1), dt);
       }
       break;
     }
   }
+}
+
+/** Is there a clear straight line (no wall or furniture) between this enemy and the player? */
+function sees(w: World, e: Enemy, p: Player): boolean {
+  return clearLine(w.floor, e.x, e.y, p.x, p.y);
 }
 
 function groomAlive(w: World): boolean {

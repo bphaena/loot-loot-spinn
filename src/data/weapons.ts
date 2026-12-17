@@ -58,7 +58,7 @@ export const TRAIT_TUNING = {
 
 export const GEAR_TUNING = {
   maxDurability: 100,
-  wearPerShot: 0.12,
+  wearPerShot: 0.06,
   brokenDamageMult: 0.5,
   maxSlots: 6,
   // stat "lines" are re-rolled between these when the gear slot machine spins
