@@ -3,14 +3,15 @@
 
 import Phaser from 'phaser';
 import { assetImage, createAssets, playSound, toggleMute } from '../assets/loader';
-import { CASHIER, CHIP_DENOMS, CHIP_THROW, KILL_REWARD, TILE } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, KILL_REWARD, TILE } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { THEMES } from '../data/floors';
 import { RARITIES, RARITY_CHIPPY } from '../data/rarities';
 import { GEAR_TUNING, STAT_LINES, TRAITS, TRAIT_IDS, WEAPON_BASES } from '../data/weapons';
+import { currentBet, handValue } from '../sim/blackjack';
 import { effectiveStats, gearName, spinCost } from '../sim/gear';
 import { chipIdxForValue, createWorld, enterFloor, interactTarget, repairCost, step, STEP } from '../sim/sim';
-import { T_BATH, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
+import { T_BATH, T_BOSS, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
 import type { EndData } from './EndScene';
 import { css, FONT, Ui } from './ui';
 
@@ -40,6 +41,13 @@ export class GameScene extends Phaser.Scene {
   private snapCamera = true;
   private tickT = 0;
   private ended = false;
+  // minimap: fills in as the local player explores
+  private miniTex?: Phaser.Textures.CanvasTexture;
+  private miniImg?: Img;
+  private miniG!: Phaser.GameObjects.Graphics;
+  private explored = new Uint8Array(0);
+  private bossFound = false;
+  private exploreT = 0;
 
   constructor() { super('Game'); }
 
@@ -51,6 +59,8 @@ export class GameScene extends Phaser.Scene {
     this.world = createWorld((Math.random() * 2 ** 31) | 0);
     this.hud = new Ui(this, 100000, 0);
     this.wui = new Ui(this, 90000, 1);
+    this.miniImg = undefined; this.miniTex = undefined;
+    this.miniG = this.add.graphics().setDepth(100000.7).setScrollFactor(0);
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT') as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.mouse?.disableContextMenu();
     // one-shot key presses (listening to the key event itself means even a very quick tap is never missed)
@@ -59,10 +69,18 @@ export class GameScene extends Phaser.Scene {
     press('R', () => { this.edges.reload = true; });
     press('E', () => { this.edges.interact = true; });
     press('Q', () => { this.edges.chipNext = true; });
-    press('F', () => this.actions.push({ type: 'spin' }));
-    press('ONE', () => this.actions.push({ type: 'buy', item: 'health' }));
-    press('TWO', () => this.actions.push({ type: 'buy', item: 'ammo' }));
-    press('THREE', () => this.actions.push({ type: 'buy', item: 'repair' }));
+    // menu keys do different things depending on which menu is open
+    const menuKey = (slot: Action | null, cashier: Action | null, blackjack: Action | null) => () => {
+      const kind = this.me.menu?.kind;
+      const a = kind === 'slot' ? slot : kind === 'cashier' ? cashier : kind === 'blackjack' ? blackjack : null;
+      if (a) this.actions.push(a);
+    };
+    press('F', menuKey({ type: 'spin' }, null, { type: 'blackjack', move: 'deal' }));
+    press('ONE', menuKey(null, { type: 'buy', item: 'health' }, { type: 'blackjack', move: 'hit' }));
+    press('TWO', menuKey(null, { type: 'buy', item: 'ammo' }, { type: 'blackjack', move: 'stand' }));
+    press('THREE', menuKey(null, { type: 'buy', item: 'repair' }, { type: 'blackjack', move: 'double' }));
+    press('Z', menuKey(null, null, { type: 'blackjack', move: 'betDown' }));
+    press('X', menuKey(null, null, { type: 'blackjack', move: 'betUp' }));
     press('ESC', () => this.actions.push({ type: 'closeMenu' }));
     press('M', () => this.say(toggleMute() ? 'SOUND OFF' : 'SOUND ON', '', '#ffffff', 1));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { this.wheel += Math.sign(dy); });
@@ -113,7 +131,7 @@ export class GameScene extends Phaser.Scene {
       const p = this.me;
       const data: EndData = {
         won: w.status === 'won', floor: w.floor.def.title, kills: w.stats.kills, chips: p.chips, jackpots: w.stats.jackpots,
-        spins: w.stats.spins, features: w.stats.features, weapon: gearName(p.weapon), time: w.time,
+        spins: w.stats.spins, features: w.stats.features, hands: w.stats.hands, weapon: gearName(p.weapon), time: w.time,
       };
       this.scene.start('End', data);
     }
@@ -206,6 +224,13 @@ export class GameScene extends Phaser.Scene {
       case 'wrap': playSound(this, 'wrap'); this.snapCamera = true; cam.flash(200, 46, 230, 214); break;
       case 'shockwave': playSound(this, 'shockwave'); cam.shake(250, 0.012); break;
       case 'land': playSound(this, 'land'); break;
+      case 'bossRoomEntered':
+        playSound(this, 'bossRoom'); cam.shake(300, 0.008);
+        this.say(ev.boss === 'pitboss' ? 'THE PIT BOSS' : 'THE GROOM', 'Clear the boss room!', '#ff3b3b', 3);
+        break;
+      case 'bossRoomCleared':
+        this.say('BOSS ROOM CLEARED', 'The elevator at the top is unlocked', '#35d455', 4);
+        break;
     }
   }
 
@@ -232,10 +257,12 @@ export class GameScene extends Phaser.Scene {
     this.floorImg?.destroy();
     if (this.textures.exists('floor_bg')) this.textures.remove('floor_bg');
     const canvas = document.createElement('canvas');
-    canvas.width = f.w * TILE; canvas.height = f.h * TILE;
+    // painted at art size (16 pixels a tile) and shown at 3x, so even huge floors are one small picture
+    const A = TILE / S;
+    canvas.width = f.w * A; canvas.height = f.h * A;
     const c = canvas.getContext('2d')!;
     c.imageSmoothingEnabled = false;
-    const put = (key: string, tx: number, ty: number) => c.drawImage(assetImage(this, key), tx * TILE, ty * TILE, TILE, TILE);
+    const put = (key: string, tx: number, ty: number) => c.drawImage(assetImage(this, key), tx * A, ty * A, A, A);
     for (let ty = 0; ty < f.h; ty++) for (let tx = 0; tx < f.w; tx++) {
       const t = f.tiles[ty * f.w + tx];
       if (t === T_WALL) {
@@ -243,18 +270,50 @@ export class GameScene extends Phaser.Scene {
         put(below === T_WALL ? theme.wallTile : theme.wallFace, tx, ty);
       } else if (t === T_BATH) put('tile_bath', tx, ty);
       else if (t === T_WRAP) put('tile_wrap', tx, ty);
+      else if (t === T_BOSS) put('tile_boss_floor', tx, ty);
       else { put(theme.floorTile, tx, ty); if (t === T_TABLE) put('tile_table', tx, ty); }
     }
     this.textures.addCanvas('floor_bg', canvas);
-    this.floorImg = this.add.image(0, 0, 'floor_bg').setOrigin(0).setDepth(0);
+    this.floorImg = this.add.image(0, 0, 'floor_bg').setOrigin(0).setScale(S).setDepth(0);
     for (const p of f.props) this.propV.set(p.id, this.makeProp(p));
     this.snapCamera = true;
+
+    // minimap (fight floors only): one pixel per tile, revealed as you explore
+    this.miniImg?.destroy(); this.miniImg = undefined; this.miniTex = undefined;
+    if (this.textures.exists('minimap')) this.textures.remove('minimap');
+    this.explored = new Uint8Array(f.w * f.h);
+    this.bossFound = false; this.exploreT = 0;
+    if (f.def.kind === 'fight') {
+      const mc = document.createElement('canvas');
+      mc.width = f.w; mc.height = f.h;
+      this.miniTex = this.textures.addCanvas('minimap', mc)!;
+      this.miniImg = this.add.image(W - 24 - f.w * 2, 72, 'minimap').setOrigin(0).setScale(2).setScrollFactor(0).setDepth(100000.5).setAlpha(0.92);
+    }
+  }
+
+  /** Mark the tiles around the local player as seen and paint them onto the minimap. */
+  private explore() {
+    const f = this.world.floor, p = this.me, tex = this.miniTex;
+    if (!tex) return;
+    const c = tex.getContext();
+    const px = Math.floor(p.x / TILE), py = Math.floor(p.y / TILE), R = 15;
+    let changed = false;
+    for (let ty = Math.max(0, py - R); ty <= Math.min(f.h - 1, py + R); ty++) for (let tx = Math.max(0, px - R); tx <= Math.min(f.w - 1, px + R); tx++) {
+      const i = ty * f.w + tx;
+      if (this.explored[i] || (tx - px) * (tx - px) + (ty - py) * (ty - py) > R * R) continue;
+      this.explored[i] = 1; changed = true;
+      const t = f.tiles[i];
+      if (t === T_BOSS && !this.bossFound) { this.bossFound = true; this.say('BOSS ROOM FOUND', 'It is marked in red on your map', '#ff3b3b', 3); playSound(this, 'menu'); }
+      c.fillStyle = t === T_WALL ? '#9a8ab8' : t === T_BATH ? '#6ac8ff' : t === T_WRAP ? '#2ee6d6' : t === T_BOSS ? '#a8202e' : t === T_TABLE || t === T_SOLID ? '#5e3a50' : '#3a1a2c';
+      c.fillRect(tx, ty, 1, 1);
+    }
+    if (changed) tex.refresh();
   }
 
   private makeProp(p: Prop): View {
     if (p.kind === 'elevator') return { spr: this.add.image(p.x, p.y, 'prop_elevator_closed').setScale(S).setDepth(0.6) };
     if (p.kind === 'arrival') return { spr: this.add.image(p.x, p.y, 'prop_arrival').setScale(S).setDepth(0.5) };
-    if (p.kind === 'bathSign') return { spr: this.add.image(p.x, p.y, 'prop_bathSign').setScale(S).setDepth(2) };
+    if (p.kind === 'bathSign' || p.kind === 'bossSign' || p.kind === 'clubSign') return { spr: this.add.image(p.x, p.y, `prop_${p.kind}`).setScale(S).setDepth(2) };
     const spr = this.add.image(p.x, p.y + TILE / 2, `prop_${p.kind}`).setOrigin(0.5, 1).setScale(S).setDepth(p.y + TILE / 2 - 2);
     const v: View = { spr };
     if (p.kind === 'slot') v.glow = this.add.image(p.x, p.y - 30, 'fx_glow').setScale(2.6).setTint(0xffd23e).setBlendMode(Phaser.BlendModes.ADD).setDepth(p.y + TILE / 2 - 3);
@@ -308,7 +367,7 @@ export class GameScene extends Phaser.Scene {
       v.aura!.setPosition(p.x, p.y - 14 - p.z).setScale(1.3 + Math.sin(time / 80) * 0.15).setVisible(!p.dead && p.jackpotT > 0).setAlpha(0.55);
       const look = this.gunLook(p.weapon);
       const gx = p.x + Math.cos(p.aim) * 17, gy = p.y - 16 - p.z + Math.sin(p.aim) * 10;
-      const spin = p.reloadT > 0 ? (p.reloadT / effectiveStats(p.weapon).reloadTime) * Math.PI * 2 * (left ? 1 : -1) : 0;
+      const spin = p.reloadT > 0 && !p.scrounging ? (p.reloadT / effectiveStats(p.weapon).reloadTime) * Math.PI * 2 * (left ? 1 : -1) : 0;
       v.gun!.setTexture(look.key).setTint(look.tint).setPosition(gx, gy).setRotation(p.aim + spin).setFlipY(left).setDepth(p.y + (Math.sin(p.aim) > 0 ? 1 : -1)).setVisible(!p.dead);
       v.glow!.setPosition(gx, gy).setDepth(p.y - 2).setVisible(!p.dead && look.glow !== null).setTint(look.glow ?? 0xffffff).setScale(1 + Math.sin(time / 200) * 0.15).setAlpha(0.8 * look.soft);
       if (p.chargeT > 0 && !p.dead) {
@@ -338,6 +397,9 @@ export class GameScene extends Phaser.Scene {
       if (counter) v.spr.setTint(0xffe14a).setTintMode(Phaser.TintModes.FILL).setAlpha(0.75 + Math.sin(time / 40) * 0.25);
       else { v.spr.setAlpha(1); this.flash(v.spr, e.hurtT > 0, winding ? 0xff8a8a : e.state === 'dazed' ? 0x9a9aff : e.buffT > 0 && e.type === 'bachelor' ? 0xffd0a0 : e.phase === 2 && def.boss ? 0xffb4b4 : 0xffffff); }
       v.shadow!.setPosition(e.x, e.y + 7);
+      // labels only for enemies on (or just off) the screen
+      const cam = this.cameras.main;
+      if (e.x < cam.scrollX - 80 || e.x > cam.scrollX + W + 80 || e.y < cam.scrollY - 80 || e.y > cam.scrollY + H + 160) return;
       const top = e.y + 8 - 26 * S * def.scale;
       if (counter) {
         this.wui.g.lineStyle(5, 0xffd23e, 0.9).strokeCircle(e.x, e.y - 40, 62 + Math.sin(time / 50) * 5);
@@ -400,7 +462,7 @@ export class GameScene extends Phaser.Scene {
       if (!v) continue;
       if (p.kind === 'elevator') {
         v.spr.setTexture(p.open ? 'prop_elevator_open' : 'prop_elevator_closed');
-        this.wui.text(p.x, p.y + 30, p.open ? '▲ UP ▲' : 'LOCKED', 14, p.open ? '#35d455' : '#ff5a5a', 0.5, 0, p.open ? 0.7 + Math.sin(time / 150) * 0.3 : 0.8);
+        this.wui.text(p.x, p.y + 30, !p.open ? 'LOCKED' : this.world.floor.def.kind === 'club' ? '$ CASH OUT $' : '▲ UP ▲', 14, p.open ? '#35d455' : '#ff5a5a', 0.5, 0, p.open ? 0.7 + Math.sin(time / 150) * 0.3 : 0.8);
       } else if (p.kind === 'slot') {
         const spinning = (p.spinT ?? 0) > 0;
         v.glow!.setAlpha(spinning ? 0.9 : 0.35 + Math.sin(time / 300 + p.id) * 0.15).setTint(spinning ? [0xffd23e, 0xff5ad1, 0x2ee6d6][Math.floor(time / 90) % 3] : 0xffd23e);
@@ -442,14 +504,22 @@ export class GameScene extends Phaser.Scene {
 
     // floor + objective
     u.text(W - 24, 20, w.floor.def.title, 16, '#ffffff', 1, 0);
-    const done = w.floor.objectiveDone && w.floor.def.kind !== 'rest';
-    u.text(W - 24, 44, done ? 'Elevator unlocked! Head to the top ▲' : w.floor.def.objective, 14, done ? '#35d455' : '#ffd23e', 1, 0);
+    const isFight = w.floor.def.kind === 'fight';
+    const done = w.floor.objectiveDone && isFight;
+    const roomLeft = w.enemies.filter((e) => e.bossRoom).length;
+    const goal = !isFight ? w.floor.def.objective
+      : done ? 'Boss room cleared! Elevator unlocked at the top ▲'
+      : w.floor.bossAwake ? `Clear the BOSS ROOM — ${roomLeft} left in there`
+      : this.bossFound ? 'Clear the BOSS ROOM (red on the map) to unlock the elevator'
+      : 'Find the BOSS ROOM and clear it to unlock the elevator';
+    u.text(W - 24, 44, goal, 14, done ? '#35d455' : '#ffd23e', 1, 0);
+    this.drawMinimap(time, dt);
 
     // weapon
     const look = this.gunLook(p.weapon);
     u.image(60, H - 78, look.key, 5, look.tint);
     u.text(110, H - 104, gearName(p.weapon), 18, rarCss);
-    u.text(110, H - 80, p.reloadT > 0 ? 'RELOADING...' : `${p.mag} / ${p.reserve}`, 26, p.mag === 0 ? '#ff5a5a' : '#ffffff');
+    u.text(110, H - 80, p.reloadT > 0 ? (p.scrounging ? 'SCROUNGING AMMO...' : 'RELOADING...') : `${p.mag} / ${p.reserve}`, 26, p.mag === 0 ? '#ff5a5a' : '#ffffff');
     u.text(24, H - 40, st.broken ? 'BROKEN! half damage' : 'DURABILITY', 12, st.broken ? '#ff5a5a' : '#c8b8e0');
     u.bar(170, H - 36, 150, 6, p.weapon.durability / GEAR_TUNING.maxDurability, p.weapon.durability < 25 ? 0xff3b3b : 0xc8c8d0);
 
@@ -463,23 +533,22 @@ export class GameScene extends Phaser.Scene {
     });
 
     // boss / mini boss health
-    const boss = w.enemies.find((e) => ENEMIES[e.type].boss) ?? w.enemies.find((e) => ENEMIES[e.type].miniBoss && Math.hypot(e.x - p.x, e.y - p.y) < 700);
+    const boss = w.floor.bossAwake ? w.enemies.find((e) => e.bossRoom && (ENEMIES[e.type].boss || ENEMIES[e.type].miniBoss)) : undefined;
     if (boss) {
       u.bar(340, 84, 600, 14, boss.hp / boss.maxHp, ENEMIES[boss.type].boss ? 0xff3b3b : 0xffd23e);
       u.text(640, 102, ENEMIES[boss.type].name + (boss.phase === 2 && ENEMIES[boss.type].boss ? '  — ENRAGED' : ''), 16, '#ffffff', 0.5, 0);
     }
 
     // pointers to things off screen
-    if (w.floor.def.kind === 'fight') {
-      const groom = w.enemies.find((e) => e.type === 'groom');
-      if (groom) this.edgeArrow(groom.x, groom.y, 'GROOM', 0xffd23e);
-    }
+    const br = w.floor.bossRoom;
+    if (br && this.bossFound && !w.floor.objectiveDone && !w.floor.bossAwake) this.edgeArrow(br.doorX, br.doorY, 'BOSS ROOM', 0xff3b3b);
     const el = w.floor.props.find((q) => q.kind === 'elevator');
     if (el?.open && w.status === 'playing') this.edgeArrow(el.x, el.y, 'ELEVATOR', 0x35d455);
 
     // prompt / menus
     if (p.menu?.kind === 'slot') this.drawSlotMenu(time, dt);
     else if (p.menu?.kind === 'cashier') this.drawCashierMenu();
+    else if (p.menu?.kind === 'blackjack') this.drawBlackjackMenu();
     else if (!p.dead) {
       const t = interactTarget(w, p);
       if (t) u.text(640, H - 150, `[E] ${t.label}`, 22, '#ffffff', 0.5, 0.5);
@@ -565,6 +634,74 @@ export class GameScene extends Phaser.Scene {
     u.text(640, Y + 476, !spinning && prop.lastFeature ? '★ FEATURE HIT! +1 slot, better stats, higher rarity ★' : `You have ${p.chips} chips.   Rare FEATURE spins add a slot, stats and rarity.   [E] close`, 12, !spinning && prop.lastFeature ? '#2ee6d6' : '#c8b8e0', 0.5, 0.5);
 
     if (spinning) { this.tickT -= dt; if (this.tickT <= 0) { this.tickT = 0.07; playSound(this, 'spinTick'); } }
+  }
+
+  private drawMinimap(time: number, dt: number) {
+    const g = this.miniG, w = this.world, f = w.floor, p = this.me, u = this.hud;
+    g.clear();
+    if (!this.miniImg) return;
+    this.exploreT -= dt;
+    if (this.exploreT <= 0) { this.exploreT = 0.15; this.explore(); }
+    const x0 = this.miniImg.x, y0 = this.miniImg.y, k = 2 / TILE;
+    u.rect(x0 - 3, y0 - 3, f.w * 2 + 6, f.h * 2 + 6, 0x05030a, 0.7);
+    u.frame(x0 - 3, y0 - 3, f.w * 2 + 6, f.h * 2 + 6, 0x4a2f66, 2);
+    const seen = (x: number, y: number) => this.explored[Math.floor(y / TILE) * f.w + Math.floor(x / TILE)] === 1;
+    const dot = (x: number, y: number, size: number, color: number) => g.fillStyle(color, 1).fillRect(x0 + x * k - size / 2, y0 + y * k - size / 2, size, size);
+    for (const q of f.props) {
+      if (q.kind === 'slot' && seen(q.x, q.y)) dot(q.x, q.y, 4, 0xffd23e);
+      else if (q.kind === 'elevator') dot(q.x, q.y + 30, 6, q.open ? 0x35d455 : 0x8a8a9a);
+    }
+    for (const e of w.enemies) if (seen(e.x, e.y)) dot(e.x, e.y, e.bossRoom && (ENEMIES[e.type].boss || ENEMIES[e.type].miniBoss) ? 6 : 3, e.type === 'security' ? 0xff9a2e : 0xff3b3b);
+    if (Math.floor(time / 250) % 2) dot(p.x, p.y, 5, 0xffffff); else dot(p.x, p.y, 5, 0x5af0ff);
+    const left = w.enemies.length;
+    u.text(x0 + f.w, y0 + f.h * 2 + 8, `Enemies left on this floor: ${left}`, 12, left ? '#ff8a8a' : '#35d455', 0.5, 0);
+  }
+
+  private drawBlackjackMenu() {
+    const u = this.hud, p = this.me, h = p.bj;
+    const X = 340, Y = 110, PW = 600, PH = 470;
+    u.panel(X, Y, PW, PH, 0x35d455);
+    u.text(640, Y + 26, '♠ ♥  BLACKJACK  ♦ ♣', 26, '#35d455', 0.5, 0.5);
+    u.text(640, Y + 54, 'Closest to 21 wins. Dealer stands on 17. Blackjack pays 3 to 2.', 12, '#c8b8e0', 0.5, 0.5);
+    const playing = !!h && h.phase === 'player';
+    const cards = (list: number[], y: number, hideSecond: boolean) => {
+      const x0 = 640 - (list.length * 58 - 8) / 2;
+      list.forEach((card, i) => {
+        const cx = x0 + i * 58;
+        if (hideSecond && i === 1) { u.rect(cx, y, 50, 70, 0x7a1030); u.frame(cx, y, 50, 70, 0xffd23e, 2); u.text(cx + 25, y + 35, '?', 28, '#ffd23e', 0.5, 0.5); return; }
+        const rank = card % 13, suit = Math.floor(card / 13);
+        u.rect(cx, y, 50, 70, 0xf6f0e0); u.frame(cx, y, 50, 70, 0x2a1a3a, 2);
+        const red = suit === 1 || suit === 2;
+        u.text(cx + 25, y + 24, ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][rank], 24, red ? '#c8202e' : '#2a2a33', 0.5, 0.5);
+        u.text(cx + 25, y + 52, ['♠', '♥', '♦', '♣'][suit], 22, red ? '#c8202e' : '#2a2a33', 0.5, 0.5);
+      });
+    };
+    if (h) {
+      u.text(640, Y + 80, playing ? 'DEALER' : `DEALER — ${handValue(h.dealer)}`, 14, '#ffffff', 0.5, 0.5);
+      cards(h.dealer, Y + 92, playing);
+      u.text(640, Y + 184, `YOU — ${handValue(h.player)}`, 14, '#ffffff', 0.5, 0.5);
+      cards(h.player, Y + 196, false);
+      if (!playing) {
+        const msg = { blackjack: `BLACKJACK! You win ${h.payout - h.bet} chips`, win: `YOU WIN ${h.payout - h.bet} chips`, push: 'PUSH — bet returned', lose: `Dealer wins. You lose ${h.bet} chips`, bust: `BUST! You lose ${h.bet} chips`, '': '' }[h.result];
+        u.text(640, Y + 292, msg, 22, h.result === 'lose' || h.result === 'bust' ? '#ff5a5a' : h.result === 'push' ? '#ffffff' : '#ffd23e', 0.5, 0.5);
+      } else u.text(640, Y + 292, `Bet on the table: ${h.bet} chips`, 16, '#ffd23e', 0.5, 0.5);
+    } else u.text(640, Y + 180, 'Pick your bet and deal.', 20, '#ffffff', 0.5, 0.5);
+
+    const act = (move: 'deal' | 'hit' | 'stand' | 'double' | 'betUp' | 'betDown') => this.actions.push({ type: 'blackjack', move });
+    const by = Y + 330;
+    if (playing && h) {
+      if (u.button(X + 40, by, 160, 46, '[1] HIT', true, 0x35d455)) act('hit');
+      if (u.button(X + 220, by, 160, 46, '[2] STAND', true, 0x35d455)) act('stand');
+      if (u.button(X + 400, by, 160, 46, '[3] DOUBLE', h.player.length === 2 && p.chips >= h.bet, 0x35d455)) act('double');
+    } else {
+      const bet = currentBet(p);
+      if (u.button(X + 40, by, 60, 46, '[Z] −', p.bjBetIdx > 0, 0x35d455)) act('betDown');
+      u.text(X + 170, by + 23, `BET ${bet}`, 22, '#ffd23e', 0.5, 0.5);
+      if (u.button(X + 240, by, 60, 46, '[X] +', p.bjBetIdx < BLACKJACK.bets.length - 1, 0x35d455)) act('betUp');
+      if (u.button(X + 330, by, 230, 46, '[F] DEAL', p.chips >= bet, 0x35d455)) act('deal');
+    }
+    u.text(640, Y + PH - 50, `You have ${p.chips} chips`, 16, '#ffd23e', 0.5, 0.5);
+    u.text(640, Y + PH - 22, '[E] leave the table (walking away mid-hand counts as standing)', 12, '#c8b8e0', 0.5, 0.5);
   }
 
   private drawCashierMenu() {

@@ -183,7 +183,7 @@ Replace placeholder art and audio, including any packs I buy (D30).
 
 For Milestone 1, use the defaults and log them in `docs/DECISIONS.md`. After Milestone 1 is playable, ask me these one at a time.
 
-- **Q1.** My sentence about the hub was cut off: "the #1 in the game can put all his gear on the line to beat". To beat what? No default. Ask me before building it.
+- **Q1.** My sentence about the hub was cut off: "the #1 in the game can put all his gear on the line to beat". To beat what? **Answered 2026-12-16:** "beat the odds, hype up the crowd, and easily clear the next few floors." (So: the #1 player can wager all his gear on a long-odds bet; winning hypes the crowd and lets him breeze through the next few floors.)
 - **Q2.** Kenny's "every hit is a jackpot after a kill". Default: for 3 seconds after a kill, every hit is a guaranteed critical "jackpot" hit with a slot-style flourish.
 - **Q3.** Slick's "buffed for first 10% of round". Default: "round" means the floor. Every kill on a floor gives him a stacking buff for that floor, and he also has a strong buff during the first 10% of the floor's par time, so fast early kills snowball.
 - **Q4.** Jimmy's "boosts perma stack". Default: a small part of every temporary boost he gets (such as the kill reward in D17) becomes permanent for the rest of the run and stacks.
@@ -204,6 +204,20 @@ You are done with Milestone 1 when all of this is true:
 4. `CLAUDE.md`, `docs/CHECKLIST.md` and `docs/DECISIONS.md` exist and are current.
 
 Then tell me, in this order: the exact command to run it on my PC, the local address to open, the Pages link, the controls, and a short list of what is rough or missing. Then ask me Open question Q1.
+
+---
+
+## 7. Changes I made after first playing it (2026-12-16)
+
+These are my decisions after playing Milestone 1. **They override everything above, including the appendix.**
+
+1. **Rarity:** the "White" tier is renamed **Heavenly** and sits above Gold, with a soft glow. Order: Grey, Blue, Orange, Red, Gold, Heavenly, Prismatic, Dark Matter, Chippy.
+2. **No infinite spawns.** Every floor has a finite set of enemies and a finite amount of loot.
+3. **Way bigger floors.**
+4. **Ten floors in total**, with a safe floor on 5 and the **Ballers Club** on top. The Ballers Club is the end-game hub for now: roll gear for fun, and it has a blackjack game (built here first to get it coded and tested before it becomes a real mechanic).
+5. **Boss rooms** are a spot you find on the regular floors, and you must clear the boss room to advance. (This replaces the separate boss floor.) For now: the Groom and his party on floors 1-3 and 6-8, the Pit Boss on floors 4 and 9.
+6. **Button prompts:** I like them as they are. No extra hints or controls list needed.
+7. **Q1 answered:** see section 5.
 
 ---
 

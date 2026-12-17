@@ -7,18 +7,18 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 
 | Item | What | Status | Notes |
 |---|---|---|---|
-| D1 | Dungeon climb, floor by floor | done | 3 floors for now; elevator between floors |
-| D2 | Sin-industry floor themes | in progress | Casino, rest and boss floors done; theme system in place. Bars, strip clubs, meth labs: Milestone 8 |
+| D1 | Dungeon climb, floor by floor | done | 10 floors: fights 1-4, safe floor 5, fights 6-9, Ballers Club 10 |
+| D2 | Sin-industry floor themes | in progress | Casino floors, rest floor, boss rooms and the Ballers Club done; theme system in place. Bars, strip clubs, meth labs: Milestone 8 |
 | D3 | Bathroom safe rooms, up to two, Pac-Man wrap | done | |
 | D4 | Security always outside a bathroom | done | |
-| D5 | Between-floors area / multiplayer hub | not started | Milestone 7. Q1 must be answered first |
+| D5 | Between-floors area / multiplayer hub | in progress | The Ballers Club (floor 10) is a single-player end-game hub with gear slots, cashier and blackjack. Online hub and the #1-player wager: Milestone 7. Q1 is answered (see brief) |
 | D6 | Fight, then spin for prizes and chips | in progress | Loot is weapons for now; separate power-up items not yet |
 | D7 | Slot machines and plinko replace barrels | in progress | Gear slot machines done. Plinko: Milestone 3 |
 | D8 | Save up for jackpots | done | Jackpot meter |
-| D9 | Games in safe rooms | in progress | Gear slot machine in each bathroom. More games: Milestone 3 |
+| D9 | Games in safe rooms | in progress | Gear slot machine in each bathroom; blackjack on the rest floor and in the Ballers Club. More games: Milestone 3 |
 | D10 | Game-themed fights on floors | not started | Milestone 3 |
 | D11 | Themed-clear buffs (21 shots on blackjack…) | not started | Milestone 3. Shots per run are already counted |
-| D12 | Casino people, levels, random spawns, distinct behaviour | done | |
+| D12 | Casino people, levels, random spawns, distinct behaviour | done | Changed by owner: enemies are placed randomly but are finite, nothing respawns |
 | D13 | Enemy roster | in progress | Old person, drunk, bachelor party + groom, security done. Bachelorettes + bride, Fremont performers, more: Milestone 5 |
 | D14 | Kenny — Gambler | done | Default Q2 |
 | D15 | Slick — Counter | not started | Milestone 2 (listed in class data) |
@@ -35,7 +35,7 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D26 | Features | done | |
 | D27 | Big Pharma | not started | Milestone 2 |
 | D28 | Speed Dealer | not started | Milestone 2 |
-| D29 | Pit Boss | done | Counter move, no chips. Bane-of-Counter link comes with Slick in Milestone 2 |
+| D29 | Pit Boss | done | Counter move, no chips. In the boss room on floors 4 and 9. Bane-of-Counter link comes with Slick in Milestone 2 |
 | D30 | Art, swappable for bought packs | in progress | All art/sound generated behind one manifest. Full art pass: Milestone 9 |
 
 ## Milestone 1 — First playable
@@ -55,6 +55,18 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | 11 | Win and death screens with "run again" | done |
 
 Finish line: local run works, automated checks pass, pushed, GitHub Actions green, live on Pages, docs current — see the latest commit.
+
+## Owner changes after Milestone 1 (section 7 of the brief)
+
+| # | Change | Status |
+|---|---|---|
+| 1 | White renamed Heavenly, above Gold, soft glow | done |
+| 2 | Finite enemies and loot per floor, no respawns | done |
+| 3 | Way bigger floors (with a minimap that fills in as you explore) | done |
+| 4 | Ten floors, safe floor on 5, Ballers Club on top with gear rolling and blackjack | done |
+| 5 | Boss rooms on regular floors; clear to advance | done |
+| 6 | Prompts stay as they are | done (no change) |
+| 7 | Q1 answer recorded | done |
 
 ## Milestones 2–9
 All not started. See section 4 of `GAME_BRIEF.md`.

@@ -10,6 +10,7 @@ export interface EndData {
   jackpots: number;
   spins: number;
   features: number;
+  hands: number;
   weapon: string;
   time: number;
 }
@@ -25,13 +26,14 @@ export class EndScene extends Phaser.Scene {
       fontFamily: 'Impact, "Arial Black", sans-serif', fontSize: '96px', color: data.won ? '#ffd23e' : '#ff3b3b', stroke: '#0b0710', strokeThickness: 12,
     }).setOrigin(0.5);
     this.tweens.add({ targets: title, scale: 1.06, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    this.add.text(cx, 215, data.won ? 'The Pit Boss is down. The climb continues... soon.' : `You fell on ${data.floor}.`, { fontFamily: FONT, fontSize: '22px', color: '#ffffff' }).setOrigin(0.5);
+    this.add.text(cx, 215, data.won ? 'You climbed all ten floors and cashed out of the Ballers Club.' : `You fell on ${data.floor}.`, { fontFamily: FONT, fontSize: '22px', color: '#ffffff' }).setOrigin(0.5);
     const mins = Math.floor(data.time / 60), secs = Math.floor(data.time % 60);
     const lines = [
       `Kills ............ ${data.kills}`,
       `Chips in hand .... ${data.chips}`,
       `Jackpots hit ..... ${data.jackpots}`,
       `Gear spins ....... ${data.spins}  (features: ${data.features})`,
+      `Blackjack hands .. ${data.hands}`,
       `Weapon ........... ${data.weapon}`,
       `Time ............. ${mins}:${String(secs).padStart(2, '0')}`,
     ];

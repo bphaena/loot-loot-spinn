@@ -5,6 +5,7 @@ Browser game (desktop, keyboard + mouse): a Risk-of-Rain-style dungeon climb thr
 **Read `GAME_BRIEF.md` first — it is the owner's complete design and the source of truth** (its appendix wins over everything else). The owner cannot code: never ask them to edit files; give exact step-by-step instructions; ask one question at a time.
 
 ## Where things stand
+- **Section 7 of the brief lists the owner's changes after playing Milestone 1; they override the rest of the brief.**
 - `docs/CHECKLIST.md` — every design item (D1…D30) and milestone item with its status. Update it whenever something is finished.
 - `docs/HOW_IT_WORKS.md` — plain-language write-up of every mechanic and number plus the architecture. Keep it current when rules or numbers change.
 - `docs/DECISIONS.md` — every default / judgment call, one line each. Add to it whenever you decide something the brief didn't.

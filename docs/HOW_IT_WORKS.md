@@ -1,6 +1,6 @@
 # LOOT LOOT SPINN — how the current game works
 
-A full description of the game as it stands at the end of Milestone 1: what the player does, every rule and number behind it, how the art and sound are made, and how the code is organised.
+A full description of the game as it stands after Milestone 1 plus the owner's follow-up changes (10 floors, boss rooms, finite enemies, blackjack): what the player does, every rule and number behind it, how the art and sound are made, and how the code is organised.
 
 Every number below is a tuning value that lives in `src/data/`. Any of them can be changed on request.
 
@@ -8,15 +8,30 @@ Every number below is a tuning value that lives in `src/data/`. Any of them can 
 
 ## 1. The run at a glance
 
-You play **Kenny, the Gambler**. A run is three floors, climbed by elevator:
+You play **Kenny, the Gambler**. A run is ten floors, climbed by elevator:
 
-| Floor | What it is | How you leave |
-|---|---|---|
-| 1 — The Casino Floor | A large fight floor (52 x 34 tiles) with enemies, card tables, slot machines and one or two bathrooms | Beat the Groom; the elevator at the top unlocks |
-| 2 — Rest Floor | A small safe room with a cashier and a gear slot machine. No enemies | The elevator is already open |
-| 3 — The High Limit Room | The Pit Boss arena | Beat the Pit Boss to win the run |
+| Floor | What it is | Size (tiles) | Enemy level | Packs | Boss room |
+|---|---|---|---|---|---|
+| 1 | Casino fight floor | 100 x 66 | 1 | 12 | The Groom + 4 bachelors |
+| 2 | Casino fight floor | 100 x 66 | 2 | 14 | The Groom + 4 bachelors |
+| 3 | Casino fight floor | 110 x 72 | 3 | 16 | The Groom + 5 bachelors |
+| 4 | Casino fight floor | 110 x 72 | 4 | 18 | THE PIT BOSS (level 1) |
+| 5 | **Rest floor** (safe) | 24 x 16 | — | — | — |
+| 6 | Casino fight floor | 120 x 80 | 5 | 20 | The Groom + 6 bachelors |
+| 7 | Casino fight floor | 120 x 80 | 6 | 22 | The Groom + 6 bachelors |
+| 8 | Casino fight floor | 120 x 80 | 7 | 24 | The Groom + 6 bachelors |
+| 9 | Casino fight floor | 120 x 80 | 8 | 26 | THE PIT BOSS (level 4) |
+| 10 | **The Ballers Club** (safe hub) | 32 x 20 | — | — | — |
 
-You start with **500 chips** and a **Grey Pistol**. Dying shows the "YOU BUSTED" screen; winning shows "YOU BEAT THE HOUSE!". Both have a Run Again button. Every run has a new random map layout. Nothing is saved between runs.
+A tile is 48 pixels and the screen shows about 27 x 15 tiles, so the biggest floors are roughly 4.5 screens wide and 5 screens tall.
+
+**On a fight floor** you arrive at the bottom. Somewhere in the far part of the floor is a walled **boss room** with one door. You have to find it, go in, and beat everything inside. That unlocks the elevator at the top of the floor.
+
+**Enemies are finite.** Every enemy a floor will ever have is placed when the floor is built. Nothing respawns. The number left is shown under the minimap. You do not have to kill them all, only clear the boss room.
+
+**The rest floor (5)** has a cashier, a gear slot machine and a blackjack table. **The Ballers Club (10)** is the end-game hub: a cashier, four gear slot machines and two blackjack tables. Stay as long as you like, then use the **CASH OUT** door at the top to finish the run and see the win screen.
+
+You start with **500 chips** and a **Grey Pistol**. Dying shows the "YOU BUSTED" screen. Both end screens have a Run Again button. Every run has new random map layouts. Nothing is saved between runs.
 
 ---
 
@@ -59,8 +74,9 @@ You carry one gun. Four types exist:
 | SMG | 6 | 11 | 30 | 1.6s | Sprays | 240 |
 | Shotgun | 7 x 6 pellets | 1.4 | 5 | 1.8s | Wide spread | 40 |
 
-- **Ammo:** each gun has a magazine and spare ammo. R reloads. If you fire on an empty magazine it reloads by itself. With no spare ammo the gun just clicks.
-- **Durability:** starts at 100 and drops 0.12 per shot (about 830 shots). At 0 the gun is **broken** and does half damage until repaired at the cashier.
+- **Ammo:** each gun has a magazine and spare ammo. R reloads. If you fire on an empty magazine it reloads by itself.
+- **Out of spare ammo:** you can still reload, by "scrounging" a free magazine of loose rounds, but it takes 3 times as long. This means a run can never dead-end, while spare ammo still matters.
+- **Durability:** starts at 100 and drops 0.06 per shot (about 1,670 shots). At 0 the gun is **broken** and does half damage until repaired at a cashier (floors 5 and 10) or by a feature spin.
 - **Swapping:** press E on a gun lying on the floor. Your old gun drops at your feet. Your spare ammo converts in proportion (half-full reserves stay half-full).
 
 ---
@@ -84,10 +100,17 @@ Every gun has one of nine rarities, lowest to highest:
 - **Chippy** has exactly the power of Dark Matter, is worth 10x the chips, and its skin is drawn in green and white chip stripes.
 - **How rarity changes a gun:** damage gets the full multiplier. Fire rate gets a quarter of the bonus and magazine size gets 40% of it (so a Heavenly gun fires about 26% faster and holds about 42% more). Reload time is not changed by rarity.
 - **"Worth"** is shown on the slot machine screen. Nothing can be sold yet, so it is only a displayed number for now.
-- **Lucky rolls:** some sources roll with luck, which shifts the odds toward higher tiers. The Groom's drop is 2x lucky and a jackpot drop is 3x lucky. (Each tier's weight is multiplied by the luck number once per tier above Grey.)
+- **Lucky rolls:** some sources roll with luck, which shifts the odds toward higher tiers. The Groom's drop is 2x lucky, a jackpot drop is 3x lucky and the Pit Boss's drop is 4x lucky.
+
+| Roll | Grey | Blue | Orange | Red | Gold | Heavenly | Prismatic | Dark Matter | Chippy |
+|---|---|---|---|---|---|---|---|---|---|
+| Normal | 60% | 25% | 9% | 4% | 1.5% | 0.4% | 0.08% | 0.015% | 0.003% |
+| 2x lucky | 50% | 26% | 12% | 6.7% | 3.2% | 1.1% | 0.27% | 0.06% | 0.016% |
+| 3x lucky | 44% | 26% | 14% | 8.8% | 4.8% | 1.8% | 0.53% | 0.14% | 0.04% |
+| 4x lucky | 39% | 26% | 15% | 10% | 6.2% | 2.6% | 0.83% | 0.25% | 0.08% |
 
 ### Where guns come from
-- The **Groom** always drops one.
+- The **Groom** always drops one, and so does the **Pit Boss**.
 - Each **jackpot payout** drops one.
 - Any other enemy has a **2%** chance to drop one.
 - Found guns arrive with random stat lines, and each trait slot has a 60% chance to already hold a trait.
@@ -133,7 +156,7 @@ Press F (or click the button) to pay and spin. The price depends on the gun's ra
 
 A Dark Matter gun cannot go higher by a normal feature; instead each feature on it has a 10% chance to turn it **Chippy**.
 
-**Where the machines are:** one inside every bathroom (the safe place to spin), one out on the open casino floor (risky), and one on the rest floor. The game does not pause while the menu is open, and walking away closes it. The purple and blue machines are decoration only.
+**Where the machines are:** one inside every bathroom (the safe place to spin), two or three out on the open casino floor (risky), one on the rest floor and four in the Ballers Club. They show as yellow dots on the minimap once you have seen them. The game does not pause while the menu is open, and walking away closes it. The purple and blue machines are decoration only.
 
 ---
 
@@ -177,9 +200,9 @@ Any overflow carries over, and the next target is 30% bigger (100, 130, 169, ...
 
 ## 8. Other drops and the cashier
 
-**Drops from ordinary enemies:** 14% chance of an ammo box (1.5 magazines of rounds), 8% chance of a heart (+15 health), 2% chance of a gun.
+**Drops from ordinary enemies:** 20% chance of an ammo box (2 magazines of rounds), 8% chance of a heart (+15 health), 2% chance of a gun.
 
-**The cashier (rest floor):**
+**The cashier (rest floor and Ballers Club):**
 
 | Key | Item | Price |
 |---|---|---|
@@ -202,26 +225,28 @@ Each casino floor has **one or two bathrooms** (two 75% of the time), built agai
 
 ## 10. Enemies
 
-Every enemy has a level shown over its head. Each level above 1 adds +30% health, +15% damage and +25% chips. Every attack is warned by a red "!" and a shake before it lands.
+Every enemy has a level shown over its head. An enemy's level is the floor's level (see the table in section 1), with a 20% chance of being one higher. Each level above 1 adds +22% health, +10% damage and +25% chips. The health and chip numbers below are for level 1. Every attack is warned by a red "!" and a shake before it lands.
 
 | Enemy | Health | Speed | Behaviour | Chips (avg) |
 |---|---|---|---|---|
 | **Old Timer** | 32 | 46 (very slow) | Shuffles to about 270 pixels away, then lobs a coin every 2 seconds (8 damage). Backs away if you get close | 12 |
 | **Drunk** | 44 | 88 | Staggers toward you in a weave. Within 165 pixels he winds up, then lunges fast in a straight line (13 damage), then is dazed and helpless for 1 second | 15 |
-| **Bachelor** | 36 | 122 (fast) | Comes as a pack of 4 with the Groom. They circle in and punch (7 damage). 40% faster for 4 seconds when the Groom shouts; 25% faster for good once the Groom is dead | 14 |
-| **The Groom** (mini boss) | 520 | 68 | Keeps a medium distance. Sprays 7 champagne shots in a cone every 3.4 seconds (9 damage each). Shouts "LET'S GOOO!" every 8 seconds to rally the bachelors. Always drops a gun. Beating him unlocks the elevator | 140 |
+| **Bachelor** | 36 | 122 (fast) | Comes with the Groom in his boss room (4 to 6 of them). They circle in and punch (7 damage). 40% faster for 4 seconds when the Groom shouts; 25% faster for good once the Groom is dead | 14 |
+| **The Groom** (mini boss) | 520 | 68 | Keeps a medium distance. Sprays 7 champagne shots in a cone every 3.4 seconds (9 damage each). Shouts "LET'S GOOO!" every 8 seconds to rally the bachelors. Always drops a gun. Lives in the boss room on floors 1-3 and 6-8 | 140 |
 | **Security** | 150 | 138 (fast) | Stands at his post and ignores you until you come within 175 pixels or shoot him. Then chases and swings a baton (18 damage). If led more than 430 pixels from his post he walks back, healing 20 health a second | 40 |
 | **THE PIT BOSS** (boss) | 1,100 | 78 | See section 11 | 0 |
 
-**Random spawns:** on the casino floor Old Timers and Drunks keep appearing, at least 520 pixels away from you. The first arrives after 2 seconds, then about every 3.2 seconds, speeding up the longer you stay (down to every 1.4 seconds). At most 14 are alive at once. Their level goes up by one for every 50 seconds you spend on the floor, and one in four spawns a level higher.
+**Packs, not spawns.** Ordinary enemies (Old Timers and Drunks) are placed in packs of 2 to 5 when the floor is built: at least 850 pixels from where you arrive, at least 400 pixels from each other, and away from the boss room door. Nothing ever respawns.
 
-Enemies walk straight toward their target and slide along walls; they do not plan routes around furniture.
+**Waking up.** Enemies mill about near where they were placed and ignore you until you come within 430 pixels or attack one. Waking one also wakes its friends within 260 pixels. Boss-room enemies are different: they wait until a player steps into the room (or shoots them from the doorway), then the whole room wakes together.
+
+**Finding you.** If an enemy has a clear straight line to you, it walks straight at you. If a wall or furniture is in the way, it follows a path around it (within about 48 tiles of you). Old Timers and the Groom only start an attack when they can actually see you.
 
 ---
 
 ## 11. The Pit Boss
 
-1,100 health, in an arena with four pillars and two card tables.
+He waits in the boss room on **floor 4** (level 1: 1,100 health) and **floor 9** (level 4: about 1,830 health and 30% more damage). His room has four pillars.
 
 **Attacks** (one every 2.4 seconds):
 - **Stomp** — after a 0.75 second wind-up, a ring spreads across the floor out to 440 pixels (15 damage). Jump over it.
@@ -234,35 +259,51 @@ Up close he favours the stomp; at range he favours dice and the charge.
 
 **Enraged** — below half health: attacks every 1.5 seconds, wind-ups 20% shorter, 25% faster on his feet, and 9 dice instead of 7.
 
-**He drops no chips** and does not fill the jackpot meter.
+**He drops no chips** and does not fill the jackpot meter. He does leave one weapon behind (4x lucky).
 
-**Safety net:** if you run completely out of spare ammo on the boss floor, an ammo box appears somewhere in the arena every 8 seconds.
+**Safety net:** if you are in the room with no spare ammo during the fight, an ammo box drops near you every 8 seconds.
 
 ---
 
-## 12. Screen and controls
+## 12. Blackjack
 
-**Controls:** WASD or arrow keys move. Mouse aims. Left click shoots. R reloads. Space jumps. Right click (or Shift) throws a chip; hold to wind up. Q or the mouse wheel picks the chip. E uses things and closes menus. F spins. 1/2/3 buy at the cashier. Esc closes a menu. M mutes.
+Tables are on the rest floor (5) and in the Ballers Club (10). Press E at a table.
+
+- Pick a bet with Z / X (or the buttons): 5, 10, 25, 50, 100, 250, 500 or 1,000 chips. F deals.
+- You and the dealer get two cards; one of the dealer's is face down.
+- **1 Hit** takes a card. **2 Stand** ends your turn. **3 Double** doubles your bet, gives you exactly one more card, then stands (only on your first two cards, and only if you can afford it).
+- Go over 21 and you bust and lose the bet. Otherwise the dealer draws until they have 17 or more. Closest to 21 wins.
+- A win pays your bet again (1 to 1). A two-card 21 ("blackjack") pays 3 to 2. A tie returns your bet.
+- Each hand uses a fresh, shuffled 52-card deck. There is no splitting or insurance yet.
+- Leaving the table mid-hand counts as standing.
+
+It is a side game for now: it only moves chips. It is not yet connected to floor themes or buffs.
+
+---
+
+## 13. Screen and controls
+
+**Controls:** WASD or arrow keys move. Mouse aims. Left click shoots. R reloads. Space jumps. Right click (or Shift) throws a chip; hold to wind up. Q or the mouse wheel picks the chip. E uses things and closes menus. F spins. 1/2/3 buy at the cashier. Esc closes a menu. M mutes. At a blackjack table: F deal, 1 hit, 2 stand, 3 double, Z/X change the bet.
 
 **On screen:**
 - Top left: health bar, chip count, kill-boost stacks and timer, "SAFE ROOM" notice.
 - Top centre: jackpot meter; Kenny's jackpot-hit countdown; boss or Groom health bar.
-- Top right: floor name and current objective.
+- Top right: floor name and current objective, and under it (on fight floors) the **minimap**. The map starts black and fills in about 15 tiles around you as you explore. Walls are light, bathrooms blue, the boss room red, gear slot machines yellow, enemies red dots, security orange, the elevator grey (green once unlocked), and you are the blinking white dot. "Enemies left on this floor" is shown underneath.
 - Bottom left: gun picture (tinted by rarity), name, ammo, durability.
 - Bottom right: the six chips with the selected one framed.
-- Gold arrows at the screen edge point to the Groom, then green arrows point to the open elevator.
+- Once you have found the boss room, a red arrow at the screen edge points to its door. After it is cleared, a green arrow points to the elevator.
 - "[E] ..." prompts appear next to anything you can use.
 
 ---
 
-## 13. Art and sound
+## 14. Art and sound
 
 There are no image or audio files in the game. Everything is made by code when the game starts.
 
 **Pictures** (`src/assets/draw.ts`): each picture is painted pixel by pixel onto a tiny canvas, then shown at 3x size with hard edges for the pixel-art look. Characters are 20 x 26 pixels.
 
 - **People** all come from one "person painter" that takes a description: skin, hair colour and style, shirt, trousers, shoes, and extras such as a walker, bottle, bow tie, sunglasses, party hat or top hat. Each character has three frames (standing and two walking steps) and gets a dark outline so it reads clearly. Adding a new enemy look is one line of description.
-- **Also drawn:** floor and wall tiles for each theme, bathroom tiles, the wrap door, card tables, both slot machines, the cashier booth, the elevator (open and closed), six chips, four guns plus a chip-striped Chippy version of each, bullets, coins, dice, champagne, ammo box, heart, shadows and glows.
+- **Also drawn:** the blackjack table, the boss-room skull signs, the Ballers Club sign, floor and wall tiles for each theme, bathroom tiles, the wrap door, card tables, both slot machines, the cashier booth, the elevator (open and closed), six chips, four guns plus a chip-striped Chippy version of each, bullets, coins, dice, champagne, ammo box, heart, shadows and glows.
 - **Rarity colour** is applied by tinting the grey gun picture, so one drawing covers eight tiers. Glowing tiers add a pulsing light behind the gun.
 
 **Sounds** (`src/assets/manifest.ts`): about 30 effects, each a short recipe of beeps, slides and noise bursts played through the browser's audio system. There is no music yet.
@@ -271,7 +312,7 @@ There are no image or audio files in the game. Everything is made by code when t
 
 ---
 
-## 14. How the code is organised
+## 15. How the code is organised
 
 **There is no backend.** The game is a set of static files that run entirely in the player's browser. There is no server, no accounts, no database and no saved progress. GitHub only hosts the files.
 
@@ -296,12 +337,12 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 - All randomness comes from one **seeded** generator, so the same seed and the same inputs always give the same run. That is what makes the automated tests repeatable.
 - Menus are simulation actions too ("spin", "buy health"), so the result of a spin is decided by the rules, not by the screen.
 
-**Floors and themes:** the run is a list of floor descriptions in `src/data/floors.ts` (type, theme, size, objective, boss). A theme names which tiles to paint with and which enemies spawn. New sin industries are added as new themes and new entries in that list.
+**Floors and themes:** the run is a list of floor descriptions in `src/data/floors.ts` (type, theme, size, enemy level, number of packs, which boss is in the boss room). Changing the run's length or which boss is where is a one-line edit there. A theme names which tiles to paint with and which enemies spawn. New sin industries are added as new themes and new entries in that list.
 
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 25 automated rule checks: starting kit, movement, jumping and fall damage, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, elevator, the Pit Boss counter, and an auto-player that completes whole runs.
+- `npm test` — 34 automated rule checks: starting kit, movement, jumping and fall damage, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that climbs all ten floors and cashes out.
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — plays every floor in an invisible browser, fails on any error, and saves screenshots.
 
@@ -309,6 +350,6 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 
 ---
 
-## 15. Designed but not in the game yet
+## 16. Designed but not in the game yet
 
-Slick and Jimmy, Big Pharma and the Speed Dealer, plinko, game-themed floors and their clear buffs, paying by holding items, feeding machines for better loot, bachelorette parties and Fremont performers, co-op and the teammate jump boost, the between-floors hub, other sin industries, and the full art and sound pass. See `docs/CHECKLIST.md` for the status of each design item and `docs/DECISIONS.md` for every judgment call made so far.
+Slick and Jimmy, Big Pharma and the Speed Dealer, plinko, game-themed floors and their clear buffs, paying by holding items, feeding machines for better loot, bachelorette parties and Fremont performers, co-op and the teammate jump boost, the online multiplayer hub and the #1-player all-gear wager, other sin industries, and the full art and sound pass. See `docs/CHECKLIST.md` for the status of each design item and `docs/DECISIONS.md` for every judgment call made so far.

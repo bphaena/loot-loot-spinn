@@ -3,7 +3,7 @@
 Every default or judgment call made while building, one line each. Tell Claude if you want any of them changed — almost all are a number or a line in `src/data/`.
 
 ## Open-question defaults from the brief (to be confirmed after Milestone 1)
-- Q1 (hub wager "to beat…"): **no default — not built, will ask.**
+- Q1 (hub wager "to beat…"): answered by owner: "beat the odds, hype up the crowd, and easily clear the next few floors." Not built yet (Milestone 7).
 - Q2 Kenny: for 3 seconds after a kill, every hit is a guaranteed "jackpot" critical hit (2.5x damage) with a gold 777 flourish and sound.
 - Q3 Slick, Q4 Jimmy: not built yet (Milestone 2); brief defaults will be used.
 - Q5 Jackpot: a meter at the top of the screen fills with each kill; when full it pays a burst of chips and one loot drop, then the target grows 30%.
@@ -12,13 +12,44 @@ Every default or judgment call made while building, one line each. Tell Claude i
 - Q8 Camera: top-down with a height axis (jump, shadow, things can be in the air).
 
 ## Controls
-- WASD (or arrows) move, mouse aims, left click shoots, R reloads, Space jumps, E uses/picks up, right click (or Shift) throws a chip, Q / mouse wheel picks the chip, F spins the gear slot machine, 1/2/3 buy at the cashier, M mutes.
+- WASD (or arrows) move, mouse aims, left click shoots, R reloads, Space jumps, E uses/picks up, right click (or Shift) throws a chip, Q / mouse wheel picks the chip, F spins the gear slot machine, 1/2/3 buy at the cashier, M mutes. Blackjack: F deal, 1 hit, 2 stand, 3 double, Z/X lower/raise the bet.
+- Owner decision: on-screen prompts stay as they are (no extra tutorial hints or controls overlay).
 
-## Run structure
-- A Milestone 1 run is 3 floors: casino floor → rest floor → boss floor (Pit Boss). Beating the Pit Boss wins.
-- The casino elevator unlocks when the Groom (bachelor party mini boss) is beaten. Gold arrows on screen point to the Groom and then to the elevator.
+## Run structure (changed by owner 2026-12-16)
+- A run is 10 floors: casino fight floors 1-4, a safe rest floor on 5, casino fight floors 6-9, and the Ballers Club on 10. There is no separate boss floor any more.
+- Each fight floor has a **boss room**: a walled room with one door on its south side, somewhere in the far (top) part of the floor. Clearing everything in it unlocks the elevator. Owner chose the mix: the Groom and his bachelor party on floors 1-3 and 6-8, the Pit Boss on floors 4 and 9.
+- The boss room is not shown until you find it. The minimap fills in as you explore (about 15 tiles around you); once you have seen the room it is marked red and an arrow points to its door.
+- Boss-room enemies do nothing until a player steps into the room (or shoots them). They can follow you out.
+- Floors are 100x66 tiles (floors 1-2), 110x72 (3-4) and 120x80 (6-9). The first version's floor was 52x34.
+- Free-standing wall sections break up the hall. Each keeps a 2-tile gap from everything else, so nothing can be sealed off (an automated test checks every floor is fully walkable).
+- Enemies are finite: 12 packs on floor 1 rising to 26 on floor 9, each pack 2-5 Old Timers and Drunks, placed at least 850 pixels from where you arrive. Nothing respawns. "Enemies left on this floor" is shown under the minimap.
+- Enemies stay near where they were placed until a player comes within 430 pixels or attacks them; waking one wakes its friends within 260 pixels.
+- Enemies now find their way around walls and furniture instead of pushing into them.
+- Enemy level equals the floor's level (1-8), with a 20% chance of +1. Scaling per level is now +22% health, +10% damage, +25% chips (was 30 / 15 / 25) because the run is much longer.
+- Groom party size: 4 bachelors on floors 1-2, 5 on floor 3, 6 on floors 6-8. The Pit Boss is level 1 on floor 4 and level 4 on floor 9.
+- Open-floor gear slot machines: 2 on floors 1-3, 3 from floor 4. Each bathroom still has one.
+- Winning: ride the elevator from floor 9 into the Ballers Club, then use the "CASH OUT" door at the top of the club. You can stay in the club as long as you like first.
+- The Ballers Club has four gear slot machines, a cashier and two blackjack tables. The rest floor on 5 also has a blackjack table, so blackjack can be tried without beating the whole run.
 - Elevators are at the top of each floor; you arrive at the bottom. Press E at an open elevator to go up.
 - Each run uses a random map layout.
+
+## Blackjack (new)
+- One fresh 52-card deck per hand. Dealer stands on 17. Blackjack pays 3 to 2. You can hit, stand, or double (double your bet, take exactly one card). No splitting or insurance yet.
+- Bets: 5, 10, 25, 50, 100, 250, 500, 1000 chips. Starts on 25.
+- Leaving the table mid-hand counts as standing, so a bet is never lost or left hanging.
+- It is a side game for now: winnings are just chips. It is not yet tied to floor themes or buffs (that is Milestone 3).
+
+## Ammo and wear (changed for the longer run)
+- If you have no spare ammo at all you can still reload: you "scrounge" a free magazine, but it takes 3 times as long. This is so a run can never dead-end with no ammo and no chips. Spare ammo still matters because normal reloads are 3x faster.
+- Ammo boxes drop 20% of the time (was 14%) and give 2 magazines (was 1.5).
+- Guns wear half as fast (0.06 per shot, about 1,670 shots) because repairs are only sold on floors 5 and 10.
+- The Pit Boss still drops no chips, but now leaves a weapon (4x lucky), since the run continues after him.
+
+## Loot luck (fixed)
+- "Lucky" rolls were far too generous in the first version (a jackpot drop was usually Gold or better). Luck now shifts the odds gently: for a 3x lucky roll, Grey 44%, Blue 26%, Orange 14%, Red 9%, Gold 4.8%, Heavenly 1.8%, Prismatic 0.5%, Dark Matter 0.14%, Chippy 0.04%.
+
+## Bug fixed
+- After jumping onto a card table and stepping off the edge you could land overlapping it and be frozen in place. Fixed; a test covers it.
 
 ## Height, jumping, fall damage
 - Jumping dodges ground-level attacks: enemy shots, melee swings, the Pit Boss shockwave.
@@ -37,8 +68,6 @@ Every default or judgment call made while building, one line each. Tell Claude i
 - Drunk: staggers side to side, winds up, lunges hard, then is dazed for a second.
 - Bachelors: fast pack of 4 that circles in and punches; speed up when the Groom shouts "LET'S GOOO!" and when he dies.
 - The Groom (mini boss): sprays champagne in a cone, rallies the bachelors, always drops a weapon.
-- Random spawns (Old Timers and Drunks) appear away from you every few seconds, up to 14 at once, and their level rises the longer you stay on a floor.
-- Enemy level raises health (+30%/level), damage (+15%/level) and chips dropped (+25%/level).
 - Enemies telegraph every attack with a red "!" and a shake.
 
 ## Kill reward (D17)
@@ -63,16 +92,17 @@ Every default or judgment call made while building, one line each. Tell Claude i
 - The game does not pause while a menu is open (so it will still work in co-op). Walking away closes the menu.
 
 ## Drops
-- Enemies drop chips; 14% chance of an ammo box, 8% a health heart (+15 HP), 2% a weapon. Pickups vanish after 40 seconds (weapons never vanish).
+- Enemies drop chips; 20% chance of an ammo box, 8% a health heart (+15 HP), 2% a weapon. Pickups vanish after 40 seconds (weapons never vanish).
 
 ## Cashier (D20)
 - Health +25 for 30 chips, ammo (3 magazines) for 30 chips, full repair for 1 chip per durability point.
 
 ## Pit Boss (D29)
-- 1100 HP. Attacks: floor shockwave (jump over it), a fan of dice, and a charge. Faster and angrier below half health.
+- 1100 HP at level 1 (floor 4); about 1,830 HP and +30% damage at level 4 (floor 9). Attacks: floor shockwave (jump over it), a fan of dice, and a charge. Faster and angrier below half health.
 - Counter: when he sees you winding up a chip throw (or on his own every ~9 seconds) he takes a glowing gold "COUNTER STANCE" for 1.2 seconds. Anything that hits him during it does no damage and is thrown back at you (wound-up chips come back harder).
 - He drops no chips and does not fill the jackpot meter.
-- Safety net: on a boss floor, if you have no spare ammo, an ammo box appears every 8 seconds so the fight cannot dead-end.
+- Safety net: during a boss-room fight, a player in the room with no spare ammo gets an ammo box every 8 seconds.
+- His room has four pillars. He is wider than a tile, so he paths with extra clearance to avoid getting wedged.
 
 ## Tech
 - Phaser 4.3, Vite 8, TypeScript 7. Art is 16-pixel-scale pixel art drawn in code and shown at 3x; sound effects are synthesized. No music yet.

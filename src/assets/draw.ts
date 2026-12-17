@@ -26,6 +26,16 @@ export function outlined(w: number, h: number, paint: Painter, outline = '#140c1
   };
 }
 
+// tiny 3x5 pixel font (capital letters used by signs)
+const GLYPHS: Record<string, string> = {
+  A: '010101111101101', B: '110101110101110', C: '111100100100111', E: '111100110100111', H: '101101111101101', I: '111010010010111',
+  L: '100100100100111', O: '111101101101111', R: '110101110101101', S: '111100111001111', U: '101101101101111', ' ': '000000000000000',
+};
+export function pixelText(c: Ctx, text: string, x: number, y: number, color: string) {
+  c.fillStyle = color;
+  [...text].forEach((ch, i) => { const g = GLYPHS[ch] ?? GLYPHS[' ']; for (let k = 0; k < 15; k++) if (g[k] === '1') c.fillRect(x + i * 4 + (k % 3), y + Math.floor(k / 3), 1, 1); });
+}
+
 // ------------------------------------------------------------------ people
 
 export interface Look {
@@ -100,6 +110,15 @@ export const tileBossFloor: Painter = (c) => {
   r(c, 0, 0, 16, 16, '#1c1420'); r(c, 0, 0, 8, 8, '#2a1c30'); r(c, 8, 8, 8, 8, '#2a1c30');
   r(c, 0, 0, 16, 1, '#3a2a14'); r(c, 0, 0, 1, 16, '#3a2a14'); r(c, 3, 3, 1, 1, '#c9a23a'); r(c, 11, 11, 1, 1, '#c9a23a');
 };
+export const tileClubFloor: Painter = (c) => {
+  r(c, 0, 0, 16, 16, '#1a0f2e'); r(c, 0, 0, 8, 8, '#21133a'); r(c, 8, 8, 8, 8, '#21133a');
+  r(c, 0, 0, 16, 1, '#2e1c4c'); r(c, 0, 0, 1, 16, '#2e1c4c'); r(c, 0, 0, 1, 1, '#8a6a1c'); r(c, 8, 8, 1, 1, '#5a3a7c');
+};
+export const tileClubWallFace: Painter = (c) => {
+  r(c, 0, 0, 16, 16, '#3a0a4a'); r(c, 0, 0, 16, 2, '#ffd23e'); r(c, 0, 2, 16, 1, '#8a6a1c');
+  for (let x = 0; x < 16; x += 4) { r(c, x + 1, 5, 2, 8, '#5a1470'); r(c, x + 1, 5, 2, 1, '#ff5ad1'); }
+  r(c, 0, 14, 16, 2, '#24062f');
+};
 export const tileWall: Painter = (c) => {
   r(c, 0, 0, 16, 16, '#2b1d3a'); r(c, 0, 0, 16, 1, '#3d2b52'); r(c, 0, 0, 1, 16, '#3d2b52'); r(c, 15, 0, 1, 16, '#1d1228'); r(c, 0, 15, 16, 1, '#1d1228');
 };
@@ -141,10 +160,7 @@ export const cashierBooth: Painter = outlined(66, 40, (c) => {
   r(c, 1, 1, 64, 13, '#1c1420');
   // sign
   r(c, 12, 2, 42, 9, '#ffd23e'); r(c, 13, 3, 40, 7, '#2a0a10');
-  // tiny 3x5 pixel font spelling CASHIER
-  const glyphs: Record<string, string> = { C: '111100100100111', A: '010101111101101', S: '111100111001111', H: '101101111101101', I: '111010010010111', E: '111100110100111', R: '110101110101101' };
-  c.fillStyle = '#ffe14a';
-  [...'CASHIER'].forEach((ch, i) => { for (let k = 0; k < 15; k++) if (glyphs[ch][k] === '1') c.fillRect(20 + i * 4 + (k % 3), 4 + Math.floor(k / 3), 1, 1); });
+  pixelText(c, 'CASHIER', 20, 4, '#ffe14a');
   // bars + cashier
   r(c, 26, 16, 14, 4, '#f0c8a0'); r(c, 25, 15, 16, 2, '#35d455'); r(c, 29, 18, 1, 1, '#1a1020'); r(c, 36, 18, 1, 1, '#1a1020');
   r(c, 22, 20, 22, 6, '#f2f2f2'); r(c, 30, 20, 6, 6, '#111');
@@ -163,6 +179,23 @@ export const arrivalPad: Painter = (c) => {
   r(c, 1, 1, 14, 14, '#3d0f22'); r(c, 2, 2, 12, 12, '#c9a23a'); r(c, 3, 3, 10, 10, '#5a1730');
   r(c, 7, 4, 2, 8, '#c9a23a'); r(c, 5, 6, 6, 1, '#c9a23a'); r(c, 6, 5, 4, 1, '#c9a23a');
 };
+export const blackjackTable: Painter = outlined(36, 24, (c) => {
+  // half-moon green felt table with cards and chips
+  r(c, 3, 3, 30, 3, '#5a3516'); r(c, 2, 6, 32, 9, '#5a3516'); r(c, 4, 15, 28, 3, '#5a3516'); r(c, 8, 18, 20, 2, '#5a3516');
+  r(c, 4, 5, 28, 9, '#1f7a43'); r(c, 6, 14, 24, 3, '#1f7a43'); r(c, 10, 17, 16, 1, '#1f7a43');
+  r(c, 5, 6, 26, 1, '#2a9a57');
+  for (const x of [8, 15, 22]) { r(c, x, 8, 4, 5, '#f6f0e0'); r(c, x + 1, 9, 1, 1, x === 15 ? '#111' : '#c22'); r(c, x + 2, 11, 1, 1, x === 15 ? '#111' : '#c22'); }
+  r(c, 27, 9, 3, 3, '#e03a3a'); r(c, 27, 10, 3, 1, '#fff'); r(c, 5, 9, 2, 3, '#2a2a33');
+  r(c, 12, 20, 12, 3, '#3a210c');
+});
+export const bossSign: Painter = outlined(14, 14, (c) => {
+  r(c, 1, 1, 12, 12, '#7a0f1c'); r(c, 4, 3, 6, 5, '#f2f2f2'); r(c, 3, 4, 8, 3, '#f2f2f2'); r(c, 5, 8, 4, 2, '#f2f2f2');
+  r(c, 4, 5, 2, 2, '#111'); r(c, 8, 5, 2, 2, '#111'); r(c, 6, 9, 1, 1, '#111'); r(c, 8, 9, 1, 1, '#111'); r(c, 5, 11, 4, 1, '#ffd23e');
+});
+export const clubSign: Painter = outlined(54, 11, (c) => {
+  r(c, 1, 1, 52, 9, '#1a0f2e'); r(c, 1, 1, 52, 1, '#ff5ad1'); r(c, 1, 9, 52, 1, '#ff5ad1');
+  pixelText(c, 'BALLERS CLUB', 4, 3, '#ffd23e');
+});
 export const bathSign: Painter = outlined(14, 12, (c) => {
   r(c, 1, 1, 12, 10, '#2a6cff'); r(c, 3, 2, 2, 2, '#fff'); r(c, 3, 5, 2, 5, '#fff'); r(c, 9, 2, 2, 2, '#fff'); r(c, 8, 5, 4, 3, '#fff'); r(c, 9, 8, 2, 2, '#fff'); r(c, 6, 2, 1, 8, '#fff');
 });
