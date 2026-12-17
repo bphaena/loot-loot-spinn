@@ -20,6 +20,9 @@ export class TitleScene extends Phaser.Scene {
   create() {
     createAssets(this);
     const cx = 640;
+    // the beta link says so, so nobody mistakes it for the main game
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+    if (env.VITE_CHANNEL === 'beta') this.add.text(1264, 14, `BETA  test build\n${env.VITE_BUILT ?? ''}`, { fontFamily: FONT, fontSize: '15px', color: '#ff5ad1', align: 'right' }).setOrigin(1, 0).setDepth(1000);
     // falling chips in the background
     for (let i = 0; i < 40; i++) {
       const im = this.add.image(Phaser.Math.Between(0, 1280), Phaser.Math.Between(-720, 0), `chip_${i % CHIP_DENOMS.length}`).setScale(Phaser.Math.Between(3, 6)).setAlpha(0.35);

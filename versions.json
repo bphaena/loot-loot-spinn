@@ -1,8 +1,34 @@
 {
-  "note": "Frozen versions of the game. Each one is rebuilt from the saved project history and published at /loot-loot-spinn/<id>/. To freeze a new version, add an entry with the commit to freeze.",
+  "note": "The MAIN GAME link serves the version named by \"main\". The BETA link (/beta/) always serves the newest code. Every version listed here also keeps its own frozen link (/v1/, /v2/ ...). To release an update: add a new entry at the top pointing at the commit to release, and set \"main\" to its id.",
+  "main": "v4",
   "versions": [
-    { "id": "v3", "commit": "de088e3", "date": "2026-12-17", "name": "Dash, parry and four bosses", "notes": "Shift dashes, Space parries, two weapon slots, eight different guns, slot machine locks, sealed boss rooms with the Groom, Speed Dealer, Big Pharma and Pit Boss. Much harder." },
-    { "id": "v2", "commit": "900b304", "date": "2026-12-16", "name": "Ten floors", "notes": "Ten floors, big maps with a minimap, boss rooms, finite enemies, blackjack and the Ballers Club. Space jumps. The owner beat this one in about 15 minutes." },
-    { "id": "v1", "commit": "4d45abd", "date": "2026-12-16", "name": "Milestone 1", "notes": "The first playable version: a short climb with Kenny, chips, the gear slot machine and the Pit Boss." }
+    {
+      "id": "v4",
+      "commit": "17f51c9",
+      "date": "2026-12-17",
+      "name": "Mirrors",
+      "notes": "Adds four mirrors to Big Pharma's room: stand by one and his laser bounces back at him."
+    },
+    {
+      "id": "v3",
+      "commit": "de088e3",
+      "date": "2026-12-17",
+      "name": "Dash, parry and four bosses",
+      "notes": "Shift dashes, Space parries, two weapon slots, eight different guns, slot machine locks, sealed boss rooms with the Groom, Speed Dealer, Big Pharma and Pit Boss. Much harder."
+    },
+    {
+      "id": "v2",
+      "commit": "900b304",
+      "date": "2026-12-16",
+      "name": "Ten floors",
+      "notes": "Ten floors, big maps with a minimap, boss rooms, finite enemies, blackjack and the Ballers Club. Space jumps. The owner beat this one in about 15 minutes."
+    },
+    {
+      "id": "v1",
+      "commit": "4d45abd",
+      "date": "2026-12-16",
+      "name": "Milestone 1",
+      "notes": "The first playable version: a short climb with Kenny, chips, the gear slot machine and the Pit Boss."
+    }
   ]
 }

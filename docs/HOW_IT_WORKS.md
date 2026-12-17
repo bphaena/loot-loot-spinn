@@ -398,9 +398,13 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — plays every floor in an invisible browser, fails on any error, and saves screenshots.
 
-**Publishing:** every push to the `main` branch on GitHub triggers a workflow that runs the tests, builds the game and publishes it to https://bphaena.github.io/loot-loot-spinn/.
+**Publishing:** every push to the `main` branch on GitHub triggers a workflow that runs the tests and publishes three things:
 
-**Frozen versions:** older versions stay playable at their own links (`.../loot-loot-spinn/v1/`, `/v2/`, `/v3/` ...), listed at https://bphaena.github.io/loot-loot-spinn/versions/. The list is the file `versions.json`: each entry names a saved point in the project history, and the publishing workflow rebuilds that point into its own folder. A new version is frozen only when the owner asks for it.
+- **Main game** — https://bphaena.github.io/loot-loot-spinn/ — the link to share with friends. It only changes when the owner says to release an update.
+- **Beta** — https://bphaena.github.io/loot-loot-spinn/beta/ — the newest changes, updated on every push, for the owner to test first. Its title screen says BETA.
+- **Old versions** — `.../v1/`, `/v2/`, `/v3/` ... — each release stays playable forever at its own link. All of them are listed at https://bphaena.github.io/loot-loot-spinn/versions/.
+
+**How a release works:** the file `versions.json` lists every released version (each one names a saved point in the project history) and says which one is the main game. Releasing an update means adding the next version to that list and pointing "main" at it. `scripts/build-site.mjs` rebuilds each listed version into its own folder.
 
 ---
 

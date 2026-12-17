@@ -28,6 +28,6 @@ Always run test + build + check:browser before saying something works.
 - `src/game/` — Phaser scenes (Title, Game, End), HUD and menus. Draws the sim; holds no rules.
 
 ## Git / deploy
-- Frozen versions: `versions.json` lists them (id + commit); the workflow publishes each at `/loot-loot-spinn/<id>/` and a list at `/versions/`. Freeze a new one only when the owner asks: add an entry pointing at the commit.
+- **Main game vs beta.** Pushing to `main` updates only the BETA link (`/loot-loot-spinn/beta/`). The MAIN GAME link (`/loot-loot-spinn/`, what the owner's friends play) serves the version named by `"main"` in `versions.json` and changes **only when the owner says to release**. To release: add the next `vN` entry at the top of `versions.json` pointing at the commit to release and set `"main"` to it. Every listed version stays live at `/loot-loot-spinn/<id>/`; `/versions/` lists them. After a push, tell the owner to test on the beta link. Check any of them with `node scripts/live-check.mjs [beta|v2|...]`.
 - Repo: https://github.com/bphaena/loot-loot-spinn, branch `main`. Small working commits, plain-English messages, push after each. Never force-push. Never commit secrets.
-- `.github/workflows/pages.yml` tests, builds and publishes to https://bphaena.github.io/loot-loot-spinn/ on every push to `main` (Vite `base` is `/loot-loot-spinn/` for builds).
+- `.github/workflows/pages.yml` runs the tests, then `npm run build:site` (`scripts/build-site.mjs`) assembles `site/` (main game, beta, old versions) and publishes it on every push to `main`.
