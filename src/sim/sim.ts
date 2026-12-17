@@ -1,7 +1,7 @@
 // The game simulation: create a run, then call step() 60 times a second with each player's input.
 // Nothing in here touches the screen, the keyboard or the mouse.
 
-import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, DEBUFFS, DROPS, JACKPOT, KILL_REWARD, MIRROR, PARRY, PLAYER, POPULATION, TILE, WEAPON_SLOTS } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, DEBUFFS, DROPS, JACKPOT, KILL_REWARD, PARRY, PLAYER, POPULATION, TILE, WEAPON_SLOTS } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { RUN_FLOORS, THEMES } from '../data/floors';
 import { GEAR_TUNING, WEAPON_BASES } from '../data/weapons';
@@ -13,7 +13,7 @@ import { blackjackMove, leaveTable } from './blackjack';
 import { separateEnemies, spawnEnemy, stepEnemy } from './enemies';
 import { applySpin, effectiveStats, gearName, makeGear, rollSpin, spinCost, toggleLock } from './gear';
 import { buildFloor, center, elevatorOf, inBossRoom, isSafeTile, randomOpenSpot, tileAtWorld, tileHeight } from './map';
-import { T_MIRROR, T_SOLID, type Action, type Gear, type InputCmd, type Player, type Projectile, type Prop, type World } from './types';
+import { T_SOLID, type Action, type Gear, type InputCmd, type Player, type Projectile, type Prop, type World } from './types';
 
 export const STEP = 1 / 60;
 
@@ -625,9 +625,7 @@ function stepZones(w: World, dt: number): void {
 /** Laser beams: a thin warning line first, then they burn whatever they sweep across. Walls block them. */
 function stepBeams(w: World, dt: number): void {
   const f = w.floor;
-  for (const m of f.mirrors) if (m.cd > 0) m.cd -= dt;
   for (const b of w.beams) {
-    if (b.dead) continue;
     const owner = w.enemies.find((e) => e.id === b.ownerId && !e.dead);
     if (!owner) { b.dead = true; continue; }
     if (b.delay > 0) b.delay -= dt;
@@ -636,21 +634,6 @@ function stepBeams(w: World, dt: number): void {
     b.reach = b.length;
     for (let d = 24; d < b.length; d += 12) if (tileHeight(tileAtWorld(f, ox + cx * d, oy + cy * d)) > 20) { b.reach = d; break; }
     if (b.delay > 0) continue;
-    // a live beam landing on a mirror that a player is standing by goes straight back at him
-    const hx = ox + cx * b.reach, hy = oy + cy * b.reach;
-    if (b.reach < b.length && tileAtWorld(f, hx, hy) === T_MIRROR) {
-      const m = f.mirrors.find((q) => q.tx === Math.floor(hx / TILE) && q.ty === Math.floor(hy / TILE));
-      const user = m && m.cd <= 0 ? w.players.find((p) => !p.dead && dist(p.x, p.y, center(m.tx), center(m.ty)) < MIRROR.useRange) : undefined;
-      if (m && user) {
-        m.cd = MIRROR.cooldown;
-        for (const o of w.beams) if (o.ownerId === owner.id) o.dead = true;
-        owner.state = 'chase'; owner.stateT = 0; owner.cd = Math.max(owner.cd, 1);
-        owner.stunT = MIRROR.stunTime;
-        hurtEnemy(w, owner, owner.maxHp * MIRROR.damageFrac, null);
-        w.events.push({ type: 'reflect', x: center(m.tx), y: center(m.ty), tx: owner.x, ty: owner.y });
-        continue;
-      }
-    }
     for (const p of w.players) {
       if (p.dead || p.inSafeRoom) continue;
       const along = Math.max(0, Math.min(b.reach, (p.x - ox) * cx + (p.y - oy) * cy));

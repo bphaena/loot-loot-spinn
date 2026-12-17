@@ -292,7 +292,7 @@ All boss rooms are much bigger than the screen (26 to 30 tiles wide, 18 to 20 ta
 - He is the natural enemy of the Gambler, so **Kenny gets extra loot** from him: two guns, both luckier.
 
 ### Big Pharma (floors 3 and 8) — D27
-1,050 health. A spell caster who keeps his distance and **teleports** every 6 seconds. His room has four pillars and **four mirrors**.
+1,050 health. A spell caster who keeps his distance and **teleports** every 6 seconds. His room has rows of pillars.
 - **Pills** — three volleys of 5 pills that curve toward you (9 damage, and SLOWED).
 - **Gas clouds** — three warning circles, then clouds that linger for 5.5 seconds, slowing and hurting anyone inside.
 - **The prescription** — a fast purple bolt: 8 damage and WEAKENED for 6 seconds.
@@ -300,7 +300,6 @@ All boss rooms are much bigger than the screen (26 to 30 tiles wide, 18 to 20 ta
   - **Eye beams** — two thin red warning lines appear either side of you for 1 second, then become beams that sweep across you (20 damage). Dash through one, or get behind a pillar: **walls block lasers**.
   - **The sweep** — one beam turning all the way round the room for 4.4 seconds, with rings of 12 pills on top.
   - Lasers cannot be parried.
-  - **Mirrors.** A mirror blocks a laser like a pillar does. If you are standing within about two tiles of a mirror when a live beam lands on it (the mirror gets a blue outline when you are close enough), the beam **bounces straight back**: he loses 6% of his full health, all his lasers stop, and he is stunned for 1.8 seconds (taking 50% more damage). That mirror then needs 6 seconds before it works again (it goes dark, with a small refill bar). The safest way to use one is to keep it between you and him.
 
 ### The Pit Boss (floors 4 and 9) — D29
 1,400 health. His room has four big pillars.
@@ -394,7 +393,7 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 58 automated rule checks: starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
+- `npm test` — 57 automated rule checks: starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — plays every floor in an invisible browser, fails on any error, and saves screenshots.
 

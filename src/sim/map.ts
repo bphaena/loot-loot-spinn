@@ -3,7 +3,7 @@
 import { TILE } from '../data/balance';
 import { BOSS_ROOM, BOSS_ROOMS, type FloorDef } from '../data/floors';
 import type { Rng } from './rng';
-import { T_BATH, T_BOSS, T_FLOOR, T_MIRROR, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Bathroom, type Floor, type Prop } from './types';
+import { T_BATH, T_BOSS, T_FLOOR, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Bathroom, type Floor, type Prop } from './types';
 
 export const TABLE_HEIGHT = 16;
 
@@ -16,7 +16,7 @@ export function tileAtWorld(f: Floor, x: number, y: number): number {
 }
 /** How tall the ground/obstacle is on a tile. Walls are "infinitely" tall. */
 export function tileHeight(t: number): number {
-  if (t === T_WALL || t === T_SOLID || t === T_MIRROR) return 9999;
+  if (t === T_WALL || t === T_SOLID) return 9999;
   if (t === T_TABLE) return TABLE_HEIGHT;
   return 0;
 }
@@ -64,7 +64,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
   const bathrooms: Bathroom[] = [];
   const wraps: Floor['wraps'] = [];
   const midX = Math.floor(w / 2);
-  const floor: Floor = { def, index, w, h, tiles, props, bathrooms, wraps, spawn: { x: center(midX), y: center(h - 3) }, time: 0, spawnT: 0, objectiveDone: false, bossAwake: false, gate: [], mirrors: [], gateClosed: false, fightT: 0 };
+  const floor: Floor = { def, index, w, h, tiles, props, bathrooms, wraps, spawn: { x: center(midX), y: center(h - 3) }, time: 0, spawnT: 0, objectiveDone: false, bossAwake: false, gate: [], gateClosed: false, fightT: 0 };
 
   // Elevator up at the top, arrival pad at the bottom.
   addProp('elevator', midX, 0, false);
@@ -124,9 +124,8 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
         for (const [px, py] of [[bx + 6, by + 5], [bx + bw - 8, by + 5], [bx + 6, by + bh - 7], [bx + bw - 8, by + bh - 7]]) { pillar(px, py); pillar(px + 1, py); pillar(px, py + 1); pillar(px + 1, py + 1); }
       } else if (def.boss === 'bigpharma') {
         // two rows of pillars: the only cover from his lasers
-        for (const px of [bx + 5, bx + bw - 6]) { pillar(px, by + 6); pillar(px, by + bh - 7); }
-        // and four mirrors: stand by one and his laser bounces back at him
-        for (const [mx, my] of [[cx - 1, by + 6], [cx - 1, by + bh - 7], [bx + 9, cy], [bx + bw - 10, cy]]) { set(mx, my, T_MIRROR); floor.mirrors.push({ tx: mx, ty: my, cd: 0 }); }
+        for (const px of [bx + 5, cx - 1, bx + bw - 6]) { pillar(px, by + 6); pillar(px, by + bh - 7); }
+        pillar(bx + 9, cy); pillar(bx + bw - 10, cy);
       } else if (def.boss === 'speeddealer') {
         // card tables (shots fly over them) and a pillar in each corner
         for (const [px, py] of [[bx + 4, by + 4], [bx + bw - 5, by + 4], [bx + 4, by + bh - 5], [bx + bw - 5, by + bh - 5]]) pillar(px, py);

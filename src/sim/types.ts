@@ -11,7 +11,6 @@ export const T_BATH = 3; // bathroom floor = safe room
 export const T_WRAP = 4; // the far door of a bathroom: walk in, come out the other side of the map
 export const T_SOLID = 5; // invisible solid under a tall prop (slot machine, counter...)
 export const T_BOSS = 6; // boss room floor
-export const T_MIRROR = 7; // a standing mirror: blocks like a wall, and bounces Big Pharma's lasers back
 
 export interface Gear {
   id: number;
@@ -221,7 +220,6 @@ export interface Floor {
   wraps: { tx: number; ty: number; side: 'west' | 'east' }[];
   bossRoom?: { tx: number; ty: number; tw: number; th: number; doorX: number; doorY: number }; // interior, in tiles; door in world pixels
   gate: number[]; // tile indexes of the boss room doorway
-  mirrors: { tx: number; ty: number; cd: number }[]; // cd = seconds until it works again
   gateClosed: boolean; // the doorway is sealed while the boss fight is on
   fightT: number; // seconds since the boss fight started
   spawn: { x: number; y: number };
@@ -251,7 +249,6 @@ export type SimEvent =
   | { type: 'dash'; x: number; y: number }
   | { type: 'parry'; x: number; y: number; melee: boolean }
   | { type: 'explosion'; x: number; y: number; r: number }
-  | { type: 'reflect'; x: number; y: number; tx: number; ty: number }
   | { type: 'zone'; x: number; y: number; look: string }
   | { type: 'drain'; x: number; y: number; amount: number }
   | { type: 'bossRoomCleared' }
