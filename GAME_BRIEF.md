@@ -221,6 +221,22 @@ These are my decisions after playing Milestone 1. **They override everything abo
 
 ---
 
+## 8. Changes I made after playing the ten-floor version (2026-12-17)
+
+I beat it in about 15 minutes and it was trivially easy. **These override everything above, including the appendix.**
+
+1. Make it much harder.
+2. Add pausing.
+3. The guns all played the same: make them play differently.
+4. Two weapon slots, and a way to view their current stats and traits.
+5. Make the slot machine more involved: let me lock slots or stats for a fee per spin (each lock makes it cost 1.5x per spin).
+6. A dash on Shift: a single quick dash on a short cooldown.
+7. Enemies more interesting and dynamic, with some high-quality bullet hell at times.
+8. Boss rooms bigger, more interesting and harder, with more interesting mechanics, and bring in the other boss types.
+9. A parry mechanic. **It replaces the jump** (I never used jump). This removes jumping, fall damage and the teammate jump boost (D18) from the design.
+
+---
+
 ## Appendix — my original idea, word for word
 
 > A game like risk of rain but with slot machines and plinko instead of barrels and you kill enemies to save up for jackpots or something and you're climbing a dungeon. I envision the floors and different sin industries like casinos, bars, strip clubs, meth labs, etc etc. Nothing too crazy to start though, just casino floors, a boss room/floor, a rest room/floor (plus bathrooms on main floors that are safe rooms, up to two of them, walking in one side and out the other pulls a pac man and puts you on the other side of the map. Special mobs called "security" are always outside a bathroom.

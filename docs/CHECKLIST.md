@@ -19,12 +19,12 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D10 | Game-themed fights on floors | not started | Milestone 3 |
 | D11 | Themed-clear buffs (21 shots on blackjack…) | not started | Milestone 3. Shots per run are already counted |
 | D12 | Casino people, levels, random spawns, distinct behaviour | done | Changed by owner: enemies are placed randomly but are finite, nothing respawns |
-| D13 | Enemy roster | in progress | Old person, drunk, bachelor party + groom, security done. Bachelorettes + bride, Fremont performers, more: Milestone 5 |
+| D13 | Enemy roster | in progress | Old Timer, Drunk, Card Shark, Cocktail Waitress, High Roller, bachelor party + Groom, Security done. Bachelorettes + bride, Fremont performers, more: Milestone 5 |
 | D14 | Kenny — Gambler | done | Default Q2 |
 | D15 | Slick — Counter | not started | Milestone 2 (listed in class data) |
 | D16 | Jimmy — Addict | not started | Milestone 2 (listed in class data) |
 | D17 | Kill reward: health + speed/fire-rate boost | done | |
-| D18 | Teammate jump boost, 50% fall damage reduction | in progress | Jumping, height, fall damage and the 50% reduction rule exist. The boost itself needs co-op: Milestone 6 |
+| D18 | Teammate jump boost, 50% fall damage reduction | removed by owner | 2026-12-17: jump replaced by parry; jumping, fall damage and the jump boost are out of the design |
 | D19 | Feed the machines for better loot | not started | Milestone 4 |
 | D20 | Cashier: chips for health, ammo, repairs | done | |
 | D21 | Chips as a weapon, coloured by value | done | |
@@ -33,9 +33,9 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D24 | Nine rarity tiers | done | All nine in data with colours and glow (White renamed Heavenly and moved above Gold); Chippy skin made of chips |
 | D25 | Gear slot machine with reels and lines | done | |
 | D26 | Features | done | |
-| D27 | Big Pharma | not started | Milestone 2 |
-| D28 | Speed Dealer | not started | Milestone 2 |
-| D29 | Pit Boss | done | Counter move, no chips. In the boss room on floors 4 and 9. Bane-of-Counter link comes with Slick in Milestone 2 |
+| D27 | Big Pharma | done | Debuffs and spells, then a giant with laser eyes. Boss room on floors 3 and 8. Bane-of-Addict loot bonus is wired up and waits for Jimmy (Milestone 2) |
+| D28 | Speed Dealer | done | Super fast, drains chips the longer the fight lasts. Boss room on floors 2 and 7. Kenny (Gambler) gets extra loot from him |
+| D29 | Pit Boss | done | Counter move, no chips, unparryable charge. Boss room on floors 4 and 9. Bane-of-Counter loot bonus waits for Slick (Milestone 2) |
 | D30 | Art, swappable for bought packs | in progress | All art/sound generated behind one manifest. Full art pass: Milestone 9 |
 
 ## Milestone 1 — First playable
@@ -67,6 +67,20 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | 5 | Boss rooms on regular floors; clear to advance | done |
 | 6 | Prompts stay as they are | done (no change) |
 | 7 | Q1 answer recorded | done |
+
+## Owner changes, second round (2026-12-17)
+
+| # | Change | Status |
+|---|---|---|
+| 1 | Much harder overall | done (first guess; needs the owner's read) |
+| 2 | Pause | done |
+| 3 | Guns that play differently (eight kinds) | done |
+| 4 | Two weapon slots, and a way to see stats and traits | done |
+| 5 | Slot machine locks at 1.5x per lock; spinning no longer cheap | done |
+| 6 | Dash on Shift | done |
+| 7 | More interesting enemies with bullet-hell moments | done |
+| 8 | Bigger, harder boss rooms; Speed Dealer and Big Pharma added | done |
+| 9 | Parry, replacing jump | done |
 
 ## Milestones 2–9
 All not started. See section 4 of `GAME_BRIEF.md`.

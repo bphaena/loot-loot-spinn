@@ -8,18 +8,38 @@ Every default or judgment call made while building, one line each. Tell Claude i
 - Q3 Slick, Q4 Jimmy: not built yet (Milestone 2); brief defaults will be used.
 - Q5 Jackpot: a meter at the top of the screen fills with each kill; when full it pays a burst of chips and one loot drop, then the target grows 30%.
 - Q6 Ammo/durability: guns have magazines, spare ammo and reloads; each shot wears the gun; at 0 durability it is "broken" and does half damage until repaired.
-- Q7 Speed Dealer reading "cocaine-fueled blackjack dealer vibes": not built yet (Milestone 2).
-- Q8 Camera: top-down with a height axis (jump, shadow, things can be in the air).
+- Q7 Speed Dealer reading "cocaine-fueled blackjack dealer vibes": built that way (white-haired, red-nosed dealer in a red vest who darts about throwing cards).
+- Q8 Camera: top-down. The height axis (jumping) was removed by the owner on 2026-12-17; see below.
 
 ## Controls
-- WASD (or arrows) move, mouse aims, left click shoots, R reloads, Space jumps, E uses/picks up, right click (or Shift) throws a chip, Q / mouse wheel picks the chip, F spins the gear slot machine, 1/2/3 buy at the cashier, M mutes. Blackjack: F deal, 1 hit, 2 stand, 3 double, Z/X lower/raise the bet.
+- WASD (or arrows) move, mouse aims, left click shoots, R reloads, Shift dashes, Space parries, Q switches gun, E uses/picks up, right click throws a chip, mouse wheel or C picks the chip, Esc / P / Tab pause, M mutes. Slot machine: F spin, 1-6 lock reels, 7 8 9 0 lock lines. Cashier 1/2/3. Blackjack: F deal, 1 hit, 2 stand, 3 double, Z/X bet.
 - Owner decision: on-screen prompts stay as they are (no extra tutorial hints or controls overlay).
+
+## Second round of owner changes (2026-12-17)
+The owner beat the game in about 15 minutes and found it trivially easy. Their requests and what was decided:
+- **Jump removed, replaced by parry** (owner chose "Replace jump"). Jumping, fall damage and the teammate jump boost (D18) are out of the design. Card tables are now low cover: they block walking but shots fly over.
+- **Dash on Shift** (owner asked): about 100 pixels in 0.15s, 0.8s cooldown, cannot be hurt for 0.2s. Because Shift is now dash, chip throwing is right click only.
+- **Parry on Space**: 0.2s window, 0.6s cooldown on a miss, none on a hit. Sends shots back for 5x damage, stuns melee attackers, stunned enemies take +50%. Some attacks (Pit Boss charge, lasers, floor circles) cannot be parried, so dash stays necessary. These rules were my design; the owner only asked for "a parry mechanic".
+- **Pause** on Esc / P / Tab, and automatically when the window loses focus. Pause is a screen-side feature (it stops the rules from advancing); in online co-op it will need rethinking.
+- **Two weapon slots** (owner asked), Q to switch. Each gun carries its own ammo. Ammo boxes and the cashier fill both. The slot machine, repairs and durability apply to the gun in your hands.
+- **Viewing stats and traits** (owner asked): a card when standing on a gun, and both guns on the pause screen.
+- **Guns all played the same** (owner): now eight kinds with a distinct mechanic each (pierce and knockback, spread that blooms, short-range pellets, bursts, explosions, wall bounces, hold-to-charge). Four of the eight are new: Burst Rifle, Chip Cannon, Card Shooter, Neon Rail.
+- **Slot machine locks** (owner asked, with the 1.5x per lock example): any reel or line can be locked; each lock multiplies the spin price by 1.5. Locks stay on the gun.
+- **"I just kept spinning a revolver"**: spinning was too cheap and features too common. Spin prices now climb much faster with rarity (50 for Grey up to 700 for Dark Matter), each feature makes the next 25% less likely, and a feature gives +10% stats instead of +12%.
+- **Enemies more interesting, some bullet hell** (owner): three new ordinary enemies (Card Shark, Cocktail Waitress, High Roller), Old Timers throw triple coins on later floors, and new attack building blocks: fans, rings, spirals, streams, homing shots, warning circles that leave puddles or clouds, and turning laser beams.
+- **Boss rooms bigger, more interesting, harder, with the other boss types** (owner): rooms are 26-30 by 18-20 tiles with a layout per boss; the door seals during the fight (which also fixes bosses following you out and being shot from the doorway); every boss has several attacks and a second phase. Big Pharma (D27) and the Speed Dealer (D28) are built. Order: Groom, Speed Dealer, Big Pharma, Pit Boss, then the same four again at floor level.
+- **Speed Dealer chip loss** (D28 "the longer you're in his room, the more chips you lose"): 3 chips a second rising by 0.4 per second, capped at 60. My addition: he drops half of what he took when beaten, so the fight is a race rather than a pure tax.
+- **Bane bonus** (D27-D29 "yields him extra loot"): the class a boss is the bane of gets a luckier drop plus a second gun. Works now for Kenny vs the Speed Dealer; Slick and Jimmy get theirs when they exist.
+- **Big Pharma second phase**: he is briefly invulnerable while growing. Walls and pillars block his lasers, so his room has rows of pillars.
+- **Overall difficulty**: enemy health +32% and damage +11% per level (was 22 / 10), packs of 3-6 (was 2-5), kill heal 2 (was 4), faster and harder-hitting basic enemies, bosses at the floor's level. One dial for the whole game is in `src/data/balance.ts` (`DIFFICULTY`). Nobody has played this version yet, so these numbers are a first guess.
+- Co-op note: when one player starts a boss fight, any living players outside the room are pulled in next to them.
+- Bug fixed: standing in a puddle used to make you briefly immune to everything else. Puddles and clouds now hurt on their own timer.
 
 ## Run structure (changed by owner 2026-12-16)
 - A run is 10 floors: casino fight floors 1-4, a safe rest floor on 5, casino fight floors 6-9, and the Ballers Club on 10. There is no separate boss floor any more.
 - Each fight floor has a **boss room**: a walled room with one door on its south side, somewhere in the far (top) part of the floor. Clearing everything in it unlocks the elevator. Owner chose the mix: the Groom and his bachelor party on floors 1-3 and 6-8, the Pit Boss on floors 4 and 9.
 - The boss room is not shown until you find it. The minimap fills in as you explore (about 15 tiles around you); once you have seen the room it is marked red and an arrow points to its door.
-- Boss-room enemies do nothing until a player steps into the room (or shoots them). They can follow you out.
+- Boss-room enemies do nothing until a player walks into the room. They cannot be hurt from outside, and the door seals for the fight.
 - Floors are 100x66 tiles (floors 1-2), 110x72 (3-4) and 120x80 (6-9). The first version's floor was 52x34.
 - Free-standing wall sections break up the hall. Each keeps a 2-tile gap from everything else, so nothing can be sealed off (an automated test checks every floor is fully walkable).
 - Enemies are finite: 12 packs on floor 1 rising to 26 on floor 9, each pack 2-5 Old Timers and Drunks, placed at least 850 pixels from where you arrive. Nothing respawns. "Enemies left on this floor" is shown under the minimap.
@@ -51,11 +71,6 @@ Every default or judgment call made while building, one line each. Tell Claude i
 ## Bug fixed
 - After jumping onto a card table and stepping off the edge you could land overlapping it and be frozen in place. Fixed; a test covers it.
 
-## Height, jumping, fall damage
-- Jumping dodges ground-level attacks: enemy shots, melee swings, the Pit Boss shockwave.
-- Card tables are low obstacles: they block walking, but you can jump onto and over them.
-- Fall damage exists now (falls over 90 pixels hurt; a "boosted" fall is halved) but a normal jump can never trigger it. It becomes real with the teammate boost in Milestone 6.
-
 ## Bathrooms and security
 - Each casino floor has 1 or 2 bathrooms (75% chance of 2), on the west and/or east wall.
 - The Pac-Man wrap: the glowing teal door at the back of a bathroom (in the outer wall) drops you at the matching door on the opposite side of the map. If there is only one bathroom, the opposite door is a bare door in the far wall.
@@ -64,6 +79,7 @@ Every default or judgment call made while building, one line each. Tell Claude i
 - Each bathroom contains a gear slot machine (a safe place to spin). There is also one out on the open floor and one on the rest floor.
 
 ## Enemies
+- The entries below are the original Milestone 1 notes; the current numbers are in the "Second round of owner changes" section above and in `docs/HOW_IT_WORKS.md`.
 - Old Timer: slow, keeps distance, lobs coins from a coin bucket.
 - Drunk: staggers side to side, winds up, lunges hard, then is dazed for a second.
 - Bachelors: fast pack of 4 that circles in and punches; speed up when the Groom shouts "LET'S GOOO!" and when he dies.
@@ -71,7 +87,7 @@ Every default or judgment call made while building, one line each. Tell Claude i
 - Enemies telegraph every attack with a red "!" and a shake.
 
 ## Kill reward (D17)
-- A kill heals 4 HP and gives a 4-second boost stack (up to 3 stacks; at 3: +20% speed, +25% fire rate).
+- A kill heals 2 HP (was 4 before 2026-12-17) and gives a 4-second boost stack (up to 3 stacks; at 3: +20% speed, +25% fire rate).
 
 ## Chips as a weapon (D21)
 - Six chip values: 1 white, 5 red, 25 green, 100 black, 500 purple, 1000 gold. Damage: 4 / 9 / 18 / 36 / 80 / 130.
@@ -80,26 +96,26 @@ Every default or judgment call made while building, one line each. Tell Claude i
 - If you can't afford the selected chip, the biggest one you can afford is thrown.
 
 ## Loot and the gear slot machine (D24–D26)
-- Four weapon types exist: Pistol, Revolver, SMG, Shotgun. You carry one weapon; press E on a dropped weapon to swap (your old one drops).
+- Eight weapon types exist (see HOW_IT_WORKS section 3). You carry two; press E on a dropped weapon to take it.
 - Owner change (2026-12-16): the "White" tier is renamed **Heavenly** and moved above Gold. Order is now Grey, Blue, Orange, Red, Gold, Heavenly, Prismatic, Dark Matter, Chippy. This overrides the brief's appendix.
 - The stats belong to the position on the ladder, not the name: Gold now has the 5th-tier numbers and Heavenly the 6th-tier numbers. Heavenly keeps the white colour and has a soft warm-white glow (about half the strength of the Prismatic / Dark Matter / Chippy glow), added at the owner's request.
 - Rarity raises stats (Grey 1.0x … Dark Matter and Chippy 3.1x) and the number of trait slots (1,1,2,2,3,3,4,5,5). Drop weights: 60 / 25 / 9 / 4 / 1.5 / 0.4 / 0.08 / 0.015 / 0.003.
 - Chippy has the same power as Dark Matter, is worth 10x the chips, and its skin is drawn in green/white chip stripes. "Worth" is shown on the machine; selling does not exist yet.
-- Using the gear slot machine puts your equipped weapon on its screen. A spin costs 40 chips x a rarity multiplier (Grey 40 … Dark Matter 200).
+- Using the gear slot machine puts your equipped weapon on its screen. A spin costs 50 chips x a rarity multiplier (Grey 50 … Dark Matter 700) x 1.5 for every lock.
 - A spin re-rolls every trait reel (15% chance a reel lands empty) and every stat line (damage, fire rate, magazine, reload) between 0.85x and 1.30x, weighted toward the low end. **A spin can make the weapon worse — it is a gamble.**
-- Feature: 7% chance per spin. It adds a trait slot (max 6), adds a permanent +12% stats, raises rarity one tier, fully repairs the gun, and never lowers a line or empties a reel. From Dark Matter a feature has a 10% chance to turn the gun Chippy.
+- Feature: 6% chance per spin, 25% less likely for every feature the gun already has. It adds a trait slot (max 6), adds a permanent +10% stats, raises rarity one tier, fully repairs the gun, and never lowers a line or empties a reel. From Dark Matter a feature has a 10% chance to turn the gun Chippy.
 - Ten traits: High Roller, Hot Streak, Deep Pockets, Quick Hands, Lucky 7, Piercing, Ricochet, Bloodsucker, Chip Magnet, Sturdy. Duplicates stack.
 - The game does not pause while a menu is open (so it will still work in co-op). Walking away closes the menu.
 
 ## Drops
-- Enemies drop chips; 20% chance of an ammo box, 8% a health heart (+15 HP), 2% a weapon. Pickups vanish after 40 seconds (weapons never vanish).
+- Enemies drop chips; 20% chance of an ammo box, 6% a health heart (+15 HP), 2% a weapon. Pickups vanish after 40 seconds (weapons never vanish).
 
 ## Cashier (D20)
 - Health +25 for 30 chips, ammo (3 magazines) for 30 chips, full repair for 1 chip per durability point.
 
 ## Pit Boss (D29)
-- 1100 HP at level 1 (floor 4); about 1,830 HP and +30% damage at level 4 (floor 9). Attacks: floor shockwave (jump over it), a fan of dice, and a charge. Faster and angrier below half health.
-- Counter: when he sees you winding up a chip throw (or on his own every ~9 seconds) he takes a glowing gold "COUNTER STANCE" for 1.2 seconds. Anything that hits him during it does no damage and is thrown back at you (wound-up chips come back harder).
+- 1,400 HP at level 1; he is level 4 on floor 4 and level 8 on floor 9. Attacks: floor shockwave (parry or dash), bouncing dice, an unparryable charge that stuns him if he hits a wall, and chip rain. Faster and angrier below half health.
+- Counter: when he sees you winding up a chip throw or charging the Neon Rail (or on his own every ~9 seconds) he takes a glowing gold "COUNTER STANCE" for 1.2 seconds. Anything that hits him during it does no damage and is thrown back at you (wound-up chips come back harder).
 - He drops no chips and does not fill the jackpot meter.
 - Safety net: during a boss-room fight, a player in the room with no spare ammo gets an ammo box every 8 seconds.
 - His room has four pillars. He is wider than a tile, so he paths with extra clearance to avoid getting wedged.

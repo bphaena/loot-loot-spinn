@@ -1,6 +1,6 @@
 # LOOT LOOT SPINN — how the current game works
 
-A full description of the game as it stands after Milestone 1 plus the owner's follow-up changes (10 floors, boss rooms, finite enemies, blackjack): what the player does, every rule and number behind it, how the art and sound are made, and how the code is organised.
+A full description of the game as it stands after the second round of owner changes (dash, parry, two weapon slots, eight guns, slot-machine locks, four bosses in sealed boss rooms): what the player does, every rule and number behind it, how the art and sound are made, and how the code is put together.
 
 Every number below is a tuning value that lives in `src/data/`. Any of them can be changed on request.
 
@@ -13,19 +13,19 @@ You play **Kenny, the Gambler**. A run is ten floors, climbed by elevator:
 | Floor | What it is | Size (tiles) | Enemy level | Packs | Boss room |
 |---|---|---|---|---|---|
 | 1 | Casino fight floor | 100 x 66 | 1 | 12 | The Groom + 4 bachelors |
-| 2 | Casino fight floor | 100 x 66 | 2 | 14 | The Groom + 4 bachelors |
-| 3 | Casino fight floor | 110 x 72 | 3 | 16 | The Groom + 5 bachelors |
-| 4 | Casino fight floor | 110 x 72 | 4 | 18 | THE PIT BOSS (level 1) |
+| 2 | Casino fight floor | 100 x 66 | 2 | 14 | THE SPEED DEALER |
+| 3 | Casino fight floor | 110 x 72 | 3 | 16 | BIG PHARMA |
+| 4 | Casino fight floor | 110 x 72 | 4 | 18 | THE PIT BOSS |
 | 5 | **Rest floor** (safe) | 24 x 16 | — | — | — |
-| 6 | Casino fight floor | 120 x 80 | 5 | 20 | The Groom + 6 bachelors |
-| 7 | Casino fight floor | 120 x 80 | 6 | 22 | The Groom + 6 bachelors |
-| 8 | Casino fight floor | 120 x 80 | 7 | 24 | The Groom + 6 bachelors |
-| 9 | Casino fight floor | 120 x 80 | 8 | 26 | THE PIT BOSS (level 4) |
+| 6 | Casino fight floor | 120 x 80 | 5 | 20 | The Groom + 7 bachelors |
+| 7 | Casino fight floor | 120 x 80 | 6 | 22 | THE SPEED DEALER |
+| 8 | Casino fight floor | 120 x 80 | 7 | 24 | BIG PHARMA |
+| 9 | Casino fight floor | 120 x 80 | 8 | 26 | THE PIT BOSS |
 | 10 | **The Ballers Club** (safe hub) | 32 x 20 | — | — | — |
 
 A tile is 48 pixels and the screen shows about 27 x 15 tiles, so the biggest floors are roughly 4.5 screens wide and 5 screens tall.
 
-**On a fight floor** you arrive at the bottom. Somewhere in the far part of the floor is a walled **boss room** with one door. You have to find it, go in, and beat everything inside. That unlocks the elevator at the top of the floor.
+**On a fight floor** you arrive at the bottom. Somewhere in the far part of the floor is a big walled **boss room** with one door. You have to find it and walk in. The moment you are properly inside, **the door seals** and the fight starts; it opens again when everything in the room is beaten. That also unlocks the elevator at the top of the floor. Enemies in the boss room cannot be hurt from outside the door. Each boss is the same level as its floor.
 
 **Enemies are finite.** Every enemy a floor will ever have is placed when the floor is built. Nothing respawns. The number left is shown under the minimap. You do not have to kill them all, only clear the boss room.
 
@@ -41,21 +41,36 @@ You start with **500 chips** and a **Grey Pistol**. Dying shows the "YOU BUSTED"
 |---|---|
 | Health | 100 |
 | Move speed | 190 pixels per second (a tile is 48 pixels) |
-| Jump | About 38 pixels high, about 0.65 seconds in the air |
 | Invulnerable after being hit | 0.5 seconds (you blink) |
 | Normal critical-hit chance | 5%, for 2.5x damage |
 
-### Height and jumping
-The game is top-down but has a real height axis. You have a shadow on the ground and your character rises above it.
+There is **no jumping** any more (owner decision): Space is parry and Shift is dash.
 
-- **Jumping dodges ground-level attacks.** Enemy shots fly low, so being more than 18 pixels up means they pass under you. Melee swings miss above 20 pixels. The Pit Boss shockwave misses above 10 pixels.
-- **Card tables are low obstacles** (16 pixels tall). They block walking, but you can jump onto them, stand on them and walk off the edge.
-- **Walls and slot machines** are full height and always block you and all shots.
-- **Fall damage** exists: a fall of more than 90 pixels costs 0.5 health per extra pixel, halved if the fall came from a teammate boost. A normal jump cannot reach 90 pixels, so this never triggers yet. It is there for the co-op jump boost in Milestone 6.
+### Dash (Shift)
+- A burst of about 100 pixels in 0.15 seconds, in the direction you are moving (or aiming, if you are standing still).
+- **You cannot be hurt for 0.2 seconds**, so you can dash straight through shots, shockwaves and laser beams.
+- 0.8 second cooldown. A bar at the bottom of the screen shows when it is ready.
+
+### Parry (Space)
+Press it just before something hits you. The parry is "up" for **0.2 seconds** (a bright ring around you).
+
+- **A shot caught in the ring is sent back** where you are aiming, 70% faster, for 5x its damage (or twice your gun's damage if that is more). One parry can catch several shots.
+- **A melee hit that lands during the parry does nothing**, stuns the attacker (1.7 seconds; 0.9 for bosses) and hits them back for twice your gun's damage. **Stunned enemies take 50% more damage.**
+- **A Pit Boss shockwave** can be parried too.
+- A successful parry has no cooldown and makes you untouchable for 0.35 seconds. A parry that catches nothing costs you a 0.6 second wait.
+- **Some attacks cannot be parried** and are marked in purple with "CAN'T PARRY — DASH": the Pit Boss's charge, laser beams, and anything that erupts from a warning circle on the floor. Dash out of those.
+
+### Cover
+- **Walls, pillars and slot machines** block you, every shot, and laser beams.
+- **Card tables** block walking, but shots (yours and theirs) fly over them.
+
+### Debuffs
+- **SLOWED:** you move at 60% speed. From puddles, gas clouds and Big Pharma's pills.
+- **WEAKENED:** your hits do 60% damage for 6 seconds. From Big Pharma's purple bolt.
 
 ### Kill reward (everyone gets this)
 Each kill:
-- heals **4 health**, and
+- heals **2 health**, and
 - adds one **boost stack** for 4 seconds (up to 3 stacks; a new kill refreshes the timer). At 3 stacks you have **+20% move speed and +25% fire rate**; fewer stacks give a proportional share. When the timer runs out all stacks are lost.
 
 ### Kenny's class power
@@ -65,19 +80,26 @@ For **3 seconds after any kill, every hit Kenny lands is a "jackpot hit"**: a gu
 
 ## 3. Guns
 
-You carry one gun. Four types exist:
+You carry **two guns** and switch between them with **Q** (a quarter-second swap). Each gun keeps its own magazine and spare ammo.
 
-| Gun | Damage per bullet | Shots per second | Magazine | Reload | Notes | Spare ammo when new |
+There are eight kinds, and each one plays differently:
+
+| Gun | Damage | Shots / s | Magazine | Reload | Range | How it plays |
 |---|---|---|---|---|---|---|
-| Pistol | 12 | 4 | 12 | 1.1s | Accurate | 168 |
-| Revolver | 30 | 1.8 | 6 | 1.5s | Very accurate, fast bullets | 60 |
-| SMG | 6 | 11 | 30 | 1.6s | Sprays | 240 |
-| Shotgun | 7 x 6 pellets | 1.4 | 5 | 1.8s | Wide spread | 40 |
+| **Pistol** | 13 | 4.5 | 12 | 1.0s | long | Steady and accurate, quick to reload, +10% critical chance |
+| **Revolver** | 34 | 1.7 | 6 | 1.6s | long | Heavy rounds go through one enemy and shove them back |
+| **SMG** | 6 | 12 | 32 | 1.5s | short | Bullet hose. The longer you hold the trigger, the wilder the spread (it settles when you let go) |
+| **Shotgun** | 8 x 7 pellets | 1.3 | 5 | 1.9s | very short | Brutal up close with a big shove; pellets fizzle out after about 200 pixels |
+| **Burst Rifle** | 11 x 3 | 1.9 bursts | 24 | 1.7s | very long | Each pull fires a tight three-round burst |
+| **Chip Cannon** | 38 | 0.9 | 3 | 2.2s | medium | Lobs a slow round that explodes and hits everything within 84 pixels |
+| **Card Shooter** | 9 | 5.5 | 20 | 1.3s | long | Cards bounce off walls twice and cut through one enemy |
+| **Neon Rail** | up to 75 | 1.4 | 4 | 2.0s | long | **Hold** to charge (0.8 seconds), **release** to fire a bolt through everything in its path. A quick tap fires at a quarter strength. The Pit Boss treats charging as a wind-up and will counter it |
 
-- **Ammo:** each gun has a magazine and spare ammo. R reloads. If you fire on an empty magazine it reloads by itself.
-- **Out of spare ammo:** you can still reload, by "scrounging" a free magazine of loose rounds, but it takes 3 times as long. This means a run can never dead-end, while spare ammo still matters.
-- **Durability:** starts at 100 and drops 0.06 per shot (about 1,670 shots). At 0 the gun is **broken** and does half damage until repaired at a cashier (floors 5 and 10) or by a feature spin.
-- **Swapping:** press E on a gun lying on the floor. Your old gun drops at your feet. Your spare ammo converts in proportion (half-full reserves stay half-full).
+- **Ammo:** R reloads. If you fire on an empty magazine it reloads by itself. Ammo boxes and the cashier top up **both** guns.
+- **Out of spare ammo:** you can still reload, by "scrounging" a free magazine of loose rounds, but it takes 3 times as long.
+- **Durability:** starts at 100 and wears with use, at a rate set so every kind of gun lasts about 140 magazines. At 0 the gun is **broken** and does half damage until repaired at a cashier (floors 5 and 10) or by a feature spin.
+- **Picking up a gun:** press E on a gun on the floor. If your second slot is empty it goes there and you keep both. If both slots are full, the gun in your hands is dropped at your feet (with whatever ammo it had).
+- **Looking at your guns:** stand on a gun and a card shows everything about it (how it plays, damage, fire rate, magazine, reload, range, durability, traits). Press **Tab** (or Esc / P) for the pause screen, which shows the same card for both guns you are carrying.
 
 ---
 
@@ -87,20 +109,20 @@ Every gun has one of nine rarities, lowest to highest:
 
 | # | Tier | Colour | Damage multiplier | Trait slots | Chance per loot roll | Spin cost | "Worth" |
 |---|---|---|---|---|---|---|---|
-| 1 | Grey | grey | 1.00x | 1 | 60% | 40 | 50 |
-| 2 | Blue | blue | 1.15x | 1 | 25% | 50 | 120 |
-| 3 | Orange | orange | 1.30x | 2 | 9% | 60 | 300 |
-| 4 | Red | red | 1.50x | 2 | 4% | 80 | 700 |
-| 5 | Gold | gold | 1.75x | 3 | 1.5% | 100 | 1,500 |
-| 6 | Heavenly | white, soft glow | 2.05x | 3 | 0.4% | 120 | 4,000 |
-| 7 | Prismatic | turquoise, glows | 2.50x | 4 | 0.08% | 160 | 10,000 |
-| 8 | Dark Matter | black, glows purple | 3.10x | 5 | 0.015% | 200 | 25,000 |
-| 9 | Chippy | green and white, glows | 3.10x | 5 | 0.003% | 200 | 250,000 |
+| 1 | Grey | grey | 1.00x | 1 | 60% | 50 | 50 |
+| 2 | Blue | blue | 1.15x | 1 | 25% | 75 | 120 |
+| 3 | Orange | orange | 1.30x | 2 | 9% | 113 | 300 |
+| 4 | Red | red | 1.50x | 2 | 4% | 175 | 700 |
+| 5 | Gold | gold | 1.75x | 3 | 1.5% | 250 | 1,500 |
+| 6 | Heavenly | white, soft glow | 2.05x | 3 | 0.4% | 350 | 4,000 |
+| 7 | Prismatic | turquoise, glows | 2.50x | 4 | 0.08% | 500 | 10,000 |
+| 8 | Dark Matter | black, glows purple | 3.10x | 5 | 0.015% | 700 | 25,000 |
+| 9 | Chippy | green and white, glows | 3.10x | 5 | 0.003% | 700 | 250,000 |
 
 - **Chippy** has exactly the power of Dark Matter, is worth 10x the chips, and its skin is drawn in green and white chip stripes.
 - **How rarity changes a gun:** damage gets the full multiplier. Fire rate gets a quarter of the bonus and magazine size gets 40% of it (so a Heavenly gun fires about 26% faster and holds about 42% more). Reload time is not changed by rarity.
 - **"Worth"** is shown on the slot machine screen. Nothing can be sold yet, so it is only a displayed number for now.
-- **Lucky rolls:** some sources roll with luck, which shifts the odds toward higher tiers. The Groom's drop is 2x lucky, a jackpot drop is 3x lucky and the Pit Boss's drop is 4x lucky.
+- **Lucky rolls:** some sources roll with luck, which shifts the odds toward higher tiers. The Groom's drop is 2x lucky, a jackpot drop is 3x lucky and a boss's drop is 4x lucky (6x, plus a second gun, if the boss is your class's natural enemy: for Kenny that is the Speed Dealer).
 
 | Roll | Grey | Blue | Orange | Red | Gold | Heavenly | Prismatic | Dark Matter | Chippy |
 |---|---|---|---|---|---|---|---|---|---|
@@ -110,7 +132,7 @@ Every gun has one of nine rarities, lowest to highest:
 | 4x lucky | 39% | 26% | 15% | 10% | 6.2% | 2.6% | 0.83% | 0.25% | 0.08% |
 
 ### Where guns come from
-- The **Groom** always drops one, and so does the **Pit Boss**.
+- The **Groom** and every **boss** always drop one.
 - Each **jackpot payout** drops one.
 - Any other enemy has a **2%** chance to drop one.
 - Found guns arrive with random stat lines, and each trait slot has a 60% chance to already hold a trait.
@@ -140,16 +162,18 @@ Walk up to a red and gold machine marked "GEAR SLOTS" and press E. Your equipped
 - **Trait reels** — one reel per trait slot.
 - **Stat lines** — four bars: damage, fire rate, magazine, reload. Each line is a multiplier on that stat between 0.85x and 1.30x. A fresh starting pistol has every line at exactly 1.00x.
 
-Press F (or click the button) to pay and spin. The price depends on the gun's rarity (see the table above). The reels spin for 1.8 seconds, stop one at a time, and then the result is applied.
+Press F (or click the button) to pay and spin. The base price depends on the gun's rarity (see the table above). The reels spin for 1.8 seconds, stop one at a time, and then the result is applied.
+
+**Locks.** Click any trait reel or stat line (or press its number: 1-6 for reels, 7 8 9 0 for the four lines) to **lock** it. A locked reel or line is not re-rolled: it keeps exactly what it has. **Each lock multiplies the spin price by 1.5**, so two locks cost 2.25x, three cost about 3.4x, and so on. Locks stay on the gun until you unlock them. Hovering over a reel shows what its trait does.
 
 **What a normal spin does**
-- Every trait reel lands on a random trait, or lands **empty** 15% of the time.
-- Every stat line is re-rolled between 0.85x and 1.30x. Low rolls are more likely than high ones; the average is about 1.03x.
-- So a spin **can make the gun worse**. It is a gamble.
+- Every unlocked trait reel lands on a random trait, or lands **empty** 15% of the time.
+- Every unlocked stat line is re-rolled between 0.85x and 1.30x. Low rolls are more likely than high ones; the average is about 1.03x.
+- So a spin **can make the gun worse**. It is a gamble, and locks are how you protect what you like.
 
-**Features (7% of spins)** — the big win:
+**Features** — the big win. The chance is **6%** on a gun with no features, and each feature a gun already has makes the next one 25% less likely (4.5%, then 3.4%, then 2.5%...). The machine shows the current chance. A feature:
 - adds one trait slot, already filled (up to 6 slots),
-- adds a permanent +12% to damage and magazine, and +6% to fire rate and reload speed,
+- adds a permanent +10% to damage and magazine, and +5% to fire rate and reload speed,
 - raises the rarity one tier,
 - fully repairs the gun,
 - and never lowers a stat line or empties a reel on that spin.
@@ -225,43 +249,69 @@ Each casino floor has **one or two bathrooms** (two 75% of the time), built agai
 
 ## 10. Enemies
 
-Every enemy has a level shown over its head. An enemy's level is the floor's level (see the table in section 1), with a 20% chance of being one higher. Each level above 1 adds +22% health, +10% damage and +25% chips. The health and chip numbers below are for level 1. Every attack is warned by a red "!" and a shake before it lands.
+Every enemy has a level shown over its head. An enemy's level is the floor's level (see the table in section 1), with a 20% chance of being one higher. Each level above 1 adds **+32% health, +11% damage and +20% chips**. The numbers below are for level 1. Every attack is warned by a red "!" and a shake before it lands.
 
 | Enemy | Health | Speed | Behaviour | Chips (avg) |
 |---|---|---|---|---|
-| **Old Timer** | 32 | 46 (very slow) | Shuffles to about 270 pixels away, then lobs a coin every 2 seconds (8 damage). Backs away if you get close | 12 |
-| **Drunk** | 44 | 88 | Staggers toward you in a weave. Within 165 pixels he winds up, then lunges fast in a straight line (13 damage), then is dazed and helpless for 1 second | 15 |
-| **Bachelor** | 36 | 122 (fast) | Comes with the Groom in his boss room (4 to 6 of them). They circle in and punch (7 damage). 40% faster for 4 seconds when the Groom shouts; 25% faster for good once the Groom is dead | 14 |
-| **The Groom** (mini boss) | 520 | 68 | Keeps a medium distance. Sprays 7 champagne shots in a cone every 3.4 seconds (9 damage each). Shouts "LET'S GOOO!" every 8 seconds to rally the bachelors. Always drops a gun. Lives in the boss room on floors 1-3 and 6-8 | 140 |
-| **Security** | 150 | 138 (fast) | Stands at his post and ignores you until you come within 175 pixels or shoot him. Then chases and swings a baton (18 damage). If led more than 430 pixels from his post he walks back, healing 20 health a second | 40 |
-| **THE PIT BOSS** (boss) | 1,100 | 78 | See section 11 | 0 |
+| **Old Timer** | 34 | 50 (very slow) | Keeps about 290 pixels away and lobs a coin every 1.8 seconds (10 damage). From floor level 3 they throw three at a time. Backs away if you get close | 10 |
+| **Drunk** | 48 | 104 | Staggers toward you in a weave. Within 185 pixels he winds up, then lunges fast in a straight line (16 damage), then is dazed for 0.9 seconds. Parry the lunge to stun him | 12 |
+| **Card Shark** | 40 | 92 | Strafes around you at range and deals a fan of 5 cards (8 damage each). Every third attack is a sweeping stream of 9 cards | 14 |
+| **Cocktail Waitress** (floor level 2+) | 38 | 118 (fast) | Circles you and lobs a drink at where you are standing. A warning circle shows where it lands 0.85 seconds later (12 damage), leaving a puddle for 4 seconds that slows and hurts | 14 |
+| **High Roller** (floor level 3+, rare) | 150 | 66 | A tough elite. Throws two rings of 14 chips in every direction (9 damage each). Drops a lot of chips | 70 |
+| **Bachelor** | 40 | 136 (fast) | Comes with the Groom. They circle in and punch (9 damage). 40% faster for 4 seconds when the Groom shouts; 25% faster for good once he is dead | 12 |
+| **Security** | 170 | 150 (fast) | Stands at his post by a bathroom and ignores you until you come within 175 pixels or shoot him. Then chases and swings a baton (22 damage). Led more than 430 pixels away he walks back, healing fast | 40 |
 
-**Packs, not spawns.** Ordinary enemies (Old Timers and Drunks) are placed in packs of 2 to 5 when the floor is built: at least 850 pixels from where you arrive, at least 400 pixels from each other, and away from the boss room door. Nothing ever respawns.
+**Packs, not spawns.** Ordinary enemies are placed in packs of 3 to 6 when the floor is built: at least 850 pixels from where you arrive, at least 400 pixels from each other, and away from the boss room door. Nothing ever respawns.
 
-**Waking up.** Enemies mill about near where they were placed and ignore you until you come within 430 pixels or attack one. Waking one also wakes its friends within 260 pixels. Boss-room enemies are different: they wait until a player steps into the room (or shoots them from the doorway), then the whole room wakes together.
+**Waking up.** Enemies mill about near where they were placed and ignore you until you come within 430 pixels or attack one. Waking one also wakes its friends within 260 pixels.
 
-**Finding you.** If an enemy has a clear straight line to you, it walks straight at you. If a wall or furniture is in the way, it follows a path around it (within about 48 tiles of you). Old Timers and the Groom only start an attack when they can actually see you.
+**Finding you.** If an enemy has a clear straight line to you, it walks straight at you. If a wall or furniture is in the way, it follows a path around it. Ranged enemies only start an attack when they can actually see you.
+
+**Knockback and stun.** Revolver and shotgun hits, and explosions, shove ordinary enemies back. A parried melee attacker is stunned and takes 50% more damage.
 
 ---
 
-## 11. The Pit Boss
+## 11. The four boss rooms
 
-He waits in the boss room on **floor 4** (level 1: 1,100 health) and **floor 9** (level 4: about 1,830 health and 30% more damage). His room has four pillars.
+All boss rooms are much bigger than the screen (26 to 30 tiles wide, 18 to 20 tall). The door seals when the fight starts. Health below is at level 1; bosses are the same level as their floor, so the second visit is far tougher (a level 8 Pit Boss has about 4,500 health and hits 77% harder). Every boss changes below half health (the Speed Dealer at 40%). Every boss leaves a gun behind.
 
-**Attacks** (one every 2.4 seconds):
-- **Stomp** — after a 0.75 second wind-up, a ring spreads across the floor out to 440 pixels (15 damage). Jump over it.
-- **Dice** — a fan of 7 dice (9 damage each). Jump over them or sidestep.
-- **Charge** — he tracks you for 0.65 seconds, then rushes in a straight line (18 damage).
+### The Groom and his bachelor party (floors 1 and 6)
+700 health, with 4 bachelors (7 on floor 6). His room is a wedding reception: banquet tables and two pillars.
+- **Champagne spray** — a cone of 9 shots (10 damage each).
+- **Corks** — three corks that bounce off the walls three times (13 damage).
+- **"LET'S GOOO!"** — every 8 seconds the bachelors get 40% faster for 4 seconds.
+- **Below half health ("OPEN BAR!!")** — every third attack he spins on the spot for 3.2 seconds spraying champagne in a two-armed spiral. Find the gap and move with it.
 
-Up close he favours the stomp; at range he favours dice and the charge.
+### The Speed Dealer (floors 2 and 7) — D28
+950 health. Super fast: he never walks, he **darts**.
+- **The house takes your chips.** While the fight lasts you lose chips every second: 3 a second at the start, rising by 0.4 a second every second (27 a second after a minute, capped at 60). A red warning shows the rate. When he dies he drops **half** of everything he took.
+- **Dart and deal** — he zips to a new spot near you and throws a fan of 7 cards (10 damage each).
+- **Slash** — if you are close he lunges straight through you (16 damage). **Parry it** and he is stunned.
+- **The shuffle** — every fourth attack he deals the deck out in a spinning two-armed spiral for 2.6 seconds.
+- **Below 40% ("ALL IN.")** — shorter pauses, a second slower fan behind every fan, and three arms on the spiral.
+- He is the natural enemy of the Gambler, so **Kenny gets extra loot** from him: two guns, both luckier.
 
-**The counter** — his signature move. When he sees a player within 560 pixels winding up a chip throw (or on his own roughly every 9 seconds) he takes a glowing gold **COUNTER STANCE** for 1.2 seconds. Anything that hits him during the stance does **no damage** and is thrown straight back at whoever fired it: 14 damage for a bullet or quick chip, 32 for a wound-up chip. He cannot counter again for 4.5 seconds.
+### Big Pharma (floors 3 and 8) — D27
+1,050 health. A spell caster who keeps his distance and **teleports** every 6 seconds. His room has rows of pillars.
+- **Pills** — three volleys of 5 pills that curve toward you (9 damage, and SLOWED).
+- **Gas clouds** — three warning circles, then clouds that linger for 5.5 seconds, slowing and hurting anyone inside.
+- **The prescription** — a fast purple bolt: 8 damage and WEAKENED for 6 seconds.
+- **Below half health** he cannot be hurt for 1.6 seconds while he grows into a **giant pharmacist with laser eyes**:
+  - **Eye beams** — two thin red warning lines appear either side of you for 1 second, then become beams that sweep across you (20 damage). Dash through one, or get behind a pillar: **walls block lasers**.
+  - **The sweep** — one beam turning all the way round the room for 4.4 seconds, with rings of 12 pills on top.
+  - Lasers cannot be parried.
 
-**Enraged** — below half health: attacks every 1.5 seconds, wind-ups 20% shorter, 25% faster on his feet, and 9 dice instead of 7.
+### The Pit Boss (floors 4 and 9) — D29
+1,400 health. His room has four big pillars.
+- **Stomp** — a ring spreads across the floor out to 520 pixels (16 damage). Parry it or dash through it. When enraged he stomps twice.
+- **Dice** — a fan of 9 dice that bounce off a wall once (10 damage each).
+- **Charge** — he tracks you for 0.6 seconds, then rushes in a straight line (22 damage). **It cannot be parried.** If you get out of the way and he runs into a wall or pillar he is **stunned for 1.3 seconds** and takes 50% more damage.
+- **Chip rain** — seven warning circles around you that go off about a second later (16 damage each).
+- **The counter** — when he sees you winding up a chip throw or charging the Neon Rail (or on his own roughly every 9 seconds) he takes a glowing gold **COUNTER STANCE** for 1.2 seconds. Anything that hits him then does no damage and is thrown straight back at you.
+- **Enraged** below half health: attacks every 1.2 seconds, 20% shorter wind-ups, 25% faster on his feet, a second wave of dice, more chip rain.
+- **He drops no chips** and does not fill the jackpot meter.
 
-**He drops no chips** and does not fill the jackpot meter. He does leave one weapon behind (4x lucky).
-
-**Safety net:** if you are in the room with no spare ammo during the fight, an ammo box drops near you every 8 seconds.
+**Safety net:** if you are in a boss room with no spare ammo during the fight, an ammo box drops near you every 8 seconds.
 
 ---
 
@@ -283,13 +333,14 @@ It is a side game for now: it only moves chips. It is not yet connected to floor
 
 ## 13. Screen and controls
 
-**Controls:** WASD or arrow keys move. Mouse aims. Left click shoots. R reloads. Space jumps. Right click (or Shift) throws a chip; hold to wind up. Q or the mouse wheel picks the chip. E uses things and closes menus. F spins. 1/2/3 buy at the cashier. Esc closes a menu. M mutes. At a blackjack table: F deal, 1 hit, 2 stand, 3 double, Z/X change the bet.
+**Controls:** WASD or arrow keys move. Mouse aims. Left click shoots (hold to charge the Neon Rail). R reloads. **Shift dashes. Space parries. Q switches gun.** Right click throws a chip; hold to wind up. The mouse wheel or C picks the chip. E uses things and closes menus. **Esc, P or Tab pauses** and shows both your guns and the controls (Esc closes a menu first if one is open). M mutes. At the gear slot machine: F spins, 1-6 lock reels, 7 8 9 0 lock lines. At the cashier: 1/2/3 buy. At a blackjack table: F deal, 1 hit, 2 stand, 3 double, Z/X change the bet. The game also pauses by itself if you click away from it.
 
 **On screen:**
-- Top left: health bar, chip count, kill-boost stacks and timer, "SAFE ROOM" notice.
+- Top left: health bar, chip count, kill-boost stacks and timer, "SAFE ROOM" notice, SLOWED / WEAKENED timers, and the Speed Dealer's chip-drain warning.
 - Top centre: jackpot meter; Kenny's jackpot-hit countdown; boss or Groom health bar.
 - Top right: floor name and current objective, and under it (on fight floors) the **minimap**. The map starts black and fills in about 15 tiles around you as you explore. Walls are light, bathrooms blue, the boss room red, gear slot machines yellow, enemies red dots, security orange, the elevator grey (green once unlocked), and you are the blinking white dot. "Enemies left on this floor" is shown underneath.
-- Bottom left: gun picture (tinted by rarity), name, ammo, durability.
+- Bottom left: the gun in your hands (picture tinted by rarity, name, ammo, durability) and under it the gun in your second slot.
+- Bottom centre: the dash and parry bars (lit when ready).
 - Bottom right: the six chips with the selected one framed.
 - Once you have found the boss room, a red arrow at the screen edge points to its door. After it is cleared, a green arrow points to the elevator.
 - "[E] ..." prompts appear next to anything you can use.
@@ -326,7 +377,7 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 | `src/game/` | The screens (title, game, end), the HUD and the menus. It draws what the simulation says and holds no rules |
 
 **How one frame works**
-1. The game screen reads the keyboard and mouse and turns them into a small **input command** ("move right, aiming here, firing, jump pressed").
+1. The game screen reads the keyboard and mouse and turns them into a small **input command** ("move right, aiming here, firing, dash pressed").
 2. The simulation advances in fixed steps of 1/60 of a second, however fast the screen is drawing. Each step takes the input command for each player and updates everything: players, enemies, shots, pickups, shockwaves, slot machines, spawns.
 3. The simulation writes a list of **events** ("shot fired", "enemy killed", "jackpot", "feature hit"). The screen reads that list to play sounds, shake the camera and show floating numbers.
 4. The screen redraws every character and object at its current position.
@@ -342,7 +393,7 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 34 automated rule checks: starting kit, movement, jumping and fall damage, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that climbs all ten floors and cashes out.
+- `npm test` — 56 automated rule checks: starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — plays every floor in an invisible browser, fails on any error, and saves screenshots.
 
@@ -352,4 +403,4 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 
 ## 16. Designed but not in the game yet
 
-Slick and Jimmy, Big Pharma and the Speed Dealer, plinko, game-themed floors and their clear buffs, paying by holding items, feeding machines for better loot, bachelorette parties and Fremont performers, co-op and the teammate jump boost, the online multiplayer hub and the #1-player all-gear wager, other sin industries, and the full art and sound pass. See `docs/CHECKLIST.md` for the status of each design item and `docs/DECISIONS.md` for every judgment call made so far.
+Slick and Jimmy, plinko, game-themed floors and their clear buffs, paying by holding items, feeding machines for better loot, bachelorette parties and Fremont performers, co-op, the online multiplayer hub and the #1-player all-gear wager, other sin industries, and the full art and sound pass. (Jumping, fall damage and the teammate jump boost were removed from the design by the owner.) See `docs/CHECKLIST.md` for the status of each design item and `docs/DECISIONS.md` for every judgment call made so far.
