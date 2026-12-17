@@ -1,5 +1,5 @@
 # Builds the game and publishes it to GitHub Pages on every push to main.
-# Live at https://bphaena.github.io/loot-loot-spinn/
+# Live at https://bphaena.github.io/loot-loot-spinn/  (frozen versions at .../v1/, .../v2/ ...; list at .../versions/)
 name: Build and publish
 
 on:
@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history, so frozen versions can be rebuilt
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,6 +30,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Frozen versions (versions.json) each get their own folder; built once, then reused.
+      - uses: actions/cache@v4
+        with:
+          path: .version-cache
+          key: versions-${{ hashFiles('versions.json') }}
+          restore-keys: versions-
+      - run: npm run build:versions
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

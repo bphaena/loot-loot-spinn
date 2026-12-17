@@ -121,5 +121,6 @@ The owner beat the game in about 15 minutes and found it trivially easy. Their r
 - His room has four pillars. He is wider than a tile, so he paths with extra clearance to avoid getting wedged.
 
 ## Tech
+- Version links (owner asked 2026-12-17): frozen versions are listed in `versions.json` and published at `/v1/`, `/v2/`... with a list page at `/versions/`. The main link is always the newest. A version is frozen only when the owner says so (my default; the owner did not pick). v1 = Milestone 1, v2 = ten floors, v3 = dash/parry/four bosses.
 - Phaser 4.3, Vite 8, TypeScript 7. Art is 16-pixel-scale pixel art drawn in code and shown at 3x; sound effects are synthesized. No music yet.
 - Game rules run at a fixed 60 steps per second, separately from drawing, with a seeded random generator.

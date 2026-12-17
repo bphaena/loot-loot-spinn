@@ -399,6 +399,8 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 
 **Publishing:** every push to the `main` branch on GitHub triggers a workflow that runs the tests, builds the game and publishes it to https://bphaena.github.io/loot-loot-spinn/.
 
+**Frozen versions:** older versions stay playable at their own links (`.../loot-loot-spinn/v1/`, `/v2/`, `/v3/` ...), listed at https://bphaena.github.io/loot-loot-spinn/versions/. The list is the file `versions.json`: each entry names a saved point in the project history, and the publishing workflow rebuilds that point into its own folder. A new version is frozen only when the owner asks for it.
+
 ---
 
 ## 16. Designed but not in the game yet

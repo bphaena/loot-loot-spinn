@@ -28,5 +28,6 @@ Always run test + build + check:browser before saying something works.
 - `src/game/` — Phaser scenes (Title, Game, End), HUD and menus. Draws the sim; holds no rules.
 
 ## Git / deploy
+- Frozen versions: `versions.json` lists them (id + commit); the workflow publishes each at `/loot-loot-spinn/<id>/` and a list at `/versions/`. Freeze a new one only when the owner asks: add an entry pointing at the commit.
 - Repo: https://github.com/bphaena/loot-loot-spinn, branch `main`. Small working commits, plain-English messages, push after each. Never force-push. Never commit secrets.
 - `.github/workflows/pages.yml` tests, builds and publishes to https://bphaena.github.io/loot-loot-spinn/ on every push to `main` (Vite `base` is `/loot-loot-spinn/` for builds).
