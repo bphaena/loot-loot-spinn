@@ -843,7 +843,7 @@ export class GameScene extends Phaser.Scene {
     ];
     rows.forEach(([k, v], i) => { u.text(cx + 14, 140 + i * 26, k, 13, '#5af0ff'); u.text(cx + 130, 140 + i * 26, v, 12, '#ffffff'); });
     const tip = p.classId === 'slick' ? 'FOCUS lasts up to 4 seconds but gets shorter\neach use on a floor, and a miss means a long\nwait. Overuse it and security comes for you.'
-      : p.classId === 'jimmy' ? 'Every kill adds BUZZ. Go too long without a\nkill and WITHDRAWAL hits: half your buzz gone,\nand you are weak until the next kill.'
+      : p.classId === 'jimmy' ? 'Every kill adds BUZZ; every hit you take knocks\nsome off. Too long without a kill = WITHDRAWAL:\nhalf your buzz gone, weak until the next kill.'
       : 'PARRY sends shots back 5x harder and stuns\nanyone who swings at you. Purple attacks\ncannot be parried: dash instead.';
     u.text(cx + 14, 470, tip, 12, '#ffd23e');
     u.text(640, 560, `${CLASSES[p.classId].name} — ${CLASSES[p.classId].className}: ${CLASSES[p.classId].blurb}`, 14, '#ffffff', 0.5, 0.5);

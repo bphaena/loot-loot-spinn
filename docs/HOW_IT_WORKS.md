@@ -92,6 +92,7 @@ Slick has **Focus** instead of the normal parry.
 
 ### Jimmy — Addict: buzz
 - **Every kill adds 1 buzz.** Each point of buzz is +1.2% damage, +0.5% fire rate and +0.3% move speed, and it does not wear off.
+- **Every hit he takes costs 2 buzz** (puddle and gas ticks count too).
 - **The cap is the floor.** He can never hold more buzz than the number of enemies the floor started with (shown as "BUZZ 18 / 60"). Buzz above the next floor's cap is trimmed when he arrives.
 - **The craving clock** gives him **20 seconds** to get a kill; every kill refills it. It **stops while a menu is open**, runs at about a third speed during a boss fight, and is off on the rest floor and the Ballers Club. It does **not** stop in a bathroom or on a cleared floor.
 - **Withdrawal.** If the clock runs out he loses **half his buzz**, moves 30% slower, deals 40% less damage and takes 50% more, until his next kill. A rest floor also ends it.
@@ -414,7 +415,7 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 66 automated rule checks: endless mode, Slick's Focus (absorbing, the miss penalty, shrinking, security, burst and heal), Jimmy's buzz, cap and withdrawal, starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
+- `npm test` — 67 automated rule checks: endless mode, Slick's Focus (absorbing, the miss penalty, shrinking, security, burst and heal), Jimmy's buzz, cap and withdrawal, starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — plays every floor in an invisible browser, fails on any error, and saves screenshots.
 

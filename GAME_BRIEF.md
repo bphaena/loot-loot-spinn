@@ -250,6 +250,7 @@ The game is fun now; I have nearly beaten the last boss a few times. **These ove
 7. **Plinko.** You drop parts of the gun like plinko balls. Where a part lands determines whether it gets an upgrade or a downgrade, and a risk slider determines by how much.
    - Follow-up (same day): Focus **replaces** Slick's original description (D15). It should be a slightly better parry, but if you miss the cooldown should be a lot worse. The more times you use it on a floor, the shorter it lasts, and if you use it too much it spawns in 3 security guard mobs that chase you down.
    - Follow-up (same day): Jimmy's stat is called his **"buzz"**. The cap is per floor, based on how many enemies there are, so he can never be too overpowered for the floor he is on.
+   - Follow-up: every hit Jimmy takes also reduces his buzz.
 8. **Releases.** A main game link that only changes when I say to release, a beta link for testing the newest changes, and old versions kept playable.
 9. Mirrors in Big Pharma's room were tried (v4) and removed (v5).
 

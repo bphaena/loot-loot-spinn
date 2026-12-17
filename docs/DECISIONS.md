@@ -46,6 +46,7 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - Focus: ring radius 62 (parry is 46). It also blocks melee hits and shockwaves like a parry (+3 count), so it is never worse than a parry. Absorbed shots are not reflected. Unparryable attacks stay unblockable. Cooldown 1.2s after a catch, 5s after a miss. Each use on a floor is 0.3s shorter, down to 1.2s. Security arrives on every 8th use on a floor; the guards never return to a post. Uses on safe floors do not count.
 - Count: max 40, kept between floors. Burst (hold F): 190-pixel blast, each count worth 0.9 of one shot of the held gun (min 10). Heal (hold G): 1.5 health per count. Full charge is 1 second.
 - Buzz: +1.2% damage, +0.5% fire rate, +0.3% speed per point. Cap = enemies the floor started with; excess is trimmed on arriving at a floor.
+- Owner change (2026-12-17, before first trying the beta): every hit Jimmy takes also reduces his buzz. I set it at 2 buzz per hit (`JIMMY.buzzLostPerHit`); the owner did not give a number.
 - Craving clock: 20 seconds, reset by any kill and on arriving at a floor. Stops in menus (not in bathrooms, by the owner's "can't spend too long in a safe room"), runs at 0.35 speed in a boss fight, off on the rest floor and Ballers Club.
 - Withdrawal: lose half the buzz once, then -30% speed, -40% damage, +50% damage taken until the next kill. A rest floor clears it.
 - Character select is on the title screen; "run again" keeps the character.
