@@ -76,7 +76,7 @@ Every gun has one of nine rarities, lowest to highest:
 | 3 | Orange | orange | 1.30x | 2 | 9% | 60 | 300 |
 | 4 | Red | red | 1.50x | 2 | 4% | 80 | 700 |
 | 5 | Gold | gold | 1.75x | 3 | 1.5% | 100 | 1,500 |
-| 6 | Heavenly | white | 2.05x | 3 | 0.4% | 120 | 4,000 |
+| 6 | Heavenly | white, soft glow | 2.05x | 3 | 0.4% | 120 | 4,000 |
 | 7 | Prismatic | turquoise, glows | 2.50x | 4 | 0.08% | 160 | 10,000 |
 | 8 | Dark Matter | black, glows purple | 3.10x | 5 | 0.015% | 200 | 25,000 |
 | 9 | Chippy | green and white, glows | 3.10x | 5 | 0.003% | 200 | 250,000 |

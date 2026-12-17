@@ -37,7 +37,8 @@ describe('starting kit (D23, D24)', () => {
     expect(RARITIES.map((r) => r.name)).toEqual(['Grey', 'Blue', 'Orange', 'Red', 'Gold', 'Heavenly', 'Prismatic', 'Dark Matter', 'Chippy']);
     expect(RARITIES[8].statMult).toBe(RARITIES[7].statMult);
     expect(RARITIES[8].chipValue).toBe(RARITIES[7].chipValue * 10);
-    expect(RARITIES.slice(6).every((r) => r.glow)).toBe(true);
+    expect(RARITIES.slice(5).every((r) => r.glow)).toBe(true);
+    expect(RARITIES.slice(0, 5).some((r) => r.glow)).toBe(false);
   });
 });
 

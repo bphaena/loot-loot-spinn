@@ -279,12 +279,13 @@ export class GameScene extends Phaser.Scene {
     else spr.setTint(otherwise).setTintMode(Phaser.TintModes.MULTIPLY);
   }
 
-  private gunLook(g: Gear): { key: string; tint: number; glow: number | null } {
+  private gunLook(g: Gear): { key: string; tint: number; glow: number | null; soft: number } {
     const r = RARITIES[g.rarity];
     return {
       key: `gun_${g.baseId}${g.rarity === RARITY_CHIPPY ? '_chippy' : ''}`,
       tint: g.rarity === RARITY_CHIPPY ? 0xffffff : r.color === 0x1a1022 ? 0x3a2a4a : r.color,
       glow: r.glow ? (r.color2 && g.rarity !== RARITY_CHIPPY ? r.color2 : r.color) : null,
+      soft: r.glowStrength ?? 1,
     };
   }
 
@@ -309,7 +310,7 @@ export class GameScene extends Phaser.Scene {
       const gx = p.x + Math.cos(p.aim) * 17, gy = p.y - 16 - p.z + Math.sin(p.aim) * 10;
       const spin = p.reloadT > 0 ? (p.reloadT / effectiveStats(p.weapon).reloadTime) * Math.PI * 2 * (left ? 1 : -1) : 0;
       v.gun!.setTexture(look.key).setTint(look.tint).setPosition(gx, gy).setRotation(p.aim + spin).setFlipY(left).setDepth(p.y + (Math.sin(p.aim) > 0 ? 1 : -1)).setVisible(!p.dead);
-      v.glow!.setPosition(gx, gy).setDepth(p.y - 2).setVisible(!p.dead && look.glow !== null).setTint(look.glow ?? 0xffffff).setScale(1 + Math.sin(time / 200) * 0.15).setAlpha(0.8);
+      v.glow!.setPosition(gx, gy).setDepth(p.y - 2).setVisible(!p.dead && look.glow !== null).setTint(look.glow ?? 0xffffff).setScale(1 + Math.sin(time / 200) * 0.15).setAlpha(0.8 * look.soft);
       if (p.chargeT > 0 && !p.dead) {
         // winding up a chip throw
         const f = Math.min(1, p.chargeT / CHIP_THROW.chargeTime);
@@ -371,7 +372,7 @@ export class GameScene extends Phaser.Scene {
       if (k.kind === 'gear') {
         const look = this.gunLook(k.gear!);
         return {
-          glow: this.add.image(k.x, k.y, 'fx_glow').setTint(look.glow ?? look.tint).setBlendMode(Phaser.BlendModes.ADD).setScale(look.glow ? 1.6 : 1).setAlpha(look.glow ? 0.9 : 0.5),
+          glow: this.add.image(k.x, k.y, 'fx_glow').setTint(look.glow ?? look.tint).setBlendMode(Phaser.BlendModes.ADD).setScale(look.glow ? 1.6 : 1).setAlpha(look.glow ? 0.9 * look.soft : 0.5),
           spr: this.add.image(k.x, k.y, look.key).setTint(look.tint).setScale(S),
         };
       }

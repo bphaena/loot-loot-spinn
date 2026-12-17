@@ -7,6 +7,7 @@ export interface RarityDef {
   color: number; // main colour
   color2?: number; // second colour (Chippy is green AND white)
   glow: boolean;
+  glowStrength?: number; // 1 = full glow (default), lower = softer
   statMult: number; // multiplies the weapon's base stats
   slots: number; // trait slots a fresh item of this rarity has
   dropWeight: number; // relative chance when loot is rolled
@@ -21,7 +22,7 @@ export const RARITIES: RarityDef[] = [
   { id: 'red', name: 'Red', color: 0xff3b3b, glow: false, statMult: 1.5, slots: 2, dropWeight: 4, spinCostMult: 2, chipValue: 700 },
   { id: 'gold', name: 'Gold', color: 0xffd23e, glow: false, statMult: 1.75, slots: 3, dropWeight: 1.5, spinCostMult: 2.5, chipValue: 1500 },
   // Heavenly was called "White" and sat below Gold in the original brief; the owner renamed it and moved it above Gold.
-  { id: 'heavenly', name: 'Heavenly', color: 0xffffff, glow: false, statMult: 2.05, slots: 3, dropWeight: 0.4, spinCostMult: 3, chipValue: 4000 },
+  { id: 'heavenly', name: 'Heavenly', color: 0xffffff, color2: 0xfff0b0, glow: true, glowStrength: 0.55, statMult: 2.05, slots: 3, dropWeight: 0.4, spinCostMult: 3, chipValue: 4000 },
   { id: 'prismatic', name: 'Prismatic', color: 0x2ee6d6, glow: true, statMult: 2.5, slots: 4, dropWeight: 0.08, spinCostMult: 4, chipValue: 10000 },
   { id: 'darkmatter', name: 'Dark Matter', color: 0x1a1022, color2: 0x8a4dff, glow: true, statMult: 3.1, slots: 5, dropWeight: 0.015, spinCostMult: 5, chipValue: 25000 },
   // Chippy: same power as Dark Matter, worth 10x the chips, very rare, skin made of chips.
