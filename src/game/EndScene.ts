@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { playSound, unlockAudio } from '../assets/loader';
 import { CLASSES } from '../data/classes';
-import { FONT } from './ui';
+import { RES } from './main';
+import { fitCamera, FONT } from './ui';
 
 export interface EndData {
   won: boolean;
@@ -22,6 +23,7 @@ export class EndScene extends Phaser.Scene {
   constructor() { super('End'); }
 
   create(data: EndData) {
+    fitCamera(this, RES);
     const cx = 640;
     this.cameras.main.setBackgroundColor(data.won ? '#1a1206' : '#16060a');
     playSound(this, data.won ? 'win' : 'lose');

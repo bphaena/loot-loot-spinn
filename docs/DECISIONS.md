@@ -137,6 +137,7 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - His room has four pillars. He is wider than a tile, so he paths with extra clearance to avoid getting wedged.
 
 ## Tech
+- Sharp text (owner reported blurry text, 2026-12-17): the picture is drawn at twice 1280 x 720 (`RES` in `src/game/main.ts`) and each scene's camera zooms by the same amount, so game code still works in 1280 x 720. All text is drawn at full resolution and smoothed. Trait names on the slot machine reels are white on a dark strip instead of dark text with a dark outline.
 - Main / beta / old versions (owner asked 2026-12-17): the main link serves the released version named by `"main"` in `versions.json`; `/beta/` serves the newest code on every push; every release keeps a frozen link (`/v1/`, `/v2/`...); `/versions/` lists them. All work still goes to the one git branch `main`; "beta" and "main game" are published folders, not git branches (simpler, and nothing can drift apart). A release happens only when the owner says so. v1 = Milestone 1, v2 = ten floors, v3 = dash/parry/four bosses, v4 = mirrors (the main game when this was set up, since that was already what the main link showed).
 - Phaser 4.3, Vite 8, TypeScript 7. Art is 16-pixel-scale pixel art drawn in code and shown at 3x; sound effects are synthesized. No music yet.
 - Game rules run at a fixed 60 steps per second, separately from drawing, with a seeded random generator.

@@ -15,7 +15,8 @@ import { parryRadius } from '../sim/core';
 import { chipIdxForValue, createWorld, enterFloor, interactTarget, repairCost, step, STEP } from '../sim/sim';
 import { T_BATH, T_BOSS, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
 import type { EndData } from './EndScene';
-import { css, FONT, Ui } from './ui';
+import { RES } from './main';
+import { css, fitCamera, FONT, Ui } from './ui';
 
 const S = 3; // every art pixel is drawn 3x3 on screen
 const W = 1280, H = 720;
@@ -68,6 +69,7 @@ export class GameScene extends Phaser.Scene {
     this.floorImg = undefined; this.acc = 0; this.ended = false; this.actions = []; this.snapCamera = true; this.paused = false; this.hitstop = 0;
     this.floorG = this.add.graphics().setDepth(0.8);
     this.cameras.main.setBackgroundColor('#0b0710');
+    fitCamera(this, RES);
     this.world = createWorld((Math.random() * 2 ** 31) | 0, [this.classId]);
     this.hud = new Ui(this, 100000, 0);
     this.wui = new Ui(this, 90000, 1);
@@ -183,7 +185,7 @@ export class GameScene extends Phaser.Scene {
     const down = ptr.leftButtonDown();
     this.hud.click = down && !this.wasDown;
     this.wasDown = down;
-    this.hud.mx = ptr.x; this.hud.my = ptr.y;
+    this.hud.mx = ptr.x / RES; this.hud.my = ptr.y / RES;
     const wp = cam.getWorldPoint(ptr.x, ptr.y);
     return {
       moveX: (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0),
@@ -197,7 +199,7 @@ export class GameScene extends Phaser.Scene {
 
   private updateCamera(dt: number) {
     const cam = this.cameras.main, p = this.me, ptr = this.input.activePointer;
-    const tx = p.x + (ptr.x - W / 2) * 0.18 - W / 2, ty = p.y - 20 + (ptr.y - H / 2) * 0.18 - H / 2;
+    const tx = p.x + (ptr.x / RES - W / 2) * 0.18 - W / 2, ty = p.y - 20 + (ptr.y / RES - H / 2) * 0.18 - H / 2;
     const k = this.snapCamera ? 1 : 1 - Math.pow(0.0005, dt);
     this.snapCamera = false;
     cam.scrollX += (tx - cam.scrollX) * k;
@@ -901,7 +903,8 @@ export class GameScene extends Phaser.Scene {
       if (id) {
         const t = TRAITS[id];
         u.text(rx + rw / 2, ry + 30 + (stopped ? 0 : ((time / 3) % 30) - 15), t.symbol, 28, css(t.color === 0xffffff ? 0x444455 : t.color), 0.5, 0.5);
-        if (stopped) u.text(rx + rw / 2, ry + 64, t.name, 11, '#2a1a3a', 0.5, 0.5);
+        // the name on a dark strip, so it reads clearly
+        if (stopped) { u.rect(rx + 3, ry + 58, rw - 6, 22, 0x1a1024); u.text(rx + rw / 2, ry + 69, t.name, t.name.length > 9 ? 11 : 13, '#ffffff', 0.5, 0.5); }
         if (stopped && hot) hint = `${t.name}: ${t.desc}`;
       } else u.text(rx + rw / 2, ry + 43, 'empty', 14, '#9a8aa8', 0.5, 0.5);
     }

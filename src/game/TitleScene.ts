@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { createAssets, playSound, preloadAssets, unlockAudio } from '../assets/loader';
 import { CHIP_DENOMS } from '../data/balance';
 import { CLASSES } from '../data/classes';
-import { FONT } from './ui';
+import { RES } from './main';
+import { fitCamera, FONT } from './ui';
 
 export const CONTROLS = [
   'WASD move', 'MOUSE aim', 'CLICK shoot', 'R reload', 'SHIFT dash', 'SPACE parry', 'Q switch gun', 'E use', 'RIGHT CLICK throw chip', 'TAB pause + controls',
@@ -14,6 +15,7 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     createAssets(this);
+    fitCamera(this, RES);
     const cx = 640;
     // the beta link says so, so nobody mistakes it for the main game
     const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};

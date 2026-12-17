@@ -2,6 +2,11 @@
 
 import Phaser from 'phaser';
 
+/** Call first thing in every scene: makes the scene draw in 1280 x 720 units on the bigger picture. */
+export function fitCamera(scene: Phaser.Scene, res: number): void {
+  scene.cameras.main.setOrigin(0, 0).setZoom(res);
+}
+
 export const FONT = '"Courier New", Courier, monospace';
 export const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
