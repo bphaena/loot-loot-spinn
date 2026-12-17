@@ -1,0 +1,204 @@
+// Shared game-rule helpers: movement against the map, damage, kills, drops, the jackpot meter.
+
+import { CHIP_DENOMS, DROPS, JACKPOT, KENNY, KILL_REWARD, PLAYER, TILE } from '../data/balance';
+import { ENEMIES, LEVEL_SCALING } from '../data/enemies';
+import { effectiveStats, rollGear } from './gear';
+import { elevatorOf, isSafeTile, tileAt, tileAtWorld, tileHeight } from './map';
+import { Rng } from './rng';
+import type { Enemy, Floor, Gear, Pickup, Player, Projectile, World } from './types';
+
+// One random stream per world. Kept outside the World object so the World stays plain data.
+const rngs = new WeakMap<World, Rng>();
+export function rngOf(w: World): Rng {
+  let r = rngs.get(w);
+  if (!r) { r = new Rng(w.seed); rngs.set(w, r); }
+  return r;
+}
+export const newId = (w: World) => w.nextId++;
+
+export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
+
+/** Is a circle at (x,y) blocked by the map? z = how high the thing is off the ground. */
+export function blocked(f: Floor, x: number, y: number, r: number, z: number, isEnemy: boolean): boolean {
+  const x0 = Math.floor((x - r) / TILE), x1 = Math.floor((x + r) / TILE);
+  const y0 = Math.floor((y - r) / TILE), y1 = Math.floor((y + r) / TILE);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const t = tileAt(f, tx, ty);
+    const solid = tileHeight(t) > z + 6 || (isEnemy && isSafeTile(t));
+    if (!solid) continue;
+    // circle vs tile rectangle
+    const cx = Math.max(tx * TILE, Math.min(x, (tx + 1) * TILE));
+    const cy = Math.max(ty * TILE, Math.min(y, (ty + 1) * TILE));
+    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r) return true;
+  }
+  return false;
+}
+
+/** Move with sliding along walls. Returns true if it moved at all. */
+export function moveBody(f: Floor, b: { x: number; y: number }, dx: number, dy: number, r: number, z: number, isEnemy: boolean): boolean {
+  let moved = false;
+  if (dx !== 0 && !blocked(f, b.x + dx, b.y, r, z, isEnemy)) { b.x += dx; moved = true; }
+  if (dy !== 0 && !blocked(f, b.x, b.y + dy, r, z, isEnemy)) { b.y += dy; moved = true; }
+  return moved;
+}
+
+export function groundHeight(f: Floor, x: number, y: number): number {
+  const h = tileHeight(tileAtWorld(f, x, y));
+  return h > 1000 ? 0 : h;
+}
+
+export function nearestPlayer(w: World, x: number, y: number, includeSafe = false): Player | null {
+  let best: Player | null = null, bd = Infinity;
+  for (const p of w.players) {
+    if (p.dead || (!includeSafe && p.inSafeRoom)) continue;
+    const d = dist(x, y, p.x, p.y);
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+
+export function spawnProjectile(w: World, o: Partial<Projectile> & { kind: Projectile['kind']; x: number; y: number; vx: number; vy: number; damage: number }): Projectile {
+  const p: Projectile = {
+    id: newId(w), fromPlayer: false, ownerId: -1, z: 12, radius: 5, life: 1.6, pierce: 0, bounces: 0,
+    chipValue: 0, chipIdx: 0, charged: false, hit: [], dead: false, ...o,
+  };
+  w.projectiles.push(p);
+  return p;
+}
+
+export function spawnPickup(w: World, kind: Pickup['kind'], x: number, y: number, value: number, gear?: Gear, burst = 120): Pickup {
+  const rng = rngOf(w);
+  const a = rng.range(0, Math.PI * 2), s = rng.range(0.3, 1) * burst;
+  const p: Pickup = { id: newId(w), kind, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, value, gear, age: 0, dead: false };
+  w.pickups.push(p);
+  return p;
+}
+
+/** Drop a pile of chips worth `total`, as a handful of chip pickups. */
+export function dropChips(w: World, x: number, y: number, total: number, burst = 120): void {
+  total = Math.round(total);
+  if (total <= 0) return;
+  let pieces = 0;
+  for (let i = CHIP_DENOMS.length - 1; i >= 0 && total > 0; i--) {
+    const v = CHIP_DENOMS[i].value;
+    while (total >= v && pieces < 9) { spawnPickup(w, 'chips', x, y, v, undefined, burst); total -= v; pieces++; }
+  }
+  if (total > 0) spawnPickup(w, 'chips', x, y, total, undefined, burst);
+}
+
+export function chipIdxForValue(value: number): number {
+  let idx = 0;
+  for (let i = 0; i < CHIP_DENOMS.length; i++) if (CHIP_DENOMS[i].value <= value) idx = i;
+  return idx;
+}
+
+export function healPlayer(p: Player, amount: number): void {
+  if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + amount);
+}
+
+export function damagePlayer(w: World, p: Player, amount: number): boolean {
+  if (p.dead || p.invuln > 0 || p.inSafeRoom || w.status !== 'playing') return false;
+  amount = Math.round(amount);
+  p.hp -= amount;
+  p.invuln = PLAYER.hurtInvuln;
+  p.hurtT = 0.25;
+  w.events.push({ type: 'damage', x: p.x, y: p.y - p.z, amount, crit: false, jackpot: false, toPlayer: true });
+  if (p.hp <= 0) {
+    p.hp = 0;
+    p.dead = true;
+    p.menu = null;
+    if (w.players.every((q) => q.dead)) { w.status = 'lost'; w.endT = 1.6; }
+  }
+  return true;
+}
+
+export function enemyDamageMult(e: Enemy): number {
+  return 1 + (e.level - 1) * LEVEL_SCALING.damagePerLevel;
+}
+
+/** A player's attack lands on an enemy. Works out jackpot hits (Kenny), applies damage, handles the kill. */
+export function hurtEnemy(w: World, e: Enemy, baseDamage: number, by: Player | null, critBonus = 0): number {
+  if (e.dead) return 0;
+  const rng = rngOf(w);
+  const jackpot = !!by && by.classId === 'kenny' && by.jackpotT > 0; // D14
+  const crit = jackpot || rng.chance(PLAYER.baseCritChance + critBonus);
+  const amount = Math.max(1, Math.round(baseDamage * (crit ? PLAYER.critMult : 1)));
+  e.hp -= amount;
+  e.hurtT = 0.12;
+  e.angry = true;
+  w.events.push({ type: 'damage', x: e.x, y: e.y - 30, amount, crit, jackpot, toPlayer: false });
+  if (e.hp <= 0) killEnemy(w, e, by);
+  return amount;
+}
+
+export function killEnemy(w: World, e: Enemy, by: Player | null): void {
+  const rng = rngOf(w);
+  const def = ENEMIES[e.type];
+  e.dead = true;
+  e.hp = 0;
+  w.stats.kills++;
+  w.events.push({ type: 'kill', x: e.x, y: e.y, enemy: e.type });
+
+  if (by) {
+    by.kills++;
+    // D17 — a little health and a speed / fire-rate boost
+    healPlayer(by, KILL_REWARD.heal);
+    by.boostT = KILL_REWARD.boostTime;
+    by.boostStacks = Math.min(KILL_REWARD.maxStacks, by.boostStacks + 1);
+    // D14 — Kenny: every hit is a jackpot after a kill
+    if (by.classId === 'kenny') by.jackpotT = KENNY.jackpotWindow;
+  }
+
+  // Chips. The Pit Boss has chips: 0, so he drops none (D29).
+  if (def.chips > 0) {
+    const bonus = by ? effectiveStats(by.weapon).chipBonus : 0;
+    dropChips(w, e.x, e.y, def.chips * (1 + (e.level - 1) * LEVEL_SCALING.chipsPerLevel) * (1 + bonus) * rng.range(0.7, 1.3));
+  }
+  if (!def.boss) {
+    if (rng.chance(DROPS.ammoChance)) spawnPickup(w, 'ammo', e.x, e.y, 1);
+    if (rng.chance(DROPS.healthChance)) spawnPickup(w, 'health', e.x, e.y, DROPS.healthAmount);
+    if (def.miniBoss || rng.chance(DROPS.gearChance)) spawnPickup(w, 'gear', e.x, e.y, 0, rollGear(newId(w), rng, def.miniBoss ? 2 : 1), 60);
+  }
+
+  // D8 — kills fill the jackpot meter
+  if (def.jackpot > 0) {
+    w.jackpot.value += def.jackpot * (1 + (e.level - 1) * 0.2);
+    if (w.jackpot.value >= w.jackpot.target) payJackpot(w, by ? by.x : e.x, by ? by.y : e.y);
+  }
+
+  if (e.type === 'groom') {
+    for (const o of w.enemies) if (o.type === 'bachelor' && !o.dead) o.angry = true;
+    w.events.push({ type: 'text', x: e.x, y: e.y - 50, text: 'THE WEDDING IS OFF!', color: 0xffffff });
+    completeObjective(w);
+  }
+  if (def.boss) {
+    completeObjective(w);
+    w.projectiles.length = 0;
+    w.shockwaves.length = 0;
+    if (w.floorIndex === lastFloorIndex(w)) { w.status = 'won'; w.endT = 2.6; }
+  }
+}
+
+// set by sim.ts so core doesn't need to know the floor list
+let floorCount = 3;
+export function setFloorCount(n: number) { floorCount = n; }
+function lastFloorIndex(_w: World) { return floorCount - 1; }
+
+export function completeObjective(w: World): void {
+  if (w.floor.objectiveDone) return;
+  w.floor.objectiveDone = true;
+  elevatorOf(w.floor).open = true;
+  w.events.push({ type: 'sound', name: 'elevator' });
+}
+
+export function payJackpot(w: World, x: number, y: number): void {
+  const rng = rngOf(w);
+  const chips = JACKPOT.chipPayout + JACKPOT.chipPayoutPerFloor * w.floorIndex;
+  w.jackpot.value = Math.max(0, w.jackpot.value - w.jackpot.target);
+  w.jackpot.target = Math.round(w.jackpot.target * JACKPOT.targetGrowth);
+  w.jackpot.count++;
+  w.stats.jackpots++;
+  dropChips(w, x, y, chips, 220);
+  spawnPickup(w, 'gear', x, y, 0, rollGear(newId(w), rng, JACKPOT.lootLuck), 90);
+  w.events.push({ type: 'jackpot', x, y, chips });
+}
