@@ -612,6 +612,18 @@ function bossFight(seed: number, type: string) {
   return { w, boss, p };
 }
 
+describe('High Roller', () => {
+  it('his chip rings do not leave worthless chips lying on the floor', () => {
+    const w = createWorld(3);
+    const p = w.players[0];
+    p.maxHp = p.hp = 1e6;
+    w.enemies.length = 0;
+    spawnEnemy(w, 'highroller', p.x + 150, p.y, 1);
+    run(w, 14);
+    expect(w.pickups.filter((k) => k.kind === 'chips' && k.value <= 0).length).toBe(0);
+  });
+});
+
 describe('Speed Dealer (D28)', () => {
   it('takes your chips faster the longer the fight lasts, and darts around the room', () => {
     const { w, boss, p } = bossFight(3, 'speeddealer');

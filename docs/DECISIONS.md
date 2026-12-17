@@ -33,6 +33,7 @@ The owner beat the game in about 15 minutes and found it trivially easy. Their r
 - **Big Pharma second phase**: he is briefly invulnerable while growing. Walls and pillars block his lasers, so his room has rows of pillars.
 - **Overall difficulty**: enemy health +32% and damage +11% per level (was 22 / 10), packs of 3-6 (was 2-5), kill heal 2 (was 4), faster and harder-hitting basic enemies, bosses at the floor's level. One dial for the whole game is in `src/data/balance.ts` (`DIFFICULTY`). Nobody has played this version yet, so these numbers are a first guess.
 - Co-op note: when one player starts a boss fight, any living players outside the room are pulled in next to them.
+- Bug fixed (owner found it on floor 3, 2026-12-17): the High Roller's chip rings left white chips worth 0 lying on the floor that did nothing when picked up. Only chips a player threw now land on the floor.
 - Bug fixed: standing in a puddle used to make you briefly immune to everything else. Puddles and clouds now hurt on their own timer.
 
 - **Mirrors in Big Pharma's room** (owner suggested 2026-12-17: mirrors you can use to reflect his lasers back). My reading: four fixed mirrors; no aiming needed. A live laser landing on a mirror bounces back only while a player stands within 100 pixels of it, so it is a positioning play, not a free hit. 6% of his health, 1.8s stun, ends his lasers, 6s rest per mirror. Numbers are in `MIRROR` in `src/data/balance.ts`.

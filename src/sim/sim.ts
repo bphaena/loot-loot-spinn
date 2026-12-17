@@ -574,7 +574,8 @@ function endProjectile(w: World, pr: Projectile, x: number, y: number): void {
   pr.dead = true;
   if (pr.explode > 0 && pr.fromPlayer) explodeAt(w, x, y, pr.explode, pr.damage, w.players.find((p) => p.id === pr.ownerId) ?? null);
   // a thrown chip that missed lands on the floor and can be picked back up
-  if (pr.kind === 'chip' && pr.hit.length === 0) {
+  // (only chips a player actually paid for: the High Roller's chip rings are worth nothing and leave nothing)
+  if (pr.kind === 'chip' && pr.chipValue > 0 && pr.hit.length === 0) {
     const pk = spawnPickup(w, 'chips', x, y, pr.chipValue, undefined, 0);
     pk.vx = 0; pk.vy = 0;
   }

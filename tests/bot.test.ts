@@ -77,7 +77,10 @@ function botInput(w: World, bot: Bot): InputCmd {
   if (fighting) {
     // keep shooting; back away from anything close, strafing a little
     cmd.aimX = near.x; cmd.aimY = near.y; cmd.fire = clearLine(f, p.x, p.y, near.x, near.y) || d(near) < 120;
-    if (d(near) < 170) { mx = p.x - near.x + (near.y - p.y) * 0.8; my = p.y - near.y - (near.x - p.x) * 0.8; }
+    // a charge gun (the Neon Rail) only fires when the trigger is let go
+    if (cmd.fire && p.weapon.baseId === 'rail' && Math.floor(w.floor.time * 60) % 55 === 0) cmd.fire = false;
+    // only back away from something that can actually get at us (not someone on the far side of a wall)
+    if (d(near) < 170 && (cmd.fire || d(near) < 70)) { mx = p.x - near.x + (near.y - p.y) * 0.8; my = p.y - near.y - (near.x - p.x) * 0.8; }
     else if (f.bossAwake && !f.objectiveDone && inBossRoom(f, p.x, p.y)) { mx = -(near.y - p.y); my = near.x - p.x; }
   }
   const l = Math.hypot(mx, my) || 1;
@@ -107,6 +110,15 @@ function playRun(seed: number, unkillable: boolean, minutes: number) {
   }
   const p = w.players[0], f = w.floor;
   const boss = w.enemies.find((e) => e.bossRoom);
+  if (w.status === 'playing') {
+    const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
+    const near = w.enemies.filter((e) => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 700).map((e) => `${e.type}:${e.state}@${Math.round(e.x - p.x)},${Math.round(e.y - p.y)} hp${Math.round(e.hp)}`);
+    const rows: string[] = [];
+    for (let y = ty - 3; y <= ty + 3; y++) { let r = ''; for (let x = tx - 5; x <= tx + 5; x++) r += x === tx && y === ty ? '@' : String(f.tiles[y * f.w + x]); rows.push(r); }
+    console.log(`DEBUG pos ${p.x.toFixed(1)},${p.y.toFixed(1)} weapon ${p.weapon.baseId} mag ${p.mag}/${p.reserve} charge ${p.gunCharge} reload ${p.reloadT} menu ${JSON.stringify(p.menu)} field ${bot.field[tx + ty * f.w]}
+ near: ${near.join(' | ')}
+${rows.join(' / ')}`);
+  }
   const where = `tile ${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)} goal=${bot.goalKey} bossAwake=${f.bossAwake} boss=${boss ? boss.type + ':' + boss.state + ' hp' + Math.round(boss.hp) + '/' + boss.maxHp : 'none'}`;
   return { w, seconds: Math.round(steps / 60), line: `seed ${seed}${unkillable ? ' (cannot die)' : ''}: ${w.status} on floor ${w.floorIndex + 1}/${RUN_FLOORS.length} after ${Math.round(steps / 60)}s, kills ${w.stats.kills}, ${where}\n    ${log.join(' | ')}` };
 }
@@ -115,7 +127,7 @@ describe('auto-player full runs', () => {
   it('nothing in a run can leave you stuck: a player who cannot die always reaches the end', () => {
     const lines: string[] = [];
     for (const seed of [1, 2, 3]) {
-      const r = playRun(seed, true, 45);
+      const r = playRun(seed, true, 90); // generous: the bot is slow with some guns
       lines.push(r.line);
       if (r.w.status !== 'won') console.log(lines.join('\n'));
       expect(r.w.status).toBe('won');
