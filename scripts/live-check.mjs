@@ -14,6 +14,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 const res = await page.goto(URL);
 await new Promise((r) => setTimeout(r, 2500));
 await page.mouse.click(640, 360);
+await page.keyboard.press('1'); // newer versions ask which character to play
 await new Promise((r) => setTimeout(r, 2000));
 const ok = await page.evaluate('!!(window.__lls && window.__lls.world && window.__lls.world().players[0].chips > 0)');
 await page.screenshot({ path: 'scripts/shots/live.png' });
