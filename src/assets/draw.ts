@@ -214,6 +214,13 @@ export const bullet: Painter = (c) => { r(c, 0, 0, 6, 3, '#ffe14a'); r(c, 4, 0, 
 export const coin: Painter = outlined(7, 7, (c) => { r(c, 2, 1, 3, 5, '#ffd23e'); r(c, 1, 2, 5, 3, '#ffd23e'); r(c, 3, 2, 1, 3, '#8a6a1c'); });
 export const dice: Painter = outlined(9, 9, (c) => { r(c, 1, 1, 7, 7, '#f6f0e0'); r(c, 2, 2, 1, 1, '#c22'); r(c, 6, 6, 1, 1, '#c22'); r(c, 4, 4, 1, 1, '#c22'); r(c, 6, 2, 1, 1, '#c22'); r(c, 2, 6, 1, 1, '#c22'); });
 export const champagne: Painter = (c) => { r(c, 1, 0, 4, 6, 'rgba(255,240,170,0.9)'); r(c, 0, 1, 6, 4, 'rgba(255,240,170,0.9)'); r(c, 2, 2, 1, 1, '#fff'); };
+export const card: Painter = outlined(7, 9, (c) => { r(c, 1, 1, 5, 7, '#f6f0e0'); r(c, 2, 2, 1, 1, '#c8202e'); r(c, 4, 6, 1, 1, '#c8202e'); r(c, 3, 4, 1, 1, '#c8202e'); });
+export const cork: Painter = outlined(8, 8, (c) => { r(c, 2, 1, 4, 6, '#c8a070'); r(c, 1, 2, 6, 4, '#c8a070'); r(c, 2, 2, 2, 1, '#e8c8a0'); r(c, 2, 5, 4, 1, '#8a6a40'); });
+export const pill: Painter = outlined(9, 6, (c) => { r(c, 1, 1, 4, 4, '#ff5a7a'); r(c, 5, 1, 3, 4, '#f6f0e0'); r(c, 2, 1, 2, 1, '#ffa0b4'); });
+export const curse: Painter = (c) => { r(c, 3, 0, 5, 11, '#b04dff'); r(c, 0, 3, 11, 5, '#b04dff'); r(c, 2, 2, 7, 7, '#8a2be0'); r(c, 4, 4, 3, 3, '#f0d0ff'); };
+export const shell: Painter = outlined(9, 9, (c) => { r(c, 2, 1, 5, 7, '#35d455'); r(c, 1, 2, 7, 5, '#35d455'); r(c, 3, 3, 3, 3, '#f2f2f2'); r(c, 4, 1, 1, 1, '#f2f2f2'); r(c, 4, 7, 1, 1, '#f2f2f2'); r(c, 1, 4, 1, 1, '#f2f2f2'); r(c, 7, 4, 1, 1, '#f2f2f2'); });
+export const rail: Painter = (c) => { r(c, 0, 1, 16, 3, '#2ee6d6'); r(c, 2, 0, 12, 5, 'rgba(46,230,214,0.5)'); r(c, 4, 2, 12, 1, '#ffffff'); };
+export const playerCard: Painter = outlined(8, 6, (c) => { r(c, 1, 1, 6, 4, '#f6f0e0'); r(c, 2, 2, 1, 1, '#2a2a33'); r(c, 5, 3, 1, 1, '#2a2a33'); });
 export const reflectOrb: Painter = (c) => { r(c, 2, 0, 6, 10, '#ffd23e'); r(c, 0, 2, 10, 6, '#ffd23e'); r(c, 3, 3, 4, 4, '#fff'); };
 export const ammoBox: Painter = outlined(12, 10, (c) => { r(c, 1, 2, 10, 7, '#4a6a2e'); r(c, 1, 2, 10, 2, '#6a8f42'); r(c, 3, 5, 1, 3, '#ffe14a'); r(c, 5, 5, 1, 3, '#ffe14a'); r(c, 7, 5, 1, 3, '#ffe14a'); });
 export const heart: Painter = outlined(11, 10, (c) => { r(c, 1, 2, 4, 3, '#ff4a6a'); r(c, 6, 2, 4, 3, '#ff4a6a'); r(c, 2, 1, 2, 1, '#ff4a6a'); r(c, 7, 1, 2, 1, '#ff4a6a'); r(c, 2, 5, 7, 1, '#ff4a6a'); r(c, 3, 6, 5, 1, '#ff4a6a'); r(c, 4, 7, 3, 1, '#ff4a6a'); r(c, 5, 8, 1, 1, '#ff4a6a'); r(c, 2, 2, 1, 1, '#fff'); });
@@ -224,6 +231,10 @@ export const gun = (base: string, chippy = false): Painter => outlined(18, 11, (
   if (base === 'pistol') { r(c, 3, 2, 10, 3, body); r(c, 3, 5, 3, 4, dark); r(c, 7, 5, 2, 1, dark); }
   else if (base === 'revolver') { r(c, 3, 2, 12, 2, body); r(c, 5, 2, 4, 4, dark); r(c, 3, 4, 3, 5, dark); r(c, 14, 1, 1, 1, body); }
   else if (base === 'smg') { r(c, 2, 2, 13, 3, body); r(c, 3, 5, 2, 4, dark); r(c, 8, 5, 2, 5, dark); r(c, 1, 3, 2, 3, dark); }
+  else if (base === 'rifle') { r(c, 1, 3, 16, 2, body); r(c, 1, 3, 4, 4, dark); r(c, 7, 5, 2, 4, dark); r(c, 11, 5, 1, 3, dark); r(c, 9, 1, 4, 1, dark); r(c, 16, 2, 1, 4, dark); }
+  else if (base === 'launcher') { r(c, 2, 1, 13, 5, body); r(c, 13, 0, 3, 7, dark); r(c, 4, 6, 2, 4, dark); r(c, 8, 6, 2, 3, dark); r(c, 3, 2, 8, 1, dark); }
+  else if (base === 'cards') { r(c, 3, 3, 9, 3, body); r(c, 3, 6, 3, 4, dark); r(c, 11, 1, 5, 7, body); r(c, 12, 2, 3, 5, dark); r(c, 13, 3, 1, 3, body); }
+  else if (base === 'rail') { r(c, 1, 2, 16, 1, body); r(c, 1, 6, 16, 1, body); r(c, 1, 3, 6, 3, dark); r(c, 8, 4, 8, 1, body); r(c, 3, 7, 2, 3, dark); r(c, 7, 3, 1, 3, body); r(c, 11, 3, 1, 3, dark); r(c, 14, 3, 1, 3, dark); }
   else { r(c, 1, 3, 16, 2, body); r(c, 1, 5, 5, 2, dark); r(c, 1, 3, 3, 5, '#c8a070'); r(c, 9, 5, 4, 1, dark); }
   if (chippy) {
     // "made of chips": poker chip edge marks all over it

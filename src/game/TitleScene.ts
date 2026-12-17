@@ -7,10 +7,10 @@ import { FONT } from './ui';
 export const CONTROLS = [
   'WASD  move          MOUSE  aim',
   'LEFT CLICK  shoot   R  reload',
+  'SHIFT  dash         SPACE  parry',
+  'Q  switch gun       E  use / pick up',
   'RIGHT CLICK  throw a chip (hold to wind up)',
-  'Q / mouse wheel  pick which chip to throw',
-  'SPACE  jump         E  use / pick up',
-  'M  mute',
+  'ESC / TAB  pause and see your guns',
 ];
 
 export class TitleScene extends Phaser.Scene {

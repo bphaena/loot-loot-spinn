@@ -3,13 +3,13 @@
 
 import Phaser from 'phaser';
 import { assetImage, createAssets, playSound, toggleMute } from '../assets/loader';
-import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, KILL_REWARD, TILE } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, KILL_REWARD, PARRY, TILE } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { THEMES } from '../data/floors';
 import { RARITIES, RARITY_CHIPPY } from '../data/rarities';
 import { GEAR_TUNING, STAT_LINES, TRAITS, TRAIT_IDS, WEAPON_BASES } from '../data/weapons';
 import { currentBet, handValue } from '../sim/blackjack';
-import { effectiveStats, gearName, spinCost } from '../sim/gear';
+import { effectiveStats, featureChance, gearName, lockCount, spinCost } from '../sim/gear';
 import { chipIdxForValue, createWorld, enterFloor, interactTarget, repairCost, step, STEP } from '../sim/sim';
 import { T_BATH, T_BOSS, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
 import type { EndData } from './EndScene';
@@ -25,7 +25,10 @@ export class GameScene extends Phaser.Scene {
   private localId = 0;
   private acc = 0;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
-  private edges = { jump: false, reload: false, interact: false, chipNext: false, chipPrev: false };
+  private edges = { dash: false, parry: false, switchWeapon: false, reload: false, interact: false, chipNext: false, chipPrev: false };
+  private paused = false;
+  private hitstop = 0;
+  private floorG!: Phaser.GameObjects.Graphics;
   private actions: Action[] = [];
   private wheel = 0;
   private wasDown = false;
@@ -54,39 +57,58 @@ export class GameScene extends Phaser.Scene {
   create() {
     createAssets(this);
     this.enemyV = new Map(); this.playerV = new Map(); this.projV = new Map(); this.pickV = new Map(); this.propV = new Map();
-    this.floorImg = undefined; this.acc = 0; this.ended = false; this.actions = []; this.snapCamera = true;
+    this.floorImg = undefined; this.acc = 0; this.ended = false; this.actions = []; this.snapCamera = true; this.paused = false; this.hitstop = 0;
+    this.floorG = this.add.graphics().setDepth(0.8);
     this.cameras.main.setBackgroundColor('#0b0710');
     this.world = createWorld((Math.random() * 2 ** 31) | 0);
     this.hud = new Ui(this, 100000, 0);
     this.wui = new Ui(this, 90000, 1);
     this.miniImg = undefined; this.miniTex = undefined;
     this.miniG = this.add.graphics().setDepth(100000.7).setScrollFactor(0);
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.input.keyboard!.addCapture('TAB,SPACE');
     this.input.mouse?.disableContextMenu();
     // one-shot key presses (listening to the key event itself means even a very quick tap is never missed)
     const press = (key: string, fn: () => void) => this.input.keyboard!.on(`keydown-${key}`, (ev: KeyboardEvent) => { if (!ev.repeat) fn(); });
-    press('SPACE', () => { this.edges.jump = true; });
+    press('SPACE', () => { this.edges.parry = true; });
+    press('SHIFT', () => { this.edges.dash = true; });
     press('R', () => { this.edges.reload = true; });
     press('E', () => { this.edges.interact = true; });
-    press('Q', () => { this.edges.chipNext = true; });
+    press('Q', () => { this.edges.switchWeapon = true; });
+    press('C', () => { this.edges.chipNext = true; });
     // menu keys do different things depending on which menu is open
     const menuKey = (slot: Action | null, cashier: Action | null, blackjack: Action | null) => () => {
       const kind = this.me.menu?.kind;
       const a = kind === 'slot' ? slot : kind === 'cashier' ? cashier : kind === 'blackjack' ? blackjack : null;
       if (a) this.actions.push(a);
     };
+    const lockSlot = (index: number): Action => ({ type: 'lock', what: 'slot', index });
+    const lockLine = (index: number): Action => ({ type: 'lock', what: 'line', index });
     press('F', menuKey({ type: 'spin' }, null, { type: 'blackjack', move: 'deal' }));
-    press('ONE', menuKey(null, { type: 'buy', item: 'health' }, { type: 'blackjack', move: 'hit' }));
-    press('TWO', menuKey(null, { type: 'buy', item: 'ammo' }, { type: 'blackjack', move: 'stand' }));
-    press('THREE', menuKey(null, { type: 'buy', item: 'repair' }, { type: 'blackjack', move: 'double' }));
+    press('ONE', menuKey(lockSlot(0), { type: 'buy', item: 'health' }, { type: 'blackjack', move: 'hit' }));
+    press('TWO', menuKey(lockSlot(1), { type: 'buy', item: 'ammo' }, { type: 'blackjack', move: 'stand' }));
+    press('THREE', menuKey(lockSlot(2), { type: 'buy', item: 'repair' }, { type: 'blackjack', move: 'double' }));
+    press('FOUR', menuKey(lockSlot(3), null, null));
+    press('FIVE', menuKey(lockSlot(4), null, null));
+    press('SIX', menuKey(lockSlot(5), null, null));
+    press('SEVEN', menuKey(lockLine(0), null, null));
+    press('EIGHT', menuKey(lockLine(1), null, null));
+    press('NINE', menuKey(lockLine(2), null, null));
+    press('ZERO', menuKey(lockLine(3), null, null));
     press('Z', menuKey(null, null, { type: 'blackjack', move: 'betDown' }));
     press('X', menuKey(null, null, { type: 'blackjack', move: 'betUp' }));
-    press('ESC', () => this.actions.push({ type: 'closeMenu' }));
+    const togglePause = () => { if (this.world.status !== 'playing') return; this.paused = !this.paused; playSound(this, 'pause'); };
+    // Esc closes a menu if one is open, otherwise pauses
+    press('ESC', () => { if (this.me.menu && !this.paused) this.actions.push({ type: 'closeMenu' }); else togglePause(); });
+    press('P', togglePause);
+    press('TAB', togglePause);
+    this.game.events.on(Phaser.Core.Events.BLUR, () => { if (this.world?.status === 'playing' && !this.ended) this.paused = true; });
     press('M', () => this.say(toggleMute() ? 'SOUND OFF' : 'SOUND ON', '', '#ffffff', 1));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { this.wheel += Math.sign(dy); });
     const hook = (window as unknown as { __lls: Record<string, unknown> }).__lls;
     hook.world = () => this.world;
     hook.enterFloor = (i: number) => enterFloor(this.world, i);
+    hook.paused = () => this.paused;
   }
 
   private get me(): Player { return this.world.players[this.localId]; }
@@ -98,17 +120,23 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     const dt = Math.min(0.1, deltaMs / 1000);
     const cmd = this.readInput();
-    this.acc += dt;
+    if (this.hitstop > 0) this.hitstop -= dt;
+    else if (!this.paused) this.acc += dt;
+    let stepped = false;
     while (this.acc >= STEP) {
+      stepped = true;
       step(w, { [this.localId]: cmd });
       // one-shot presses are used up by the first step that sees them
-      cmd.jump = cmd.reload = cmd.interact = cmd.chipNext = cmd.chipPrev = false;
+      cmd.dash = cmd.parry = cmd.switchWeapon = cmd.reload = cmd.interact = cmd.chipNext = cmd.chipPrev = false;
       cmd.actions = [];
-      this.edges = { jump: false, reload: false, interact: false, chipNext: false, chipPrev: false };
-      this.actions = [];
       this.acc -= STEP;
       for (const ev of w.events) this.onEvent(ev);
       w.events.length = 0;
+    }
+    // a key press waits for the next step that can use it (but is dropped while paused)
+    if (stepped || this.paused) {
+      this.edges = { dash: false, parry: false, switchWeapon: false, reload: false, interact: false, chipNext: false, chipPrev: false };
+      this.actions = [];
     }
 
     this.wui.begin();
@@ -117,6 +145,7 @@ export class GameScene extends Phaser.Scene {
     this.syncProjectiles(time);
     this.syncPickups(time);
     this.syncProps(time);
+    this.drawHazards(time);
     for (const s of w.shockwaves) {
       const a = 1 - s.r / s.maxR;
       this.wui.g.lineStyle(10, 0xff9a2e, 0.35 * a + 0.2).strokeCircle(s.x, s.y, s.r);
@@ -151,7 +180,7 @@ export class GameScene extends Phaser.Scene {
       moveX: (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0),
       moveY: (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0),
       aimX: wp.x, aimY: wp.y + 16,
-      fire: down, throwHeld: ptr.rightButtonDown() || k.SHIFT.isDown,
+      fire: down, throwHeld: ptr.rightButtonDown(),
       ...this.edges, actions: this.actions,
     };
   }
@@ -177,9 +206,9 @@ export class GameScene extends Phaser.Scene {
         if (ev.index > 0) playSound(this, 'elevator');
         break;
       case 'shot':
-        playSound(this, ev.weapon === 'revolver' || ev.weapon === 'shotgun' ? 'shot_heavy' : 'shot');
+        playSound(this, ev.weapon === 'revolver' || ev.weapon === 'shotgun' || ev.weapon === 'launcher' || ev.weapon === 'rail' ? 'shot_heavy' : ev.weapon === 'cards' ? 'card' : 'shot');
         this.burst(ev.x, ev.y - 14, 0xffe14a, 3, 60);
-        cam.shake(50, 0.0015);
+        cam.shake(50, ev.weapon === 'rail' || ev.weapon === 'shotgun' ? 0.004 : 0.0015);
         break;
       case 'chipThrow': playSound(this, ev.charged ? 'chipCharged' : 'chipThrow'); break;
       case 'damage':
@@ -223,10 +252,25 @@ export class GameScene extends Phaser.Scene {
       case 'sound': playSound(this, ev.name); break;
       case 'wrap': playSound(this, 'wrap'); this.snapCamera = true; cam.flash(200, 46, 230, 214); break;
       case 'shockwave': playSound(this, 'shockwave'); cam.shake(250, 0.012); break;
-      case 'land': playSound(this, 'land'); break;
+      case 'dash': playSound(this, 'dash'); this.burst(ev.x, ev.y - 10, 0x5af0ff, 6, 120); break;
+      case 'parry':
+        playSound(this, 'parry'); this.hitstop = 0.07;
+        this.float(ev.x, ev.y - 50, ev.melee ? 'PARRY! STUNNED' : 'PARRY!', '#5af0ff', 26, 900);
+        cam.shake(110, 0.006); cam.flash(90, 140, 240, 255);
+        this.burst(ev.x, ev.y - 14, 0x5af0ff, 10, 260); this.burst(ev.x, ev.y - 14, 0xffffff, 6, 180);
+        break;
+      case 'explosion': {
+        playSound(this, 'explosion'); cam.shake(140, 0.007);
+        this.burst(ev.x, ev.y, 0xffd23e, 12, 300); this.burst(ev.x, ev.y, 0x35d455, 8, 220);
+        const ring = this.add.image(ev.x, ev.y, 'fx_glow').setTint(0xffe14a).setBlendMode(Phaser.BlendModes.ADD).setDepth(94000).setScale(ev.r / 40);
+        this.tweens.add({ targets: ring, alpha: 0, scale: ev.r / 22, duration: 260, onComplete: () => ring.destroy() });
+        break;
+      }
+      case 'zone': playSound(this, ev.look === 'blast' ? 'explosion' : 'splash'); this.burst(ev.x, ev.y, ev.look === 'cloud' ? 0x9aff6a : ev.look === 'puddle' ? 0xff5ad1 : 0xffd23e, 10, 240); break;
+      case 'drain': this.float(ev.x, ev.y - 60, `-${ev.amount} chips`, '#ff5a5a', 16, 800); break;
       case 'bossRoomEntered':
         playSound(this, 'bossRoom'); cam.shake(300, 0.008);
-        this.say(ev.boss === 'pitboss' ? 'THE PIT BOSS' : 'THE GROOM', 'Clear the boss room!', '#ff3b3b', 3);
+        this.say(ENEMIES[ev.boss].name.toUpperCase(), { groom: 'The doors are sealed. Clear the room!', speeddealer: 'He takes your chips the longer this lasts. Be quick!', bigpharma: 'Pillars block his spells... and his lasers.', pitboss: 'His charge cannot be parried. Make him hit a wall!' }[ev.boss] ?? 'Clear the room!', '#ff3b3b', 4);
         break;
       case 'bossRoomCleared':
         this.say('BOSS ROOM CLEARED', 'The elevator at the top is unlocked', '#35d455', 4);
@@ -358,26 +402,48 @@ export class GameScene extends Phaser.Scene {
       gun: this.add.image(0, 0, 'gun_pistol').setScale(S),
       glow: this.add.image(0, 0, 'fx_glow').setBlendMode(Phaser.BlendModes.ADD),
     }), (p, v) => {
-      const frame = !p.onGround ? 1 : p.moving ? 1 + (Math.floor(time / 120) % 2) : 0;
+      const frame = p.dashT > 0 ? 1 : p.moving ? 1 + (Math.floor(time / 120) % 2) : 0;
       const left = Math.cos(p.aim) < 0;
-      const blink = p.invuln > 0 && Math.floor(time / 70) % 2 === 0;
-      v.spr.setTexture(`char_${p.classId}_${frame}`).setPosition(p.x, p.y + 8 - p.z).setDepth(p.y).setFlipX(left).setVisible(!p.dead).setAlpha(blink ? 0.45 : 1);
-      this.flash(v.spr, p.hurtT > 0.12);
-      v.shadow!.setPosition(p.x, p.y + 7).setScale(S * Math.max(0.5, 1 - p.z / 110)).setVisible(!p.dead);
-      v.aura!.setPosition(p.x, p.y - 14 - p.z).setScale(1.3 + Math.sin(time / 80) * 0.15).setVisible(!p.dead && p.jackpotT > 0).setAlpha(0.55);
+      const blink = p.invuln > 0 && p.dashT <= 0 && Math.floor(time / 70) % 2 === 0;
+      v.spr.setTexture(`char_${p.classId}_${frame}`).setPosition(p.x, p.y + 8).setDepth(p.y).setFlipX(left).setVisible(!p.dead).setAlpha(blink ? 0.45 : 1);
+      this.flash(v.spr, p.hurtT > 0.12, p.slowT > 0 ? 0x9ab4ff : p.weakT > 0 ? 0xd0a0ff : 0xffffff);
+      v.spr.setRotation(p.dashT > 0 ? (p.dashX >= 0 ? 0.35 : -0.35) : 0);
+      if (p.dashT > 0 && !p.dead) {
+        // a fading trail behind the dash
+        const ghost = this.add.image(p.x, p.y + 8, `char_${p.classId}_1`).setOrigin(0.5, 1).setScale(S).setFlipX(left).setDepth(p.y - 1).setTint(0x5af0ff).setAlpha(0.5);
+        this.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
+      }
+      v.shadow!.setPosition(p.x, p.y + 7).setScale(S).setVisible(!p.dead);
+      v.aura!.setPosition(p.x, p.y - 14).setScale(1.3 + Math.sin(time / 80) * 0.15).setVisible(!p.dead && p.jackpotT > 0).setAlpha(0.55);
       const look = this.gunLook(p.weapon);
-      const gx = p.x + Math.cos(p.aim) * 17, gy = p.y - 16 - p.z + Math.sin(p.aim) * 10;
+      const gx = p.x + Math.cos(p.aim) * 17, gy = p.y - 16 + Math.sin(p.aim) * 10;
       const spin = p.reloadT > 0 && !p.scrounging ? (p.reloadT / effectiveStats(p.weapon).reloadTime) * Math.PI * 2 * (left ? 1 : -1) : 0;
       v.gun!.setTexture(look.key).setTint(look.tint).setPosition(gx, gy).setRotation(p.aim + spin).setFlipY(left).setDepth(p.y + (Math.sin(p.aim) > 0 ? 1 : -1)).setVisible(!p.dead);
       v.glow!.setPosition(gx, gy).setDepth(p.y - 2).setVisible(!p.dead && look.glow !== null).setTint(look.glow ?? 0xffffff).setScale(1 + Math.sin(time / 200) * 0.15).setAlpha(0.8 * look.soft);
-      if (p.chargeT > 0 && !p.dead) {
+      if (p.dead) return;
+      const g = this.wui.g;
+      if (p.parryT > 0) {
+        // the parry is "up": a bright ring
+        g.lineStyle(5, 0xffffff, 0.95).strokeCircle(p.x, p.y - 12, PARRY.radius - 8);
+        g.lineStyle(3, 0x5af0ff, 0.8).strokeCircle(p.x, p.y - 12, PARRY.radius - 2);
+      } else if (p.parryFlash > 0) g.lineStyle(6, 0x5af0ff, p.parryFlash * 3).strokeCircle(p.x, p.y - 12, PARRY.radius + (0.3 - p.parryFlash) * 160);
+      if (p.slowT > 0) this.wui.text(p.x, p.y - 74, 'SLOWED', 12, '#9ab4ff', 0.5, 1);
+      if (p.weakT > 0) this.wui.text(p.x, p.y - (p.slowT > 0 ? 88 : 74), 'WEAKENED', 12, '#d0a0ff', 0.5, 1);
+      const charge = WEAPON_BASES[p.weapon.baseId].charge;
+      if (p.gunCharge > 0 && charge) {
+        const f = Math.min(1, p.gunCharge / charge.time), full = f >= 1;
+        g.lineStyle(4, full ? 0xffffff : 0x2ee6d6, 0.9).beginPath();
+        g.arc(p.x, p.y - 14, 26, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2).strokePath();
+        g.lineStyle(full ? 3 : 1, 0x2ee6d6, full ? 0.6 + Math.sin(time / 40) * 0.3 : 0.35).lineBetween(gx, gy, gx + Math.cos(p.aim) * 700, gy + Math.sin(p.aim) * 700);
+      }
+      if (p.chargeT > 0) {
         // winding up a chip throw
         const f = Math.min(1, p.chargeT / CHIP_THROW.chargeTime);
         const full = f >= 1;
-        this.wui.g.lineStyle(4, full ? 0xffd23e : 0xffffff, 0.9).beginPath();
-        this.wui.g.arc(p.x, p.y - 14 - p.z, 30, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2).strokePath();
+        g.lineStyle(4, full ? 0xffd23e : 0xffffff, 0.9).beginPath();
+        g.arc(p.x, p.y - 14, 30, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2).strokePath();
         let idx = p.chipIdx; while (idx > 0 && CHIP_DENOMS[idx].value > p.chips) idx--;
-        this.wui.image(p.x + Math.cos(p.aim) * 26, p.y - 16 - p.z + Math.sin(p.aim) * 16, `chip_${idx}`, full ? 3 + Math.sin(time / 40) * 0.4 : 2, 0xffffff, time / 80);
+        this.wui.image(p.x + Math.cos(p.aim) * 26, p.y - 16 + Math.sin(p.aim) * 16, `chip_${idx}`, full ? 3 + Math.sin(time / 40) * 0.4 : 2, 0xffffff, time / 80);
       }
     });
   }
@@ -388,43 +454,102 @@ export class GameScene extends Phaser.Scene {
       spr: this.add.image(0, 0, `char_${e.type}_0`).setOrigin(0.5, 1).setScale(S * ENEMIES[e.type].scale),
     }), (e, v) => {
       const def = ENEMIES[e.type];
-      const winding = e.state === 'windup' || e.state.endsWith('Wind');
+      const winding = e.stunT <= 0 && (e.state === 'windup' || e.state.endsWith('Wind'));
+      const cantParry = e.state === 'chargeWind' || e.state === 'charge';
       const frame = e.moving ? 1 + (Math.floor(time / 140 + e.id) % 2) : 0;
-      const shake = winding ? Math.sin(time / 18) * 2 : 0;
-      v.spr.setTexture(`char_${e.type}_${frame}`).setPosition(e.x + shake, e.y + 8).setDepth(e.y).setFlipX(e.facing < 0);
-      v.spr.setRotation(e.state === 'dazed' ? Math.sin(time / 120) * 0.25 : e.state === 'lunge' || e.state === 'charge' ? e.facing * 0.3 : 0);
+      const shake = winding || e.state === 'morph' ? Math.sin(time / 18) * 2 : 0;
+      const giant = e.type === 'bigpharma' ? (e.phase === 2 ? def.ai.giantScale : e.state === 'morph' ? 1 + (def.ai.giantScale - 1) * Math.min(1, e.stateT / def.ai.morphTime) : 1) : 1;
+      const sc = S * def.scale * giant;
+      v.spr.setTexture(`char_${e.type}_${frame}`).setPosition(e.x + shake, e.y + 8).setDepth(e.y).setFlipX(e.facing < 0).setScale(sc);
+      v.spr.setRotation(e.state === 'dazed' || e.stunT > 0 ? Math.sin(time / 120) * 0.25 : e.state === 'lunge' || e.state === 'charge' || e.state === 'slash' || e.state === 'dart' ? e.facing * 0.3 : e.state === 'spin' ? time / 60 : 0);
       const counter = e.state === 'counter';
       if (counter) v.spr.setTint(0xffe14a).setTintMode(Phaser.TintModes.FILL).setAlpha(0.75 + Math.sin(time / 40) * 0.25);
-      else { v.spr.setAlpha(1); this.flash(v.spr, e.hurtT > 0, winding ? 0xff8a8a : e.state === 'dazed' ? 0x9a9aff : e.buffT > 0 && e.type === 'bachelor' ? 0xffd0a0 : e.phase === 2 && def.boss ? 0xffb4b4 : 0xffffff); }
-      v.shadow!.setPosition(e.x, e.y + 7);
+      else {
+        v.spr.setAlpha(e.state === 'blink' ? 0.15 + Math.abs(Math.sin(time / 30)) * 0.3 : e.bossRoom && !this.world.floor.bossAwake ? 0.85 : 1);
+        this.flash(v.spr, e.hurtT > 0 || (e.state === 'morph' && Math.floor(time / 60) % 2 === 0),
+          e.stunT > 0 ? 0x8ad8ff : cantParry ? 0xd08aff : winding ? 0xff8a8a : e.state === 'dazed' ? 0x9a9aff : e.buffT > 0 && e.type === 'bachelor' ? 0xffd0a0 : e.phase === 2 && (def.boss || def.miniBoss) ? 0xffb4b4 : 0xffffff);
+      }
+      v.shadow!.setPosition(e.x, e.y + 7).setScale(S * def.scale * giant);
+      if ((e.state === 'dart' || e.state === 'slash') && Math.floor(time / 16) % 2 === 0) {
+        const ghost = this.add.image(e.x, e.y + 8, `char_${e.type}_1`).setOrigin(0.5, 1).setScale(sc).setFlipX(e.facing < 0).setDepth(e.y - 1).setTint(0xff5a5a).setAlpha(0.45);
+        this.tweens.add({ targets: ghost, alpha: 0, duration: 200, onComplete: () => ghost.destroy() });
+      }
       // labels only for enemies on (or just off) the screen
       const cam = this.cameras.main;
       if (e.x < cam.scrollX - 80 || e.x > cam.scrollX + W + 80 || e.y < cam.scrollY - 80 || e.y > cam.scrollY + H + 160) return;
-      const top = e.y + 8 - 26 * S * def.scale;
+      const top = e.y + 8 - 26 * sc;
       if (counter) {
         this.wui.g.lineStyle(5, 0xffd23e, 0.9).strokeCircle(e.x, e.y - 40, 62 + Math.sin(time / 50) * 5);
         this.wui.text(e.x, top - 8, 'COUNTER STANCE', 18, '#ffd23e', 0.5, 1);
-      } else if (winding) this.wui.text(e.x, top + 4, '!', 30, '#ff3b3b', 0.5, 1);
+      } else if (e.stunT > 0) this.wui.text(e.x, top + 2, '★ STUNNED ★', 14, '#8ad8ff', 0.5, 1);
+      else if (cantParry) this.wui.text(e.x, top + 4, "!! CAN'T PARRY — DASH !!", 16, '#d08aff', 0.5, 1);
+      else if (winding) this.wui.text(e.x, top + 4, '!', 30, '#ff3b3b', 0.5, 1);
       else if (e.state === 'dazed') this.wui.text(e.x, top + 2, '@_@', 14, '#9a9aff', 0.5, 1);
       if (!def.boss) {
         const name = def.miniBoss ? `${def.name} Lv${e.level}` : `Lv${e.level}`;
-        this.wui.text(e.x, top - (winding ? 24 : 2), name, def.miniBoss ? 15 : 12, def.miniBoss ? '#ffd23e' : e.type === 'security' ? '#ff8a8a' : '#d8c8f0', 0.5, 1);
+        this.wui.text(e.x, top - (winding || e.stunT > 0 ? 24 : 2), name, def.miniBoss ? 15 : 12, def.miniBoss ? '#ffd23e' : e.type === 'security' ? '#ff8a8a' : e.type === 'highroller' ? '#ffd23e' : '#d8c8f0', 0.5, 1);
         if (e.hp < e.maxHp) this.wui.bar(e.x - 20, e.y + 14, 40, 4, e.hp / e.maxHp, def.miniBoss ? 0xffd23e : 0xff3b3b);
       }
     });
   }
 
+  /** Warning circles, puddles, gas clouds, laser beams and the sealed boss door. */
+  private drawHazards(time: number) {
+    const g = this.floorG, w = this.world, f = w.floor;
+    g.clear();
+    for (const z of w.zones) {
+      if (z.delay > 0) {
+        const k = Math.max(0, 1 - z.delay / 0.9);
+        const col = z.look === 'cloud' ? 0x9aff6a : z.look === 'puddle' ? 0xff5ad1 : 0xff3b3b;
+        g.fillStyle(col, 0.12 + k * 0.2).fillCircle(z.x, z.y, z.r);
+        g.fillStyle(col, 0.3).fillCircle(z.x, z.y, z.r * k);
+        g.lineStyle(3, col, 0.6 + Math.sin(time / 50) * 0.3).strokeCircle(z.x, z.y, z.r);
+      } else {
+        const col = z.look === 'cloud' ? 0x7ad84a : 0xc84ab0;
+        const a = Math.min(1, z.life) * (0.3 + Math.sin(time / 180 + z.id) * 0.06);
+        g.fillStyle(col, a).fillCircle(z.x, z.y, z.r);
+        g.fillStyle(col, a * 0.8).fillCircle(z.x + Math.sin(time / 300 + z.id) * 10, z.y + Math.cos(time / 260 + z.id) * 8, z.r * 0.7);
+        g.lineStyle(2, col, a + 0.2).strokeCircle(z.x, z.y, z.r);
+      }
+    }
+    if (f.gateClosed) for (const i of f.gate) {
+      const x = (i % f.w) * TILE, y = Math.floor(i / f.w) * TILE;
+      g.fillStyle(0x1a0a12, 1).fillRect(x, y, TILE, TILE);
+      for (let k = 0; k < 4; k++) g.fillStyle(k % 2 ? 0xffd23e : 0xc8202e, 1).fillRect(x + 4 + k * 11, y, 7, TILE);
+      g.fillStyle(0x5a4a1c, 1).fillRect(x, y + 8, TILE, 5).fillRect(x, y + TILE - 14, TILE, 5);
+    }
+    const wg = this.wui.g;
+    for (const b of w.beams) {
+      const o = w.enemies.find((e) => e.id === b.ownerId);
+      if (!o) continue;
+      const ox = o.x, oy = o.y, ex = ox + Math.cos(b.angle) * b.reach, ey = oy + Math.sin(b.angle) * b.reach;
+      if (b.delay > 0) wg.lineStyle(2, 0xff3b3b, 0.35 + Math.abs(Math.sin(time / 60)) * 0.4).lineBetween(ox, oy, ex, ey);
+      else {
+        wg.lineStyle(b.width + 10, 0xff3b3b, 0.35).lineBetween(ox, oy, ex, ey);
+        wg.lineStyle(b.width, 0xff6a4a, 0.85).lineBetween(ox, oy, ex, ey);
+        wg.lineStyle(b.width * 0.35, 0xffffff, 0.95).lineBetween(ox, oy, ex, ey);
+        wg.fillStyle(0xffffff, 0.9).fillCircle(ex, ey, b.width * 0.6 + Math.sin(time / 30) * 3);
+      }
+    }
+  }
+
   private syncProjectiles(time: number) {
+    const turns = (k: string) => k === 'bullet' || k === 'rail' || k === 'pill' || k === 'shell';
     this.sync(this.projV, this.world.projectiles, (p) => {
       const key = p.kind === 'chip' ? `chip_${p.chipIdx}` : `proj_${p.kind}`;
-      const v: View = { spr: this.add.image(p.x, p.y, key).setScale(p.charged ? S * 1.5 : S) };
-      if (p.kind === 'bullet') v.spr.setRotation(Math.atan2(p.vy, p.vx));
-      if (p.charged || p.kind === 'reflect') v.glow = this.add.image(p.x, p.y, 'fx_glow').setTint(p.kind === 'reflect' ? 0xffd23e : CHIP_DENOMS[p.chipIdx].color).setBlendMode(Phaser.BlendModes.ADD).setScale(0.9);
+      const v: View = { spr: this.add.image(p.x, p.y, key).setScale(p.kind === 'rail' ? S * (p.charged ? 1.6 : 1) : p.charged ? S * 1.5 : S) };
+      const glow = p.kind === 'reflect' ? 0xffd23e : p.kind === 'curse' ? 0xb04dff : p.kind === 'rail' ? 0x2ee6d6 : p.kind === 'shell' ? 0x35d455 : p.unblockable ? 0xd08aff : p.charged ? CHIP_DENOMS[p.chipIdx].color : null;
+      if (glow !== null) v.glow = this.add.image(p.x, p.y, 'fx_glow').setTint(glow).setBlendMode(Phaser.BlendModes.ADD).setScale(0.9);
       return v;
     }, (p, v) => {
-      v.spr.setPosition(p.x, p.y - p.z - 6).setDepth(p.y + 2);
-      if (p.kind !== 'bullet') v.spr.setRotation(time / 60);
-      v.glow?.setPosition(p.x, p.y - p.z - 6).setDepth(p.y + 1);
+      v.spr.setPosition(p.x, p.y - 18).setDepth(p.y + 2);
+      v.spr.setRotation(turns(p.kind) ? Math.atan2(p.vy, p.vx) : time / 60);
+      if (p.parried) {
+        // a shot the player sent back
+        v.spr.setTint(0x5af0ff);
+        if (!v.glow) v.glow = this.add.image(p.x, p.y, 'fx_glow').setTint(0x5af0ff).setBlendMode(Phaser.BlendModes.ADD).setScale(1);
+      }
+      v.glow?.setPosition(p.x, p.y - 18).setDepth(p.y + 1);
     });
   }
 
@@ -494,7 +619,14 @@ export class GameScene extends Phaser.Scene {
       u.bar(24, ly + 22, 200, 4, p.boostT / KILL_REWARD.boostTime, 0x5af0ff);
       ly += 44;
     }
-    if (p.inSafeRoom) u.text(24, ly, 'SAFE ROOM — nothing can hurt you in here', 14, '#35d455');
+    if (p.inSafeRoom) { u.text(24, ly, 'SAFE ROOM — nothing can hurt you in here', 14, '#35d455'); ly += 22; }
+    if (p.slowT > 0) { u.text(24, ly, `SLOWED ${p.slowT.toFixed(1)}s`, 14, '#9ab4ff'); ly += 20; }
+    if (p.weakT > 0) { u.text(24, ly, `WEAKENED ${p.weakT.toFixed(1)}s — your hits do less`, 14, '#d0a0ff'); ly += 20; }
+    const drainer = w.floor.bossAwake ? w.enemies.find((e) => e.type === 'speeddealer') : undefined;
+    if (drainer) {
+      const ai = ENEMIES.speeddealer.ai, rate = Math.round(Math.min(ai.drainMax, ai.drainStart + ai.drainGrowth * w.floor.fightT));
+      u.text(24, ly, `THE HOUSE IS TAKING YOUR CHIPS: -${rate} a second`, 14, Math.floor(time / 200) % 2 ? '#ff5a5a' : '#ffd23e');
+    }
 
     // jackpot meter
     const jf = w.jackpot.value / w.jackpot.target;
@@ -515,16 +647,32 @@ export class GameScene extends Phaser.Scene {
     u.text(W - 24, 44, goal, 14, done ? '#35d455' : '#ffd23e', 1, 0);
     this.drawMinimap(time, dt);
 
-    // weapon
+    // weapons: the one in your hands, and the one in your other slot
     const look = this.gunLook(p.weapon);
-    u.image(60, H - 78, look.key, 5, look.tint);
-    u.text(110, H - 104, gearName(p.weapon), 18, rarCss);
-    u.text(110, H - 80, p.reloadT > 0 ? (p.scrounging ? 'SCROUNGING AMMO...' : 'RELOADING...') : `${p.mag} / ${p.reserve}`, 26, p.mag === 0 ? '#ff5a5a' : '#ffffff');
-    u.text(24, H - 40, st.broken ? 'BROKEN! half damage' : 'DURABILITY', 12, st.broken ? '#ff5a5a' : '#c8b8e0');
-    u.bar(170, H - 36, 150, 6, p.weapon.durability / GEAR_TUNING.maxDurability, p.weapon.durability < 25 ? 0xff3b3b : 0xc8c8d0);
+    const charge = WEAPON_BASES[p.weapon.baseId].charge;
+    u.image(60, H - 92, look.key, 5, look.tint);
+    u.text(110, H - 122, gearName(p.weapon), 18, rarCss);
+    u.text(110, H - 98, p.reloadT > 0 ? (p.scrounging ? 'SCROUNGING AMMO...' : 'RELOADING...') : `${p.mag} / ${p.reserve}`, 26, p.mag === 0 ? '#ff5a5a' : '#ffffff');
+    if (charge && p.reloadT <= 0) u.text(250, H - 92, p.gunCharge > 0 ? (p.gunCharge >= charge.time ? 'FULL CHARGE — RELEASE!' : 'CHARGING...') : 'hold to charge', 12, p.gunCharge >= charge.time ? '#ffffff' : '#2ee6d6');
+    u.text(24, H - 62, st.broken ? 'BROKEN! half damage' : 'DURABILITY', 12, st.broken ? '#ff5a5a' : '#c8b8e0');
+    u.bar(170, H - 58, 150, 6, p.weapon.durability / GEAR_TUNING.maxDurability, p.weapon.durability < 25 ? 0xff3b3b : 0xc8c8d0);
+    if (p.stash) {
+      const sl = this.gunLook(p.stash), sr = RARITIES[p.stash.rarity];
+      u.image(42, H - 28, sl.key, 3, sl.tint);
+      u.text(74, H - 36, `[Q] ${gearName(p.stash)}  ${p.stash.mag}/${p.stash.reserve}`, 13, css(sr.color === 0x1a1022 ? 0x8a4dff : sr.color));
+    } else u.text(24, H - 36, '[Q] second slot: empty', 12, '#7a6a90');
+
+    // dash and parry
+    const pip = (x: number, label: string, cd: number, max: number, color: number) => {
+      const readyNow = cd <= 0;
+      u.bar(x, H - 30, 110, 8, readyNow ? 1 : 1 - cd / max, readyNow ? color : 0x6a6a7a);
+      u.text(x + 55, H - 46, label, 12, readyNow ? css(color) : '#7a6a90', 0.5, 0.5);
+    };
+    pip(470, 'SHIFT  dash', p.dashCd, DASH.cooldown, 0x5af0ff);
+    pip(700, 'SPACE  parry', p.parryCd, PARRY.window + PARRY.cooldown, 0xffffff);
 
     // chip selector
-    u.text(W - 24, H - 96, 'RIGHT CLICK: throw chip   Q: switch', 12, '#c8b8e0', 1, 0);
+    u.text(W - 24, H - 96, 'RIGHT CLICK: throw chip   WHEEL / C: pick chip', 12, '#c8b8e0', 1, 0);
     CHIP_DENOMS.forEach((d, i) => {
       const x = W - 24 - (CHIP_DENOMS.length - 1 - i) * 52 - 20, sel = i === p.chipIdx, can = p.chips >= d.value;
       if (sel) u.frame(x - 24, H - 74, 48, 60, 0xffd23e, 2);
@@ -536,7 +684,7 @@ export class GameScene extends Phaser.Scene {
     const boss = w.floor.bossAwake ? w.enemies.find((e) => e.bossRoom && (ENEMIES[e.type].boss || ENEMIES[e.type].miniBoss)) : undefined;
     if (boss) {
       u.bar(340, 84, 600, 14, boss.hp / boss.maxHp, ENEMIES[boss.type].boss ? 0xff3b3b : 0xffd23e);
-      u.text(640, 102, ENEMIES[boss.type].name + (boss.phase === 2 && ENEMIES[boss.type].boss ? '  — ENRAGED' : ''), 16, '#ffffff', 0.5, 0);
+      u.text(640, 102, ENEMIES[boss.type].name + (boss.stunT > 0 ? '  — STUNNED' : boss.phase === 2 ? '  — ENRAGED' : ''), 16, boss.stunT > 0 ? '#8ad8ff' : '#ffffff', 0.5, 0);
     }
 
     // pointers to things off screen
@@ -551,17 +699,75 @@ export class GameScene extends Phaser.Scene {
     else if (p.menu?.kind === 'blackjack') this.drawBlackjackMenu();
     else if (!p.dead) {
       const t = interactTarget(w, p);
-      if (t) u.text(640, H - 150, `[E] ${t.label}`, 22, '#ffffff', 0.5, 0.5);
+      if (t) u.text(640, H - 150, `[E] ${t.label}`, t.gearPickupId !== undefined ? 16 : 22, '#ffffff', 0.5, 0.5);
+      // standing on a gun: show what it is, so you can compare before swapping
+      const floorGun = t?.gearPickupId !== undefined ? w.pickups.find((k) => k.id === t.gearPickupId)?.gear : undefined;
+      if (floorGun && !this.paused) this.gearCard(W - 364, 250, 340, floorGun, 'ON THE FLOOR');
     }
 
     if (this.banner.t > 0) {
       this.banner.t -= dt;
-      const a = p.menu ? 0 : Math.min(1, this.banner.t * 2);
+      const a = p.menu || this.paused ? 0 : Math.min(1, this.banner.t * 2);
       u.text(640, 190, this.banner.text, 54, this.banner.color, 0.5, 0.5, a);
       if (this.banner.sub) u.text(640, 236, this.banner.sub, 20, '#ffffff', 0.5, 0.5, a);
     }
     if (p.dead) u.text(640, 320, 'BUSTED', 72, '#ff3b3b', 0.5, 0.5);
+    if (this.paused) this.drawPause();
     u.end();
+  }
+
+  /** A card listing everything about one gun: how it plays, its numbers and its traits. */
+  private gearCard(x: number, y: number, wd: number, g: Gear, title: string) {
+    const u = this.hud, rar = RARITIES[g.rarity], st = effectiveStats(g), base = WEAPON_BASES[g.baseId];
+    const col = rar.color === 0x1a1022 ? 0x8a4dff : rar.color;
+    const traits = g.slots.filter((t): t is string => t !== null);
+    const empty = g.slots.length - traits.length;
+    const h = 236 + (traits.length + (empty ? 1 : 0)) * 18;
+    u.panel(x, y, wd, h, col);
+    u.text(x + 14, y + 10, title, 12, '#c8b8e0');
+    const look = this.gunLook(g);
+    u.image(x + wd - 50, y + 34, look.key, 4, look.tint);
+    u.text(x + 14, y + 28, gearName(g), 18, css(col));
+    // the blurb, wrapped by hand
+    const words = base.blurb.split(' '); let line = '', ty = y + 56;
+    for (const wd2 of words) { if ((line + ' ' + wd2).length > Math.floor((wd - 28) / 7.3)) { u.text(x + 14, ty, line, 12, '#ffffff'); ty += 15; line = wd2; } else line = line ? line + ' ' + wd2 : wd2; }
+    u.text(x + 14, ty, line, 12, '#ffffff');
+    const rows: [string, string][] = [
+      ['Damage', `${st.damage.toFixed(1)}${st.pellets > 1 ? ' x' + st.pellets : ''}${base.burst ? ' x' + base.burst.count + ' burst' : ''}`],
+      ['Fire rate', `${st.fireRate.toFixed(1)} / s`],
+      ['Magazine', `${st.magSize}   (spare ${g.reserve})`],
+      ['Reload', `${st.reloadTime.toFixed(2)} s`],
+      ['Range', `${Math.round(st.bulletSpeed * st.range)}`],
+      ['Durability', `${Math.round(g.durability)}%`],
+      ['Features', `${g.featureLevel}`],
+    ];
+    let ry = y + 106;
+    for (const [k, val] of rows) { u.text(x + 14, ry, k, 13, '#c8b8e0'); u.text(x + 120, ry, val, 13, '#ffffff'); ry += 17; }
+    ry += 4;
+    for (const t of traits) { const d = TRAITS[t]; u.text(x + 14, ry, `${d.name}: ${d.desc}`, 12, css(d.color === 0xffffff ? 0xe8e8f0 : d.color)); ry += 18; }
+    if (empty) u.text(x + 14, ry, `${empty} empty trait slot${empty > 1 ? 's' : ''}`, 12, '#7a6a90');
+  }
+
+  /** The pause screen: both guns in full, and the controls. */
+  private drawPause() {
+    const u = this.hud, p = this.me;
+    u.rect(0, 0, W, H, 0x05030a, 0.82);
+    u.text(640, 40, 'PAUSED', 44, '#ffd23e', 0.5, 0.5);
+    u.text(640, 78, 'Esc, P or Tab to carry on', 14, '#c8b8e0', 0.5, 0.5);
+    this.gearCard(60, 104, 360, p.weapon, 'IN YOUR HANDS');
+    if (p.stash) this.gearCard(460, 104, 360, p.stash, 'SECOND SLOT — press Q to switch');
+    else { u.panel(460, 104, 360, 120, 0x4a4a5a); u.text(640, 164, 'SECOND SLOT: EMPTY\nThe next gun you pick up goes here.', 14, '#7a6a90', 0.5, 0.5); }
+    const cx = 860;
+    u.panel(cx, 104, 360, 430, 0x5af0ff);
+    u.text(cx + 14, 114, 'CONTROLS', 12, '#c8b8e0');
+    const rows: [string, string][] = [
+      ['W A S D', 'move'], ['Mouse', 'aim'], ['Left click', 'shoot (hold to charge the Neon Rail)'], ['R', 'reload'],
+      ['Shift', 'dash — you cannot be hurt mid-dash'], ['Space', 'parry — press just before a hit lands'], ['Q', 'switch gun'],
+      ['Right click', 'throw a chip (hold to wind up)'], ['Wheel / C', 'pick which chip'], ['E', 'use / pick up'],
+      ['Esc / P / Tab', 'pause, and see your guns'], ['M', 'sound on / off'],
+    ];
+    rows.forEach(([k, v], i) => { u.text(cx + 14, 140 + i * 26, k, 13, '#5af0ff'); u.text(cx + 130, 140 + i * 26, v, 12, '#ffffff'); });
+    u.text(cx + 14, 464, 'PARRY sends shots back 5x harder and stuns\nanyone who swings at you. Purple attacks\ncannot be parried: dash instead.', 12, '#ffd23e');
   }
 
   private edgeArrow(wx: number, wy: number, label: string, color: number) {
@@ -585,7 +791,9 @@ export class GameScene extends Phaser.Scene {
     const rarCol = rar.color === 0x1a1022 ? 0x8a4dff : rar.color;
     const spinning = (prop.spinT ?? 0) > 0;
     const elapsed = GEAR_TUNING.spinTime - (prop.spinT ?? 0);
-    const X = 320, Y = 96, PW = 640, PH = 500;
+    const X = 320, Y = 84, PW = 640, PH = 540;
+    const toggle = (what: 'slot' | 'line', index: number) => { if (!spinning) this.actions.push({ type: 'lock', what, index }); };
+    const over = (x: number, y: number, w2: number, h2: number) => u.mx >= x && u.mx <= x + w2 && u.my >= y && u.my <= y + h2;
     u.panel(X, Y, PW, PH, spinning ? [0xffd23e, 0xff5ad1, 0x2ee6d6][Math.floor(time / 90) % 3] : 0xffd23e);
     u.text(640, Y + 26, '★  GEAR SLOT MACHINE  ★', 26, '#ffd23e', 0.5, 0.5);
 
@@ -600,38 +808,50 @@ export class GameScene extends Phaser.Scene {
 
     // reels: one per trait slot
     u.text(X + 24, Y + 150, 'TRAIT REELS', 14, '#ffffff');
+    let hint = '';
     const n = g.slots.length, rw = 92, gap = 8, x0 = 640 - (n * rw + (n - 1) * gap) / 2;
     for (let i = 0; i < n; i++) {
       const rx = x0 + i * (rw + gap), ry = Y + 174;
-      const stopped = !spinning || elapsed > GEAR_TUNING.spinTime * (0.35 + (0.55 * (i + 1)) / n);
+      const stopped = !spinning || !!g.lockSlots[i] || elapsed > GEAR_TUNING.spinTime * (0.35 + (0.55 * (i + 1)) / n);
       const id = !stopped ? TRAIT_IDS[Math.floor(time / 55 + i * 7) % TRAIT_IDS.length] : spinning && prop.pending ? prop.pending.slots[i] : g.slots[i];
-      u.rect(rx, ry, rw, 86, 0xf6f0e0);
-      u.frame(rx, ry, rw, 86, stopped ? 0xffd23e : 0x8a6a1c, 3);
+      const locked = !!g.lockSlots[i], hot = over(rx, ry, rw, 110);
+      u.rect(rx, ry, rw, 86, locked ? 0xd8e8f0 : 0xf6f0e0);
+      u.frame(rx, ry, rw, 86, locked ? 0x2e8ae6 : stopped ? 0xffd23e : 0x8a6a1c, locked ? 5 : 3);
+      u.text(rx + rw / 2, ry + 98, locked ? `[${i + 1}] LOCKED` : `[${i + 1}] lock`, 12, locked ? '#5ab4ff' : hot ? '#ffffff' : '#9a8aa8', 0.5, 0.5);
+      if (hot && u.click) toggle('slot', i);
       if (id) {
         const t = TRAITS[id];
         u.text(rx + rw / 2, ry + 30 + (stopped ? 0 : ((time / 3) % 30) - 15), t.symbol, 28, css(t.color === 0xffffff ? 0x444455 : t.color), 0.5, 0.5);
-        if (stopped) { u.text(rx + rw / 2, ry + 58, t.name, 11, '#2a1a3a', 0.5, 0.5); u.text(rx + rw / 2, ry + 73, t.desc, 9, '#4a3a5a', 0.5, 0.5); }
+        if (stopped) u.text(rx + rw / 2, ry + 64, t.name, 11, '#2a1a3a', 0.5, 0.5);
+        if (stopped && hot) hint = `${t.name}: ${t.desc}`;
       } else u.text(rx + rw / 2, ry + 43, 'empty', 14, '#9a8aa8', 0.5, 0.5);
     }
 
     // lines: one per stat
-    u.text(X + 24, Y + 274, 'STAT LINES', 14, '#ffffff');
+    u.text(X + 24, Y + 292, 'STAT LINES', 14, '#ffffff');
     const labels = { damage: 'DAMAGE', fireRate: 'FIRE RATE', magSize: 'MAGAZINE', reloadTime: 'RELOAD' };
     const values = {
       damage: `${st.damage.toFixed(1)}${base.pellets > 1 ? ' x' + base.pellets : ''}`, fireRate: `${st.fireRate.toFixed(1)}/s`,
       magSize: `${st.magSize}`, reloadTime: `${st.reloadTime.toFixed(2)}s`,
     };
     STAT_LINES.forEach((s, i) => {
-      const ly = Y + 298 + i * 28;
-      const frac = spinning ? (Math.sin(time / 40 + i * 2) + 1) / 2 : (g.rolls[s] - GEAR_TUNING.rollMin) / (GEAR_TUNING.rollMax - GEAR_TUNING.rollMin);
-      u.text(X + 24, ly, labels[s], 14, '#c8b8e0');
-      u.bar(X + 150, ly + 4, 300, 10, frac, spinning ? 0xff5ad1 : frac > 0.66 ? 0x35d455 : frac > 0.33 ? 0xffd23e : 0xff5a5a);
-      u.text(X + 470, ly, spinning ? '? ? ?' : values[s], 14, '#ffffff');
+      const ly = Y + 316 + i * 28;
+      const locked = g.lockLines.includes(s), live = spinning && !locked;
+      const frac = live ? (Math.sin(time / 40 + i * 2) + 1) / 2 : (g.rolls[s] - GEAR_TUNING.rollMin) / (GEAR_TUNING.rollMax - GEAR_TUNING.rollMin);
+      u.text(X + 24, ly, labels[s], 14, locked ? '#5ab4ff' : '#c8b8e0');
+      u.bar(X + 150, ly + 4, 250, 10, frac, locked ? 0x2e8ae6 : live ? 0xff5ad1 : frac > 0.66 ? 0x35d455 : frac > 0.33 ? 0xffd23e : 0xff5a5a);
+      u.text(X + 416, ly, live ? '? ? ?' : values[s], 14, '#ffffff');
+      const key = ['7', '8', '9', '0'][i], hot = over(X + 500, ly - 4, 120, 24);
+      u.rect(X + 500, ly - 3, 116, 22, locked ? 0x16364f : hot ? 0x4a2f66 : 0x2b1d3a);
+      u.frame(X + 500, ly - 3, 116, 22, locked ? 0x2e8ae6 : 0x6a5a80, 2);
+      u.text(X + 558, ly + 8, locked ? `[${key}] LOCKED` : `[${key}] lock`, 12, locked ? '#5ab4ff' : '#ffffff', 0.5, 0.5);
+      if (hot && u.click) toggle('line', i);
     });
 
-    const cost = spinCost(g);
-    if (u.button(X + 170, Y + 418, 300, 46, spinning ? 'SPINNING...' : `[F] SPIN — ${cost} chips`, !spinning && p.chips >= cost)) this.actions.push({ type: 'spin' });
-    u.text(640, Y + 476, !spinning && prop.lastFeature ? '★ FEATURE HIT! +1 slot, better stats, higher rarity ★' : `You have ${p.chips} chips.   Rare FEATURE spins add a slot, stats and rarity.   [E] close`, 12, !spinning && prop.lastFeature ? '#2ee6d6' : '#c8b8e0', 0.5, 0.5);
+    const cost = spinCost(g), locks = lockCount(g);
+    u.text(640, Y + 436, hint ? hint : locks ? `${locks} locked: spin price x${Math.pow(GEAR_TUNING.lockCostMult, locks).toFixed(2)}.  Locked reels and lines stay as they are.` : `Click a reel or a line (or press its number) to LOCK it. Each lock makes the spin cost x${GEAR_TUNING.lockCostMult}.`, 12, locks ? '#5ab4ff' : '#c8b8e0', 0.5, 0.5).setColor(hint ? '#ffffff' : locks ? '#5ab4ff' : '#c8b8e0');
+    if (u.button(X + 170, Y + 452, 300, 46, spinning ? 'SPINNING...' : `[F] SPIN — ${cost} chips`, !spinning && p.chips >= cost)) this.actions.push({ type: 'spin' });
+    u.text(640, Y + 516, !spinning && prop.lastFeature ? '★ FEATURE HIT! +1 slot, better stats, higher rarity ★' : `You have ${p.chips} chips.   FEATURE chance ${(featureChance(g) * 100).toFixed(1)}%: +1 slot, +stats, +rarity.   [E] close`, 12, !spinning && prop.lastFeature ? '#2ee6d6' : '#c8b8e0', 0.5, 0.5);
 
     if (spinning) { this.tickT -= dt; if (this.tickT <= 0) { this.tickT = 0.07; playSound(this, 'spinTick'); } }
   }
@@ -639,7 +859,8 @@ export class GameScene extends Phaser.Scene {
   private drawMinimap(time: number, dt: number) {
     const g = this.miniG, w = this.world, f = w.floor, p = this.me, u = this.hud;
     g.clear();
-    if (!this.miniImg) return;
+    this.miniImg?.setVisible(!this.paused);
+    if (!this.miniImg || this.paused) return;
     this.exploreT -= dt;
     if (this.exploreT <= 0) { this.exploreT = 0.15; this.explore(); }
     const x0 = this.miniImg.x, y0 = this.miniImg.y, k = 2 / TILE;
