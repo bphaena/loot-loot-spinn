@@ -1,0 +1,60 @@
+# Checklist
+
+Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in progress / done**.
+"In progress" means part of it is in the game and the rest is scheduled for a later milestone.
+
+## Design items
+
+| Item | What | Status | Notes |
+|---|---|---|---|
+| D1 | Dungeon climb, floor by floor | done | 3 floors for now; elevator between floors |
+| D2 | Sin-industry floor themes | in progress | Casino, rest and boss floors done; theme system in place. Bars, strip clubs, meth labs: Milestone 8 |
+| D3 | Bathroom safe rooms, up to two, Pac-Man wrap | done | |
+| D4 | Security always outside a bathroom | done | |
+| D5 | Between-floors area / multiplayer hub | not started | Milestone 7. Q1 must be answered first |
+| D6 | Fight, then spin for prizes and chips | in progress | Loot is weapons for now; separate power-up items not yet |
+| D7 | Slot machines and plinko replace barrels | in progress | Gear slot machines done. Plinko: Milestone 3 |
+| D8 | Save up for jackpots | done | Jackpot meter |
+| D9 | Games in safe rooms | in progress | Gear slot machine in each bathroom. More games: Milestone 3 |
+| D10 | Game-themed fights on floors | not started | Milestone 3 |
+| D11 | Themed-clear buffs (21 shots on blackjack…) | not started | Milestone 3. Shots per run are already counted |
+| D12 | Casino people, levels, random spawns, distinct behaviour | done | |
+| D13 | Enemy roster | in progress | Old person, drunk, bachelor party + groom, security done. Bachelorettes + bride, Fremont performers, more: Milestone 5 |
+| D14 | Kenny — Gambler | done | Default Q2 |
+| D15 | Slick — Counter | not started | Milestone 2 (listed in class data) |
+| D16 | Jimmy — Addict | not started | Milestone 2 (listed in class data) |
+| D17 | Kill reward: health + speed/fire-rate boost | done | |
+| D18 | Teammate jump boost, 50% fall damage reduction | in progress | Jumping, height, fall damage and the 50% reduction rule exist. The boost itself needs co-op: Milestone 6 |
+| D19 | Feed the machines for better loot | not started | Milestone 4 |
+| D20 | Cashier: chips for health, ammo, repairs | done | |
+| D21 | Chips as a weapon, coloured by value | done | |
+| D22 | Paying by holding payment, change, all-or-nothing bets | not started | Milestone 4 |
+| D23 | Start with 500 chips and a grey pistol | done | |
+| D24 | Nine rarity tiers | done | All nine in data with colours and glow; Chippy skin made of chips |
+| D25 | Gear slot machine with reels and lines | done | |
+| D26 | Features | done | |
+| D27 | Big Pharma | not started | Milestone 2 |
+| D28 | Speed Dealer | not started | Milestone 2 |
+| D29 | Pit Boss | done | Counter move, no chips. Bane-of-Counter link comes with Slick in Milestone 2 |
+| D30 | Art, swappable for bought packs | in progress | All art/sound generated behind one manifest. Full art pass: Milestone 9 |
+
+## Milestone 1 — First playable
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Title screen, then a run as Kenny | done |
+| 2 | 500 chips + grey pistol; move, aim, shoot, reload, jump | done |
+| 3 | Casino floor: old person, drunk, bachelor party + groom, security, with levels | done |
+| 4 | Kill reward; enemies drop chips | done |
+| 5 | Chips thrown as a weapon | done |
+| 6 | Up to two bathroom safe rooms with wrap and security | done |
+| 7 | Gear slot machine with feature; all nine rarities | done |
+| 8 | Jackpot meter | done |
+| 9 | Rest floor with cashier | done |
+| 10 | Boss floor with Pit Boss | done |
+| 11 | Win and death screens with "run again" | done |
+
+Finish line: local run works, automated checks pass, pushed, GitHub Actions green, live on Pages, docs current — see the latest commit.
+
+## Milestones 2–9
+All not started. See section 4 of `GAME_BRIEF.md`.
