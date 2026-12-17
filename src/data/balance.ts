@@ -170,6 +170,7 @@ export const JIMMY = {
   damagePerBuzz: 0.012,
   fireRatePerBuzz: 0.005,
   speedPerBuzz: 0.003,
+  buzzLostPerHit: 2, // every hit he takes knocks this much buzz off
   cravingTime: 20, // seconds he can go without a kill
   bossFightRate: 0.35, // the countdown runs this fast during a boss fight (1 = normal)
   withdrawalBuzzLoss: 0.5, // share of his buzz lost when withdrawal hits

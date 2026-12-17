@@ -171,6 +171,7 @@ export function damagePlayer(w: World, p: Player, amount: number, hazard = false
   p.hp -= amount;
   if (hazard) p.tickT = PLAYER.hurtInvuln; else p.invuln = PLAYER.hurtInvuln;
   p.hurtT = 0.25;
+  if (p.classId === 'jimmy') p.buzz = Math.max(0, p.buzz - JIMMY.buzzLostPerHit); // getting hit kills the buzz
   w.events.push({ type: 'damage', x: p.x, y: p.y, amount, crit: false, jackpot: false, toPlayer: true });
   if (p.hp <= 0) {
     p.hp = 0;

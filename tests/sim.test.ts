@@ -5,7 +5,7 @@ import { ENEMIES } from '../src/data/enemies';
 import { RUN_FLOORS } from '../src/data/floors';
 import { RARITIES } from '../src/data/rarities';
 import { GEAR_TUNING, WEAPON_BASES } from '../src/data/weapons';
-import { hurtEnemy, killEnemy, rngOf, spawnProjectile } from '../src/sim/core';
+import { damagePlayer, hurtEnemy, killEnemy, rngOf, spawnProjectile } from '../src/sim/core';
 import { spawnEnemy } from '../src/sim/enemies';
 import { applySpin, effectiveStats, makeGear, rollGear, rollSpin, spinCost, toggleLock } from '../src/sim/gear';
 import { blackjackMove, handValue } from '../src/sim/blackjack';
@@ -645,6 +645,18 @@ describe('Jimmy (D16) — buzz and withdrawal', () => {
     p.buzz = 9999;
     enterFloor(w, 1);
     expect(p.buzz).toBe(w.floor.enemyTotal);
+  });
+  it('every hit he takes knocks some buzz off', () => {
+    const { w, p } = jimmy();
+    p.buzz = 10;
+    damagePlayer(w, p, 5);
+    expect(p.buzz).toBe(10 - JIMMY.buzzLostPerHit);
+    p.invuln = 0; p.buzz = 1;
+    damagePlayer(w, p, 5);
+    expect(p.buzz).toBe(0); // never below zero
+    const k = createWorld(6);
+    damagePlayer(k, k.players[0], 5);
+    expect(k.players[0].buzz).toBe(0); // other characters are unaffected
   });
   it('too long without a kill brings withdrawal: half the buzz gone and weak until the next kill', () => {
     const { w, p } = jimmy();
