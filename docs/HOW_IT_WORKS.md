@@ -75,14 +75,14 @@ Every gun has one of nine rarities, lowest to highest:
 | 2 | Blue | blue | 1.15x | 1 | 25% | 50 | 120 |
 | 3 | Orange | orange | 1.30x | 2 | 9% | 60 | 300 |
 | 4 | Red | red | 1.50x | 2 | 4% | 80 | 700 |
-| 5 | White | white | 1.75x | 3 | 1.5% | 100 | 1,500 |
-| 6 | Gold | gold | 2.05x | 3 | 0.4% | 120 | 4,000 |
+| 5 | Gold | gold | 1.75x | 3 | 1.5% | 100 | 1,500 |
+| 6 | Heavenly | white | 2.05x | 3 | 0.4% | 120 | 4,000 |
 | 7 | Prismatic | turquoise, glows | 2.50x | 4 | 0.08% | 160 | 10,000 |
 | 8 | Dark Matter | black, glows purple | 3.10x | 5 | 0.015% | 200 | 25,000 |
 | 9 | Chippy | green and white, glows | 3.10x | 5 | 0.003% | 200 | 250,000 |
 
 - **Chippy** has exactly the power of Dark Matter, is worth 10x the chips, and its skin is drawn in green and white chip stripes.
-- **How rarity changes a gun:** damage gets the full multiplier. Fire rate gets a quarter of the bonus and magazine size gets 40% of it (so a Gold gun fires about 26% faster and holds about 42% more). Reload time is not changed by rarity.
+- **How rarity changes a gun:** damage gets the full multiplier. Fire rate gets a quarter of the bonus and magazine size gets 40% of it (so a Heavenly gun fires about 26% faster and holds about 42% more). Reload time is not changed by rarity.
 - **"Worth"** is shown on the slot machine screen. Nothing can be sold yet, so it is only a displayed number for now.
 - **Lucky rolls:** some sources roll with luck, which shifts the odds toward higher tiers. The Groom's drop is 2x lucky and a jackpot drop is 3x lucky. (Each tier's weight is multiplied by the luck number once per tier above Grey.)
 

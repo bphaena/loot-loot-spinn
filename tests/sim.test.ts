@@ -34,7 +34,7 @@ describe('starting kit (D23, D24)', () => {
     expect(RARITIES[p.weapon.rarity].name).toBe('Grey');
   });
   it('has all nine rarity tiers in order', () => {
-    expect(RARITIES.map((r) => r.name)).toEqual(['Grey', 'Blue', 'Orange', 'Red', 'White', 'Gold', 'Prismatic', 'Dark Matter', 'Chippy']);
+    expect(RARITIES.map((r) => r.name)).toEqual(['Grey', 'Blue', 'Orange', 'Red', 'Gold', 'Heavenly', 'Prismatic', 'Dark Matter', 'Chippy']);
     expect(RARITIES[8].statMult).toBe(RARITIES[7].statMult);
     expect(RARITIES[8].chipValue).toBe(RARITIES[7].chipValue * 10);
     expect(RARITIES.slice(6).every((r) => r.glow)).toBe(true);

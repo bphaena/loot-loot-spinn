@@ -52,6 +52,8 @@ Every default or judgment call made while building, one line each. Tell Claude i
 
 ## Loot and the gear slot machine (D24–D26)
 - Four weapon types exist: Pistol, Revolver, SMG, Shotgun. You carry one weapon; press E on a dropped weapon to swap (your old one drops).
+- Owner change (2026-12-16): the "White" tier is renamed **Heavenly** and moved above Gold. Order is now Grey, Blue, Orange, Red, Gold, Heavenly, Prismatic, Dark Matter, Chippy. This overrides the brief's appendix.
+- The stats belong to the position on the ladder, not the name: Gold now has the 5th-tier numbers and Heavenly the 6th-tier numbers. Heavenly keeps the white colour and does not glow.
 - Rarity raises stats (Grey 1.0x … Dark Matter and Chippy 3.1x) and the number of trait slots (1,1,2,2,3,3,4,5,5). Drop weights: 60 / 25 / 9 / 4 / 1.5 / 0.4 / 0.08 / 0.015 / 0.003.
 - Chippy has the same power as Dark Matter, is worth 10x the chips, and its skin is drawn in green/white chip stripes. "Worth" is shown on the machine; selling does not exist yet.
 - Using the gear slot machine puts your equipped weapon on its screen. A spin costs 40 chips x a rarity multiplier (Grey 40 … Dark Matter 200).

@@ -103,8 +103,8 @@ The name of the game is **LOOT LOOT SPINN**.
   2. Blue
   3. Orange
   4. Red
-  5. White
-  6. Gold
+  5. Gold
+  6. Heavenly (white). *Changed by me on 2026-12-16: this tier was "White" and sat below Gold. This overrides the appendix.*
   7. Prismatic (turquoise, glowy)
   8. Dark Matter (black, glowy)
   9. Chippy (green/white, glowy). Same power as Dark Matter but worth 10x the chips. Very rare. The skin should look like it's made of chips.

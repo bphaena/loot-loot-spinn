@@ -30,7 +30,7 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D21 | Chips as a weapon, coloured by value | done | |
 | D22 | Paying by holding payment, change, all-or-nothing bets | not started | Milestone 4 |
 | D23 | Start with 500 chips and a grey pistol | done | |
-| D24 | Nine rarity tiers | done | All nine in data with colours and glow; Chippy skin made of chips |
+| D24 | Nine rarity tiers | done | All nine in data with colours and glow (White renamed Heavenly and moved above Gold); Chippy skin made of chips |
 | D25 | Gear slot machine with reels and lines | done | |
 | D26 | Features | done | |
 | D27 | Big Pharma | not started | Milestone 2 |
