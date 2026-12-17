@@ -1,7 +1,14 @@
 {
   "note": "The MAIN GAME link serves the version named by \"main\". The BETA link (/beta/) always serves the newest code. Every version listed here also keeps its own frozen link (/v1/, /v2/ ...). To release an update: add a new entry at the top pointing at the commit to release, and set \"main\" to its id.",
-  "main": "v4",
+  "main": "v5",
   "versions": [
+    {
+      "id": "v5",
+      "commit": "bddb6b5",
+      "date": "2026-12-17",
+      "name": "No mirrors, chip fix",
+      "notes": "Mirrors removed from Big Pharma's room. Fixes the High Roller leaving worthless white chips on the floor."
+    },
     {
       "id": "v4",
       "commit": "17f51c9",
