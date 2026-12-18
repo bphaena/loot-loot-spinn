@@ -7,13 +7,13 @@
 //   https://docs.google.com/forms/d/e/<formId>/viewform?usp=pp_url&entry.111=...&entry.222=...
 // and each entry.NNN is the question whose answer follows it.
 export const FEEDBACK = {
-  formId: '',
+  formId: '1FAIpQLSeTiPiw_5SbeRcSt0qdOOUsWBpZVRvQ8ntaTtRrNk0Fj2Q6nw',
   /** the long "what do you think" question */
-  entryMessage: '',
+  entryMessage: '1411676913',
   /** optional: the tester's name */
-  entryName: '',
+  entryName: '634757817',
   /** optional: filled in by the game (version, character, floor) */
-  entryInfo: '',
+  entryInfo: '1455404709',
   /** longest message a tester can type */
   maxLength: 2000,
 };

@@ -92,7 +92,7 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | Jimmy loses buzz when hit | done (v6) |
 | Sharp text (game drawn at double resolution); readable trait names | done (v6) |
 | No screen shake when shooting | done (v6) |
-| Feedback button for testers (title, pause and end screens) | built; hidden until the owner's Google Form is filled in (`src/data/feedback.ts`) |
+| Feedback button for testers (title, pause and end screens) | done, on beta; sends to the owner's Google Form (`src/data/feedback.ts`); not yet released to the main game |
 
 ## New ideas (section 9 of the brief) — order and open questions are in `docs/ROADMAP.md`
 
