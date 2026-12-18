@@ -1,6 +1,6 @@
 # LOOT LOOT SPINN — how the current game works
 
-A full description of the game as it stands on the beta link (three characters, endless mode, dash, parry, two weapon slots, eight guns, slot-machine locks, four bosses in sealed boss rooms): what the player does, every rule and number behind it, how the art and sound are made, and how the code is put together.
+A full description of the game as it stands in v6, the current main game (three characters, endless mode, dash, parry, two weapon slots, eight guns, slot-machine locks, four bosses in sealed boss rooms): what the player does, every rule and number behind it, how the art and sound are made, and how the code is put together.
 
 Every number below is a tuning value that lives in `src/data/`. Any of them can be changed on request.
 
@@ -401,6 +401,8 @@ It is built in four layers, deliberately kept apart so that co-op can be added l
 **How one frame works**
 1. The game screen reads the keyboard and mouse and turns them into a small **input command** ("move right, aiming here, firing, dash pressed").
 2. The simulation advances in fixed steps of 1/60 of a second, however fast the screen is drawing. Each step takes the input command for each player and updates everything: players, enemies, shots, pickups, shockwaves, slot machines, spawns.
+Firing a gun does not shake the screen (the owner found it tiring); only being hit, parries, explosions (lightly) and boss moments do. The picture is drawn at twice 1280 x 720 so text stays sharp.
+
 3. The simulation writes a list of **events** ("shot fired", "enemy killed", "jackpot", "feature hit"). The screen reads that list to play sounds, shake the camera and show floating numbers.
 4. The screen redraws every character and object at its current position.
 

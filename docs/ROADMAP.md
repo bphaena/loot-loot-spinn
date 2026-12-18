@@ -4,7 +4,7 @@ What gets built next, in what order, and every idea that is waiting its turn. Th
 
 Rules: nothing is built until the owner gives the go-ahead. Everything lands on the beta link first and reaches the main game only when the owner says "release it". Open questions are asked one at a time when their update starts; the "proposed" answers below are only suggestions until the owner confirms them.
 
-Last updated: 2026-12-17. Main game is v5. Update A is built and on the beta link, waiting for the owner to try it and say "release it".
+Last updated: 2026-12-17. **Main game is v6** (Update A released). Beta and main are the same. **Next: Update B**, not started; it needs the owner's go-ahead and the answers to its open questions first.
 
 ---
 
@@ -12,19 +12,20 @@ Last updated: 2026-12-17. Main game is v5. Update A is built and on the beta lin
 
 | Update | What | Why here |
 |---|---|---|
-| **A (built, on beta)** | Endless mode, character select, Slick, Jimmy | Done; details in `docs/HOW_IT_WORKS.md` sections 1 and 2, and the judgment calls in `docs/DECISIONS.md` |
-| **B** | Map rework: open casino floor with doors into side rooms | Boss rooms already work this way, so this generalises it. Needed before game-themed rooms and puzzle rooms |
+| **A (released as v6)** | Endless mode, character select, Slick, Jimmy | Done; details in `docs/HOW_IT_WORKS.md` sections 1 and 2, and the judgment calls in `docs/DECISIONS.md` |
+| **B (next)** | Map rework: open casino floor with doors into side rooms | Boss rooms already work this way, so this generalises it. Needed before game-themed rooms and puzzle rooms |
 | **C** | Weapons made of parts and attachments; ammo types | The biggest change: it replaces how every gun and the gear slot machine work. Best done on its own |
 | **D** | Plinko for parts; finding parts and swapping them at the cashier | Depends on C |
 | Later | Game-themed rooms and their buffs, the economy ideas, more enemies, co-op, the online hub, more sin industries, the art and sound pass | From the brief's original milestones 3 to 9, unchanged |
 
 ---
 
-## Update A — Endless mode, Slick and Jimmy (built, on beta)
+## Update A — Endless mode, Slick and Jimmy (released as v6)
 
 Built as the owner described, with their follow-up answers: Focus replaces Slick's original brief wording; Jimmy's stat is "buzz" and is capped by the number of enemies on the floor; Focus is a slightly better parry with a much worse cooldown on a miss, gets shorter with each use on a floor, and brings three security guards if overused.
 
-Things to check when playing it (all are single numbers that can be changed):
+The owner tried it on beta, asked for three changes (Jimmy loses buzz when hit; sharper text; no screen shake when shooting) and released it. They have not yet said how the balance feels, so these are still worth asking about (all are single numbers that can be changed):
+- Is 2 buzz lost per hit right for Jimmy?
 - Is 20 seconds the right craving clock for Jimmy, and is losing half his buzz the right price?
 - Is Focus too strong at 4 seconds, or the 5-second miss penalty too harsh? Is security on every 8th use too early or too late?
 - Burst and heal sizes: 40 count is roughly 36 gun shots of damage in one blast, or 60 health.

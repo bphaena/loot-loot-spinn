@@ -1,7 +1,14 @@
 {
   "note": "The MAIN GAME link serves the version named by \"main\". The BETA link (/beta/) always serves the newest code. Every version listed here also keeps its own frozen link (/v1/, /v2/ ...). To release an update: add a new entry at the top pointing at the commit to release, and set \"main\" to its id.",
-  "main": "v5",
+  "main": "v6",
   "versions": [
+    {
+      "id": "v6",
+      "commit": "e58d12c",
+      "date": "2026-12-17",
+      "name": "Three characters and endless mode",
+      "notes": "Pick Kenny, Slick (Focus: soak up shots, spend them on a burst or a heal) or Jimmy (buzz and withdrawal). Keep climbing past floor 10 forever. Sharper text, and no screen shake when shooting."
+    },
     {
       "id": "v5",
       "commit": "bddb6b5",

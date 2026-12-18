@@ -37,7 +37,7 @@ The owner beat the game in about 15 minutes and found it trivially easy. Their r
 - Bug fixed (owner found it on floor 3, 2026-12-17): the High Roller's chip rings left white chips worth 0 lying on the floor that did nothing when picked up. Only chips a player threw now land on the floor.
 - Bug fixed: standing in a puddle used to make you briefly immune to everything else. Puddles and clouds now hurt on their own timer.
 
-## Update A: endless mode, Slick, Jimmy (2026-12-17, on beta)
+## Update A: endless mode, Slick, Jimmy (2026-12-17, released as v6)
 Owner's decisions: endless mode after floor 10; Slick's Focus (4-second ring absorbing shots into a count, hold to charge a burst or a heal, half charge = half the count for half the effect), which replaces the original D15 wording; Focus is "a slightly better parry", a miss costs a much longer cooldown, it gets shorter the more it is used on a floor, and overuse brings three security guards; Jimmy's stat is called "buzz", capped per floor by how many enemies the floor has; withdrawal if he goes too long without a kill, with menus and boss fights stopping or slowing the clock.
 
 My calls where the owner did not specify (all numbers are in `src/data/balance.ts`, `ENDLESS`, `SLICK`, `JIMMY`):
