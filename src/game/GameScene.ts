@@ -15,6 +15,7 @@ import { parryRadius } from '../sim/core';
 import { chipIdxForValue, createWorld, enterFloor, interactTarget, repairCost, step, STEP } from '../sim/sim';
 import { T_BATH, T_BOSS, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
 import type { EndData } from './EndScene';
+import { feedbackOpen, feedbackReady, openFeedback, setFeedbackInfo } from './feedback';
 import { RES } from './main';
 import { css, fitCamera, FONT, Ui } from './ui';
 
@@ -115,6 +116,7 @@ export class GameScene extends Phaser.Scene {
     this.game.events.on(Phaser.Core.Events.BLUR, () => { if (this.world?.status === 'playing' && !this.ended) this.paused = true; });
     press('M', () => this.say(toggleMute() ? 'SOUND OFF' : 'SOUND ON', '', '#ffffff', 1));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { this.wheel += Math.sign(dy); });
+    setFeedbackInfo(() => `playing ${this.me.classId} on floor ${this.world.floorIndex + 1} (${this.world.floor.def.title}), ${Math.floor(this.world.time)}s in`);
     const hook = (window as unknown as { __lls: Record<string, unknown> }).__lls;
     hook.world = () => this.world;
     hook.enterFloor = (i: number) => enterFloor(this.world, i);
@@ -848,6 +850,7 @@ export class GameScene extends Phaser.Scene {
       : p.classId === 'jimmy' ? 'Every kill adds BUZZ; every hit you take knocks\nsome off. Too long without a kill = WITHDRAWAL:\nhalf your buzz gone, weak until the next kill.'
       : 'PARRY sends shots back 5x harder and stuns\nanyone who swings at you. Purple attacks\ncannot be parried: dash instead.';
     u.text(cx + 14, 470, tip, 12, '#ffd23e');
+    if (feedbackReady() && !feedbackOpen() && u.button(540, 596, 200, 40, 'SEND FEEDBACK', true, 0x2ee6d6)) openFeedback(this.game);
     u.text(640, 560, `${CLASSES[p.classId].name} — ${CLASSES[p.classId].className}: ${CLASSES[p.classId].blurb}`, 14, '#ffffff', 0.5, 0.5);
   }
 

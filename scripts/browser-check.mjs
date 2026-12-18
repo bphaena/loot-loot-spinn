@@ -26,6 +26,19 @@ try {
   await sleep(1500);
   await shot('1-title');
   await page.mouse.move(250, 500); await sleep(200); await shot('1b-character-hover');
+  // the feedback box (only shows once the owner's form is filled in, in src/data/feedback.ts). Nothing is really sent from here.
+  const sent = [];
+  await page.route('https://docs.google.com/**', (r) => { sent.push(r.request().postData() ?? ''); return r.fulfill({ status: 200, body: '' }); });
+  const feedbackOn = await page.evaluate('window.__lls.feedbackReady()');
+  if (feedbackOn) {
+    await page.mouse.click(90, 31); await sleep(300);
+    if (!(await page.evaluate('window.__lls.feedbackOpen()'))) throw new Error('The title FEEDBACK button did not open the box');
+    await page.keyboard.type('wasd 123 the slots are fun'); await sleep(100); await shot('1c-feedback-box');
+    if (!(await page.evaluate('window.__lls.game.scene.isActive("Title")'))) throw new Error('Typing feedback started the game');
+    await page.click('.fb-send'); await sleep(300); await shot('1d-feedback-sent'); await sleep(1500);
+    if (sent.length !== 1 || !sent[0].includes('wasd+123+the+slots+are+fun')) throw new Error('Feedback was not sent: ' + JSON.stringify(sent));
+    if (await page.evaluate('window.__lls.feedbackOpen()')) throw new Error('The feedback box did not close after sending');
+  }
   await page.keyboard.press('1'); // Kenny
   await sleep(1500);
   await shot('2-casino-start');
@@ -46,6 +59,14 @@ try {
   await page.keyboard.press('e'); await sleep(300);
   await page.keyboard.press('Tab'); await sleep(300); await shot('6-pause-loadout');
   if (!(await page.evaluate('window.__lls.paused()'))) throw new Error('Tab did not pause');
+  if (feedbackOn) {
+    await page.mouse.move(640, 616); await page.mouse.down(); await sleep(100); await page.mouse.up(); await sleep(300);
+    if (!(await page.evaluate('window.__lls.feedbackOpen()'))) throw new Error('The pause SEND FEEDBACK button did not open the box');
+    await page.keyboard.type('p tab e q'); await sleep(100); await shot('6b-pause-feedback');
+    await page.keyboard.press('Escape'); await sleep(200);
+    if (await page.evaluate('window.__lls.feedbackOpen()')) throw new Error('Esc did not close the feedback box');
+    if (!(await page.evaluate('window.__lls.paused()'))) throw new Error('Typing feedback unpaused the game');
+  }
   await page.keyboard.press('Escape'); await sleep(200);
   if (await page.evaluate('window.__lls.paused()')) throw new Error('Esc did not unpause');
   await page.mouse.down(); await sleep(1000); await shot('7-rail-charging'); await page.mouse.up(); await sleep(200);
@@ -150,6 +171,13 @@ try {
   // die on purpose
   await world((w) => { const e = w.enemies.find((x) => !x.bossRoom && x.type === 'drunk') ?? w.enemies.find((x) => !x.bossRoom); w.players[0].hp = 1; w.players[0].x = e.x; w.players[0].y = e.y + 50; });
   await sleep(8000); await shot('28-death');
+  if (feedbackOn) {
+    await page.mouse.click(90, 31); await sleep(300);
+    if (!(await page.evaluate('window.__lls.feedbackOpen()'))) throw new Error('The end screen FEEDBACK button did not open the box');
+    await page.keyboard.type('died'); await page.click('.fb-send'); await sleep(300);
+    if (sent.length !== 2) throw new Error('Feedback from the end screen was not sent');
+    for (const s of sent) console.log('Feedback that would have been sent: ' + decodeURIComponent(s.replace(/\+/g, ' ')));
+  }
 } catch (e) { errors.push('SCRIPT: ' + e); } finally {
   await browser?.close();
   server.kill();

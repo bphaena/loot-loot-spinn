@@ -365,6 +365,7 @@ It is a side game for now: it only moves chips. It is not yet connected to floor
 - Bottom centre: the dash and parry bars (lit when ready).
 - Bottom right: the six chips with the selected one framed.
 - Once you have found the boss room, a red arrow at the screen edge points to its door. After it is cleared, a green arrow points to the elevator.
+- **FEEDBACK button** (top left of the title and end screens; "SEND FEEDBACK" on the pause screen): opens a box to type a message of up to 2,000 characters and an optional name. SEND posts it to the owner's Google Form, along with which link was being played and the character and floor. Esc or CANCEL closes it. The game's keys are off while the box is open. The buttons do not show until the form is filled in, in `src/data/feedback.ts`.
 - "[E] ..." prompts appear next to anything you can use.
 
 ---

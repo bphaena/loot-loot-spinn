@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { EndScene } from './EndScene';
+import { feedbackOpen, feedbackReady } from './feedback';
 import { GameScene } from './GameScene';
 import { TitleScene } from './TitleScene';
 
@@ -32,4 +33,4 @@ const game = new Phaser.Game({
 });
 
 // handy for automated browser checks
-(window as unknown as Record<string, unknown>).__lls = { game };
+(window as unknown as Record<string, unknown>).__lls = { game, feedbackReady, feedbackOpen };

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { createAssets, playSound, preloadAssets, unlockAudio } from '../assets/loader';
 import { CHIP_DENOMS } from '../data/balance';
 import { CLASSES } from '../data/classes';
+import { addFeedbackButton, setFeedbackInfo } from './feedback';
 import { RES } from './main';
 import { fitCamera, FONT } from './ui';
 
@@ -17,6 +18,8 @@ export class TitleScene extends Phaser.Scene {
     createAssets(this);
     fitCamera(this, RES);
     const cx = 640;
+    setFeedbackInfo(() => 'title screen');
+    addFeedbackButton(this, 16, 14);
     // the beta link says so, so nobody mistakes it for the main game
     const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
     if (env.VITE_CHANNEL === 'beta') this.add.text(1264, 14, `BETA  test build\n${env.VITE_BUILT ?? ''}`, { fontFamily: FONT, fontSize: '15px', color: '#ff5ad1', align: 'right' }).setOrigin(1, 0).setDepth(1000);

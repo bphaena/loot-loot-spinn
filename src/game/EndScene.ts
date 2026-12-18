@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { playSound, unlockAudio } from '../assets/loader';
 import { CLASSES } from '../data/classes';
+import { addFeedbackButton, setFeedbackInfo } from './feedback';
 import { RES } from './main';
 import { fitCamera, FONT } from './ui';
 
@@ -25,6 +26,8 @@ export class EndScene extends Phaser.Scene {
   create(data: EndData) {
     fitCamera(this, RES);
     const cx = 640;
+    setFeedbackInfo(() => `end screen: ${data.won ? 'won' : 'died'} as ${data.classId} on floor ${data.floorNumber} (${data.floor}) after ${Math.floor(data.time)}s`);
+    addFeedbackButton(this, 16, 14);
     this.cameras.main.setBackgroundColor(data.won ? '#1a1206' : '#16060a');
     playSound(this, data.won ? 'win' : 'lose');
     const title = this.add.text(cx, 130, data.won ? 'YOU BEAT THE HOUSE!' : 'YOU BUSTED', {
