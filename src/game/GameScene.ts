@@ -220,7 +220,7 @@ export class GameScene extends Phaser.Scene {
       case 'shot':
         playSound(this, ev.weapon === 'revolver' || ev.weapon === 'shotgun' || ev.weapon === 'launcher' || ev.weapon === 'rail' ? 'shot_heavy' : ev.weapon === 'cards' ? 'card' : 'shot');
         this.burst(ev.x, ev.y - 14, 0xffe14a, 3, 60);
-        cam.shake(50, ev.weapon === 'rail' || ev.weapon === 'shotgun' ? 0.004 : 0.0015);
+        // no screen shake for your own shots: it was tiring on the eyes
         break;
       case 'chipThrow': playSound(this, ev.charged ? 'chipCharged' : 'chipThrow'); break;
       case 'damage':
@@ -289,7 +289,7 @@ export class GameScene extends Phaser.Scene {
         playSound(this, 'deny'); this.burst(ev.x, ev.y, 0xff5a5a, 10, 220);
         break;
       case 'explosion': {
-        playSound(this, 'explosion'); cam.shake(140, 0.007);
+        playSound(this, 'explosion'); cam.shake(100, 0.002);
         this.burst(ev.x, ev.y, 0xffd23e, 12, 300); this.burst(ev.x, ev.y, 0x35d455, 8, 220);
         const ring = this.add.image(ev.x, ev.y, 'fx_glow').setTint(0xffe14a).setBlendMode(Phaser.BlendModes.ADD).setDepth(94000).setScale(ev.r / 40);
         this.tweens.add({ targets: ring, alpha: 0, scale: ev.r / 22, duration: 260, onComplete: () => ring.destroy() });
