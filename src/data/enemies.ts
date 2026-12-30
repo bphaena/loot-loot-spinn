@@ -175,7 +175,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
 
   // ------------------------------------------------------------------ things
-  dripbag: { id: 'dripbag', name: 'Drip Bag', hp: 34, speed: 0, radius: 13, scale: 1, chips: 0, jackpot: 0, spawnWeight: 0, prop: true, ai: {} },
+  dripbag: { id: 'dripbag', name: 'Drip Bag', hp: 14, speed: 0, radius: 13, scale: 1, chips: 0, jackpot: 0, spawnWeight: 0, prop: true, ai: {} },
   decoy: { id: 'decoy', name: '?', hp: 1, speed: 0, radius: 15, scale: 1.3, chips: 0, jackpot: 0, spawnWeight: 0, prop: true, ai: { doves: 9, doveSpeed: 200, doveDamage: 10 } },
   target: { id: 'target', name: 'Cutout', hp: 1, speed: 0, radius: 16, scale: 1, chips: 0, jackpot: 0, spawnWeight: 0, prop: true, fly: true, ai: {} },
 
@@ -208,9 +208,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
   bigpharma: {
     id: 'bigpharma', name: 'BIG PHARMA', hp: 2900, speed: 60, radius: 18, scale: 1.5, chips: 0, jackpot: 40, boss: true, spawnWeight: 0, bane: 'jimmy',
     ai: {
-      castCooldown: 1.7, phase2Cooldown: 1.7, blinkEvery: 6, blinkTime: 0.5,
-      pillWindup: 0.5, pillBursts: 3, pillGap: 0.4, pillCount: 5, pillArc: 1.1, pillSpeed: 180, pillHoming: 1.1, pillDamage: 8, pillLife: 3.6,
-      cloudWindup: 0.5, cloudCount: 3, cloudDelay: 0.9, cloudRadius: 74, cloudTime: 5.5, cloudTick: 5, cloudDamage: 6,
+      dripHeal: 0.001, castCooldown: 2.1, phase2Cooldown: 1.9, blinkEvery: 7, blinkTime: 0.5,
+      pillWindup: 0.5, pillBursts: 3, pillGap: 0.4, pillCount: 5, pillArc: 1.1, pillSpeed: 180, pillHoming: 0.9, pillDamage: 7, pillLife: 3.6,
+      cloudWindup: 0.5, cloudCount: 3, cloudDelay: 0.9, cloudRadius: 74, cloudTime: 5.5, cloudTick: 4, cloudDamage: 6,
       curseWindup: 0.45, curseSpeed: 460, curseDamage: 8, slowTime: 2.5, weakTime: 6,
       morphTime: 1.6, giantScale: 1.7, giantSpeed: 44,
       laserWindup: 1.15, laserTime: 2.6, laserSpread: 0.85, laserTurn: 0.5, laserDamage: 12, laserWidth: 26, laserLength: 1000,
@@ -254,13 +254,13 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   // Headliner. Dazzling (armoured) unless she is standing in the spotlight. She cannot bear anyone else in it.
   anita: {
-    id: 'anita', name: 'ANITA JACKPOT', hp: 3000, speed: 120, radius: 17, scale: 1.45, chips: 0, jackpot: 40, boss: true, spawnWeight: 0,
+    id: 'anita', name: 'ANITA JACKPOT', hp: 2700, speed: 120, radius: 17, scale: 1.45, chips: 0, jackpot: 40, boss: true, spawnWeight: 0,
     ai: {
-      attackCooldown: 1.35, phase2Cooldown: 0.9, stealEvery: 5, stealSpeed: 760, stage: 4.2, lightRadius: 92, lightMove: 7,
+      attackCooldown: 1.65, phase2Cooldown: 1.3, stealEvery: 5, stealSpeed: 760, stage: 4.2, lightRadius: 92, lightMove: 7,
       heelWindup: 0.45, heelCount: 5, heelArc: 0.8, heelSpeed: 340, heelDamage: 11,
       dropWindup: 0.7, dropSpeed: 340, dropReach: 460, dropDamage: 16,
-      boaWindup: 0.5, boaCount: 16, boaGap: 0.06, boaSweep: 2.2, boaSpeed: 270, boaDamage: 9,
-      songWindup: 0.6, songRings: 4, songGap: 0.6, songCount: 16, songSpeed: 180, songDamage: 9,
+      boaWindup: 0.5, boaCount: 12, boaGap: 0.06, boaSweep: 2.2, boaSpeed: 270, boaDamage: 9,
+      songWindup: 0.6, songRings: 3, songGap: 0.7, songCount: 13, songSpeed: 180, songDamage: 9,
     },
   },
   // Three of him, one of them any good.

@@ -32,8 +32,9 @@ function steer(pr: Projectile, x: number, y: number, rate: number, dt: number): 
 
 export function stepProjectiles(w: World, dt: number): void {
   const f = w.floor;
-  // index loop: effects can add new shots while we go through them
-  for (let i = 0; i < w.projectiles.length; i++) {
+  // Shots added along the way (shards, reflections) wait for the next step, so no chain reaction can run forever inside one.
+  const n = w.projectiles.length;
+  for (let i = 0; i < n && i < w.projectiles.length; i++) {
     const pr = w.projectiles[i];
     if (pr.dead) continue;
     pr.age += dt;
@@ -91,7 +92,8 @@ function hitEnemies(w: World, pr: Projectile, owner: Player | null): void {
       pr.dead = true; return;
     }
     if (e.type === 'pitboss' && e.state === 'counter') {
-      // D29 — countered! The hit is thrown straight back.
+      // D29 — countered! The hit is thrown straight back. (Shards from an effect just fizzle.)
+      if (pr.proc) { pr.dead = true; return; }
       const ai = def.ai, tgt = owner ?? w.players[0], d = dist(e.x, e.y, tgt.x, tgt.y) || 1;
       spawnProjectile(w, {
         kind: 'reflect', x: e.x, y: e.y, vx: ((tgt.x - e.x) / d) * ai.reflectSpeed, vy: ((tgt.y - e.y) / d) * ai.reflectSpeed,

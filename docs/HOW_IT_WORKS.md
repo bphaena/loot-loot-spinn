@@ -21,13 +21,16 @@ You won ten million chips. **Big Casino** called it a "machine malfunction" and 
 - The elevator lets you **pick which themed floor is next** while there is a choice.
 - On a fight floor: fight, collect chips, play machines, find the boss room. Its door seals until the fight is over. Beating the boss opens the elevator.
 - **Enemies never respawn**, so the chips on a floor are limited. You do not have to clear a floor.
-- Floors 1 to 4 deal less damage than the rest (80%, 72%, 78% and 86% of full).
+- Floors 1 to 4 deal less damage than the rest (70%, 55%, 62% and 75% of full).
 - **Big Casino heckles you** over the speakers as you arrive.
 - The world **freezes while you play a machine**, so you can enjoy the spin.
 - The full intro plays once. After that a run starts with one key press.
 
 ### How long it takes
-Measured with a playing bot, not with people: strong play wins in about 22 to 38 minutes; clumsy play wins about 4 times in 9 and otherwise dies anywhere from minute 2 to minute 37.
+Measured with a playing bot, not with people, in small samples (the last 40 or so runs):
+- **Strong play** wins about 8 runs in 10, in 26 to 38 minutes. The fastest win seen in any batch was 22 minutes.
+- **Clumsy play** varies by character. Kenny and Slick win about half their runs in 32 to 40 minutes and otherwise mostly die between minutes 6 and 32. Jimmy is the hard one: most clumsy runs end between minutes 5 and 12.
+- The 90-minute slow crawl has not been measured.
 
 ### Endless mode
 Past the roof, enemy health multiplies by 1.24 **every floor** (damage by 1.045), prices and chips grow too, and every fight floor has a **House Rule** against you: Happy Hour (everyone 30% faster), Surge Pricing (machines cost 60% more), No Free Lunch (kills and hearts do not heal), Mind the Glass (you take 40% more damage), Full House (half again as many guests), VIP Night (three times the elites), Resort Fee (lose 1% of your chips every 5 seconds), Thick Skin (35% more health). The question is how far your build can go.
@@ -218,7 +221,7 @@ Firing a gun does not shake the screen (the owner found it tiring); only being h
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 90 automated rule checks (about 15 seconds): the machines and their odds, every floor and boss trick, the ride, endless mode, the characters, and three complete runs up the tower played by a bot.
+- `npm test` — 92 automated rule checks (about 15 seconds): the machines and their odds, every floor and boss trick, the ride, endless mode, the characters, and three complete runs up the tower played by a bot.
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — opens the real game in an invisible browser: the story, the menus, the feedback box, every machine, every floor and boss, the ride and both endings. Fails on any error and saves screenshots.
 

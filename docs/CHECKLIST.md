@@ -120,7 +120,7 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | 6 | Full-screen themed machines, wild payouts, super boss | done |
 | 7 | Slots needed to progress, without keys | done; whether it feels that way needs the owner's read |
 | 8 | Funny themed rooms and the rollercoaster | done |
-| 9 | Run lengths | tuned with bots: 22-38 min for strong play. The 90-minute slow crawl was not measured. Needs people |
+| 9 | Run lengths | tuned with bots: about 26-38 min for strong play; clumsy runs often end sooner than the 20-30 min asked for, above all with Jimmy. The 90-minute slow crawl was not measured. Needs people |
 | 10 | Luck decides how, not how well | done by design; needs the owner's read |
 
 ## The brief's original milestones 2–9

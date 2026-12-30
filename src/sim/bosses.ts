@@ -201,7 +201,7 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
       }
       if (e.count === 0) { e.count = 1; drips(w, e, 2); }
       const bags = w.enemies.filter((o) => o.type === 'dripbag' && !o.dead).length;
-      if (bags && e.state !== 'morph') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.003 * bags * dt); // topped up by the drip
+      if (bags && e.state !== 'morph') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * ai.dripHeal * bags * dt); // topped up by the drip
       const after = () => { e.atk++; e.cd = e.phase === 2 ? ai.phase2Cooldown : ai.castCooldown; setState(e, 'chase'); };
       if (e.state === 'morph') {
         if (e.stateT >= ai.morphTime) {

@@ -4,7 +4,7 @@ import { LAP, TILE } from '../src/data/balance';
 import { COASTER } from '../src/data/coaster';
 import { EARLY_POOL, LATE_POOL } from '../src/data/floors';
 import { boardCoaster } from '../src/sim/coaster';
-import { armour, hurtEnemy, spawnProjectile } from '../src/sim/core';
+import { armour, blocked, hurtEnemy, spawnPickup, spawnProjectile } from '../src/sim/core';
 import { tileAt, tileHeight } from '../src/sim/map';
 import { createWorld, enterFloor } from '../src/sim/sim';
 import type { World } from '../src/sim/types';
@@ -98,5 +98,34 @@ describe('the High Roller Coaster', () => {
     w.floor.coaster!.score = COASTER.tiers[3].score + 5000; w.floor.coaster!.dist = w.floor.coaster!.length - 5; w.floor.coaster!.t = 10;
     run(w, 3);
     expect(p.picks.length).toBe(3); expect(p.picks[0].title).toContain('RIDE EXCLUSIVE');
+  });
+});
+
+describe('loot on the floor', () => {
+  it('never lands inside a pillar or a wall', () => {
+    const w = createWorld(3, ['kenny']); enterFloor(w, 7, 'clinic');
+    const f = w.floor; let walls = 0;
+    for (let ty = 1; ty < f.h - 1; ty++) for (let tx = 1; tx < f.w - 1; tx++) {
+      const x = (tx + 0.5) * 48, y = (ty + 0.5) * 48;
+      const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !blocked(f, x + a * 48, y + b * 48, 12, 0, false));
+      if (!open || !blocked(f, x, y, 12, 0, false)) continue;
+      walls++; const k = spawnPickup(w, 'gear', x, y, 0); expect(blocked(f, k.x, k.y, 12, 0, false)).toBe(false);
+    }
+    expect(walls).toBeGreaterThan(20);
+  });
+});
+
+describe('chain reactions', () => {
+  it('parrying beside a countering Pit Boss with a Disco Ball cannot flood the room', () => {
+    const { w, p, boss } = bossFight(8, 'vault', 'kenny');
+    p.charms.discoball = 1; w.enemies = [boss];
+    let most = 0;
+    for (let i = 0; i < 90; i++) {
+      Object.assign(boss, { state: 'counter', stateT: 0.1, x: p.x + 40, y: p.y }); p.parryT = 0.2;
+      if (i % 10 === 0) spawnProjectile(w, { kind: 'bullet', fromPlayer: true, ownerId: p.id, x: p.x + 20, y: p.y, vx: 300, vy: 0, damage: 5 });
+      run(w, 1 / 60); most = Math.max(most, w.projectiles.length);
+    }
+    expect(w.stats.parries).toBeGreaterThan(0);
+    expect(most).toBeLessThan(150);
   });
 });

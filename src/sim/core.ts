@@ -78,12 +78,13 @@ export function addCount(p: Player, n: number): void {
 export function parrySuccess(w: World, p: Player, melee: boolean): void {
   if (p.classId === 'slick') addCount(p, SLICK.meleeCount); // Focus stays up: a blocked melee hit or shockwave just adds to the count
   else p.parryCd = 0;
+  const fresh = p.parryFlash < 0.15; // catching a whole volley is one parry as far as the Disco Ball cares
   p.parryFlash = 0.3;
   p.invuln = Math.max(p.invuln, PARRY.successInvuln);
   w.stats.parries++;
   if (has(p, 'pokerface')) p.pokerT = 5;
   const disco = has(p, 'discoball');
-  if (disco) {
+  if (disco && fresh) {
     const st = gunStats(p), n = 6 + disco * 4;
     for (let i = 0; i < n; i++) shard(w, p, p.x, p.y, (i / n) * Math.PI * 2, st.damage * st.pellets * 1.1);
   }
@@ -164,6 +165,12 @@ export function spawnProjectile(w: World, o: Partial<Projectile> & { kind: Proje
 export function spawnPickup(w: World, kind: Pickup['kind'], x: number, y: number, value: number, gear?: Gear, burst = 120): Pickup {
   const rng = rngOf(w);
   const a = rng.range(0, Math.PI * 2), s = rng.range(0.3, 1) * burst;
+  // never inside a pillar or a table: slide out to the nearest open floor
+  const shut = (px: number, py: number) => blocked(w.floor, px, py, 12, 0, false);
+  if (shut(x, y)) look: for (let d = 16; d <= 160; d += 16) for (let k = 0; k < 12; k++) {
+    const nx = x + Math.cos((k * Math.PI) / 6) * d, ny = y + Math.sin((k * Math.PI) / 6) * d;
+    if (!shut(nx, ny)) { x = nx; y = ny; break look; }
+  }
   const p: Pickup = { id: newId(w), kind, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, value, gear, age: 0, dead: false };
   w.pickups.push(p);
   return p;
@@ -238,7 +245,7 @@ export function armour(w: World, e: Enemy): number {
     case 'clawdia': return e.open > 0 ? 1.3 : ARMOUR;
     case 'deeptissue': return e.open > 0 ? 1.3 : ARMOUR + 0.08;
     case 'anita': return e.open > 0 || e.stunT > 0 ? 1.3 : ARMOUR + 0.05;
-    case 'bigpharma': return alive('dripbag') ? 0.15 : 1;
+    case 'bigpharma': return alive('dripbag') ? 0.25 : 1;
     case 'vanisho': return e.state === 'shell' ? 0.05 : 1;
     case 'bigcasino': return e.phase === 1 && alive('riot') ? 0.3 : e.phase === 3 ? (e.open > 0 ? 2 : 0.35) : 1;
     case 'bandit': return e.state === 'pull' ? 2 : e.stunT > 0 ? 1.4 : 0.4;
