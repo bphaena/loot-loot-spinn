@@ -2,7 +2,8 @@
 // this folder (src/sim) is pure game rules so it can later run on a server.
 
 import type { FloorDef } from '../data/floors';
-import type { StatLine } from '../data/weapons';
+import type { MachineKind } from '../data/machines';
+import type { EffectiveStats } from '../data/weapons';
 
 export const T_FLOOR = 0;
 export const T_WALL = 1;
@@ -11,24 +12,35 @@ export const T_BATH = 3; // bathroom floor = safe room
 export const T_WRAP = 4; // the far door of a bathroom: walk in, come out the other side of the map
 export const T_SOLID = 5; // invisible solid under a tall prop (slot machine, counter...)
 export const T_BOSS = 6; // boss room floor
+export const T_SIDE = 7; // side room floor
+export const T_COLD = 8; // cold plunge pool (Deep Tissue's room)
+
+/** One part of a gun. What it does is in src/data/weapons.ts. */
+export interface Part { id: string; rarity: number }
 
 export interface Gear {
   id: number;
-  baseId: string;
-  rarity: number; // index into RARITIES
-  slots: (string | null)[]; // trait ids, null = empty slot
-  rolls: Record<StatLine, number>; // the "lines": multiplier per stat
+  baseId: string; // the frame
+  rarity: number; // index into RARITIES: the average of its four core parts
+  parts: (Part | null)[]; // barrel, trigger, magazine, ammo, then 0-2 attachment slots (null = empty)
+  locks: boolean[]; // parts the Gunsmith will not touch
   featureLevel: number;
   durability: number;
   // ammo travels with the gun (so a gun in your second slot, or on the floor, keeps what it had)
   mag: number;
   reserve: number;
-  // gear slot machine locks: locked reels / lines are not re-rolled, but each lock makes the spin cost more
-  lockSlots: boolean[];
-  lockLines: StatLine[];
 }
 
-export type MenuState = null | { kind: 'slot' | 'cashier' | 'blackjack' | 'elevator'; propId: number };
+// "Pick one of three": what you get from charm wins, prize crates and bosses.
+export type PickOption =
+  | { kind: 'charm'; id: string }
+  | { kind: 'gun'; gear: Gear }
+  | { kind: 'part'; slot: number; part: Part }
+  | { kind: 'chips'; n: number };
+export interface Pick { title: string; options: PickOption[]; chips: number } // chips = what you get for taking none of them
+
+
+export type MenuState = null | { kind: 'machine' | 'cashier' | 'blackjack' | 'elevator'; propId: number };
 
 // One player's blackjack hand. Cards are 0..51 (rank = card % 13 with 0 = Ace, suit = floor(card / 13)).
 export interface BlackjackHand {
@@ -90,6 +102,25 @@ export interface Player {
   kills: number;
   shots: number;
   inSafeRoom: boolean;
+  // lucky charms: id -> how many
+  charms: Record<string, number>;
+  charmVer: number; // goes up whenever charms change
+  bonusHp: number; // extra max health won from machines
+  losses: number; // losing spins this run (Sunk Cost)
+  picks: Pick[]; // prizes waiting to be chosen
+  // little counters some gun parts and charms need
+  shotN: number; // shots since the last lucky seventh
+  fresh: boolean; // the next shot is the first since a reload
+  streak: number; streakT: number;
+  pokerT: number;
+  moveT: number; // seconds spent moving without a stop
+  orbitA: number; petT: number; botT: number; regenT: number;
+  dashHit: number[]; // enemies already cut by this dash
+  kx: number; ky: number; // being shoved or pulled
+  sample: string; sampleT: number; // free sample from the clinic
+  lit: boolean; // standing in a spotlight
+  hatT: number;
+  seenT: number; // seconds since the player last hurt anyone (used by hints)
   bjBetIdx: number; // which bet size is selected at the blackjack table
   bj: BlackjackHand | null;
 }
@@ -117,6 +148,15 @@ export interface Enemy {
   atk: number; // attacks made so far (to cycle through patterns)
   t2: number; // spare timer (boss specials)
   pot: number; // Speed Dealer: chips drained so far
+  elite: string; // '' or an id from ELITES
+  shield: number; // hits that do nothing before it can be hurt
+  burnT: number; burnDps: number; burnBy: number;
+  chill: number; frozenT: number; markT: number; markAmt: number; zapT: number;
+  open: number; // armoured bosses: seconds left of being vulnerable
+  room: number; // side room it belongs to (-1 = none)
+  count: number; // spare counter
+  recent: number; // bosses: damage taken over about the last second
+  list: number[]; // spare list (reels, order of the shells...)
   hunt?: boolean; // security called on Slick: never gives up the chase
   angry: boolean;
   seed: number;
@@ -128,7 +168,8 @@ export interface Enemy {
 
 export interface Projectile {
   id: number;
-  kind: 'bullet' | 'chip' | 'coin' | 'dice' | 'champagne' | 'reflect' | 'card' | 'cork' | 'pill' | 'curse' | 'shell' | 'rail' | 'pcard';
+  kind: 'bullet' | 'chip' | 'coin' | 'dice' | 'champagne' | 'reflect' | 'card' | 'cork' | 'pill' | 'curse' | 'shell' | 'rail' | 'pcard'
+    | 'saw' | 'spray' | 'sound' | 'heel' | 'knife' | 'note' | 'dove' | 'ball' | 'feather' | 'towel' | 'bag' | 'glitter' | 'seven';
   look: string; // which picture to draw (the gun base for player bullets)
   fromPlayer: boolean;
   ownerId: number;
@@ -149,16 +190,25 @@ export interface Projectile {
   unblockable: boolean; // cannot be parried
   parried: boolean; // an enemy shot the player sent back
   hit: number[]; // enemy ids already hit (for piercing)
+  fx?: EffectiveStats; // the gun it came from (on-hit effects)
+  age: number;
+  wave: number; // weaves from side to side
+  rehit: number; rehitT: number;
+  grow: number;
+  boomerang: boolean; back: boolean; maxLife: number;
+  bounced: boolean;
+  proc: boolean; // made by an effect, so it does not set off more effects
   dead: boolean;
 }
 
 export interface Pickup {
   id: number;
-  kind: 'chips' | 'ammo' | 'health' | 'gear';
+  kind: 'chips' | 'ammo' | 'health' | 'gear' | 'prize';
   x: number; y: number;
   vx: number; vy: number;
   value: number;
   gear?: Gear;
+  pick?: Pick;
   age: number;
   dead: boolean;
 }
@@ -182,7 +232,8 @@ export interface Zone {
   tick: number; // damage per second while standing in the lingering hazard
   effect: '' | 'slow' | 'weak';
   effectTime: number;
-  look: 'blast' | 'puddle' | 'cloud';
+  look: 'blast' | 'puddle' | 'cloud' | 'fire' | 'stone' | 'claw' | 'steam' | 'bomb' | 'hat';
+  hitsEnemies?: boolean; // hurts everybody, not just players
   dead: boolean;
 }
 
@@ -197,24 +248,93 @@ export interface Beam {
   dead: boolean;
 }
 
-export interface SpinResult {
-  slots: (string | null)[];
-  rolls: Record<StatLine, number>;
-  feature: boolean;
-  newRarity: number;
+// ---------------------------------------------------------------- slot machines
+// The rules work out the whole result the moment you pull the lever; `show` is the script the screen acts out.
+export type Show =
+  | { kind: 'sevens'; reels: string[]; win: string; held: boolean }
+  | { kind: 'gunsmith'; parts: (Part | null)[]; feature: boolean; before: (Part | null)[]; rarity: number }
+  | { kind: 'buffet'; spins: { grid: string[][]; steps: { win: number[]; foods: string[]; mult: number; pay: number; next: string[] }[]; bells: number; free: boolean; at: number }[]; pay: number; chains: number; charm: boolean; gun: boolean }
+  | { kind: 'bells'; reels: string[]; outcome: string }
+  | { kind: 'plinko'; path: number[]; slot: number; delta: number; before: Part; after: Part; partSlot: number; risk: number }
+  | { kind: 'wheel'; slice: number; id: string }
+  | { kind: 'vault'; spins: { cells: (VaultCell | null)[]; fresh: number[]; left: number }[]; pay: number; charms: number; guns: number; mult: number; grand: boolean };
+export interface VaultCell { k: 'coin' | 'charm' | 'gun' | 'double'; v: number }
+
+export interface Machine {
+  kind: MachineKind;
+  bet: number; // which bet size
+  free: number; // free spins waiting
+  spins: number; // times played
+  paidSpins: number; // times paid for: the price goes up with each one
+  dry: number; // losses in a row
+  busy: number; busyMax: number; // seconds left of the current spin
+  by: number; // player id
+  phase: 'idle' | 'spin' | 'result' | 'offer'; // offer = Gunsmith asking keep it or leave it
+  show: Show | null;
+  paid: number; // chips the last spin cost
+  won: number; // chips it paid
+  msg: string; // what happened, in words
+  good: number; // how good it was: -1 bad, 0 nothing, 1 nice, 2 big, 3 huge
+  canHold: boolean; // LUCKY 7s: a pair is showing
+  wager: 'chips' | 'blood' | 'gun'; // HELL'S BELLS
+  sel: number; risk: number; // CHIP DROP
+  fed: number; // chips thrown into it (better luck)
 }
+
 
 export interface Prop {
   id: number;
-  kind: 'slot' | 'slotDecor' | 'cashier' | 'elevator' | 'arrival' | 'bathSign' | 'sink' | 'blackjack' | 'bossSign' | 'clubSign' | 'pillarDecor';
+  kind: 'machine' | 'decor' | 'cashier' | 'elevator' | 'arrival' | 'bathSign' | 'sink' | 'blackjack' | 'bossSign' | 'clubSign' | 'sideSign'
+    | 'breakable' | 'globe' | 'gold' | 'samples' | 'hat' | 'buffetTable' | 'coaster' | 'bossDoor';
+  look?: string; // which picture (decor)
   x: number; y: number;
   open?: boolean; // elevator
-  // gear slot machine state
-  spinT?: number;
-  spinPlayer?: number;
-  pending?: SpinResult | null;
-  lastFeature?: boolean;
+  used?: boolean; // buffet table, samples, coaster
+  hp?: number; // things that can be broken
+  link?: number; // top hats: the other one
+  room?: number; // side signs: which room
+  machine?: Machine;
 }
+
+// Special places on a floor.
+export interface Spot {
+  kind: 'tub' | 'light' | 'vent';
+  x: number; y: number; r: number;
+  left: number; // tub: healing left. vent: time to the next burst
+  vx: number; vy: number;
+  boss?: boolean;
+}
+
+/** A side room: walk in, the door locks, beat its game, take the prize. */
+export interface SideRoom {
+  id: number;
+  kind: 'club21' | 'roulette' | 'vip';
+  tx: number; ty: number; tw: number; th: number;
+  doorX: number; doorY: number;
+  gate: number[];
+  state: 'idle' | 'active' | 'won' | 'lost';
+  shots: number; // the 21 Club: shots counted so far
+  wave: number; // enemies left to spawn
+  t: number;
+}
+
+/** The roulette floor: patches of red and black. When the ball lands, be on the colour that was called. */
+export interface Roulette {
+  tx: number; ty: number; tw: number; th: number;
+  t: number; // seconds until the ball lands
+  period: number;
+  call: 0 | 1; // 0 = red is safe, 1 = black is safe
+  damage: number;
+  flash: number;
+}
+
+export interface CoasterState {
+  t: number; dist: number; length: number; speed: number;
+  score: number; combo: number; comboT: number; best: number; shots: number; hits: number;
+  lean: number; done: boolean; duckT: number;
+  bars: { at: number; hit: boolean }[];
+}
+
 
 export interface Bathroom {
   side: 'west' | 'east';
@@ -231,6 +351,12 @@ export interface Floor {
   bathrooms: Bathroom[];
   wraps: { tx: number; ty: number; side: 'west' | 'east' }[];
   bossRoom?: { tx: number; ty: number; tw: number; th: number; doorX: number; doorY: number }; // interior, in tiles; door in world pixels
+  sideRooms: SideRoom[];
+  spots: Spot[];
+  roulette: Roulette | null;
+  coaster: CoasterState | null;
+  rule: string; // endless mode: this floor's House Rule
+  next: string[]; // where the elevator offers to go (themes)
   gate: number[]; // tile indexes of the boss room doorway
   enemyTotal: number; // how many enemies the floor started with (Jimmy's buzz cap)
   gateClosed: boolean; // the doorway is sealed while the boss fight is on
@@ -246,12 +372,23 @@ export interface Floor {
 export type SimEvent =
   | { type: 'shot'; x: number; y: number; weapon: string }
   | { type: 'chipThrow'; x: number; y: number; charged: boolean }
-  | { type: 'damage'; x: number; y: number; amount: number; crit: boolean; jackpot: boolean; toPlayer: boolean }
+  | { type: 'damage'; x: number; y: number; amount: number; crit: boolean; jackpot: boolean; toPlayer: boolean; weak?: boolean; open?: boolean }
   | { type: 'kill'; x: number; y: number; enemy: string }
   | { type: 'pickup'; kind: string; value: number; playerId: number }
   | { type: 'jackpot'; x: number; y: number; chips: number }
   | { type: 'spinStart'; propId: number }
-  | { type: 'spinEnd'; propId: number; feature: boolean }
+  | { type: 'spinEnd'; propId: number; good: number }
+  | { type: 'say'; who: string; text: string }
+  | { type: 'hint'; id: string }
+  | { type: 'prizeTaken'; option: PickOption | null }
+  | { type: 'broke'; x: number; y: number; look: string }
+  | { type: 'chain'; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'whip'; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'flash'; x: number; y: number; hit: boolean }
+  | { type: 'roulette'; call: 0 | 1 }
+  | { type: 'score'; x: number; y: number; points: number; combo: number }
+  | { type: 'morph'; x: number; y: number }
+  | { type: 'ending' }
   | { type: 'counter'; x: number; y: number }
   | { type: 'counterStance'; x: number; y: number }
   | { type: 'text'; x: number; y: number; text: string; color: number }
@@ -273,11 +410,12 @@ export type SimEvent =
   | { type: 'bossRoomEntered'; boss: string };
 
 export type Action =
-  | { type: 'spin' }
-  | { type: 'lock'; what: 'slot' | 'line'; index: number }
+  | { type: 'm'; op: 'spin' | 'hold' | 'skip' | 'keep' | 'leave' | 'bet' | 'lock' | 'wager' | 'sel' | 'risk'; n?: number }
+  | { type: 'pick'; index: number } // 0-2 take one, 3 = take the chips instead
   | { type: 'buy'; item: 'health' | 'ammo' | 'repair' }
+  | { type: 'swapPart'; slot: number }
   | { type: 'blackjack'; move: 'deal' | 'hit' | 'stand' | 'double' | 'betUp' | 'betDown' }
-  | { type: 'elevator'; choice: 'cashOut' | 'climb' }
+  | { type: 'elevator'; choice: 'cashOut' | 'climb'; theme?: string }
   | { type: 'closeMenu' };
 
 // What one player wants to do this step. The simulation only ever sees these.
@@ -315,9 +453,13 @@ export interface World {
   shockwaves: Shockwave[];
   zones: Zone[];
   beams: Beam[];
+  visited: string[]; // themed floors already done this lap
+  side: { floor: Floor; enemies: Enemy[]; pickups: Pickup[]; x: number; y: number; weapons: Gear[] } | null; // the floor waiting while you ride the coaster
+  beaten: number; // times Big Casino has been beaten
+  frozen: boolean; // everyone is busy at a machine or choosing a prize: the fight waits
   jackpot: { value: number; target: number; count: number };
   events: SimEvent[];
   status: 'playing' | 'won' | 'lost';
   endT: number; // countdown before the win/death screen shows
-  stats: { kills: number; chipsEarned: number; jackpots: number; spins: number; features: number; hands: number; parries: number };
+  stats: { kills: number; chipsEarned: number; jackpots: number; spins: number; features: number; hands: number; parries: number; biggestWin: number; losses: number };
 }

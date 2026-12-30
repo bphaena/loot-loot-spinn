@@ -1,0 +1,302 @@
+// An auto-player that plays whole runs the way a person would: fights, spins the machines, picks prizes,
+// uses the bosses' tricks, rides the coaster. `skill` 0 = first evening with the game, 1 = knows it cold.
+// Used by the tests (nothing can leave you stuck) and to tune difficulty and run length.
+import { TILE } from '../src/data/balance';
+import { ENEMIES } from '../src/data/enemies';
+import { MACHINES } from '../src/data/machines';
+import { damageMult, charmCount } from '../src/sim/charms';
+import { gunPower } from '../src/sim/gear';
+import { machinePrice } from '../src/sim/machines';
+import { center, sideRoomAt, tileAt, tileHeight } from '../src/sim/map';
+import { clearLine } from '../src/sim/path';
+import { patchColor } from '../src/sim/rooms';
+import { shielded } from '../src/sim/foes';
+import { createWorld, enterFloor, step } from '../src/sim/sim';
+import { Rng } from '../src/sim/rng';
+import { emptyInput, T_COLD, type Enemy, type InputCmd, type World } from '../src/sim/types';
+
+export interface BotOpts { skill: number; unkillable?: boolean; minutes?: number; classId?: string; until?: number; clearAll?: number; noSpins?: boolean; startFloor?: number; theme?: string }
+
+function flow(w: World, gx: number, gy: number): Int32Array {
+  const f = w.floor, d = new Int32Array(f.w * f.h).fill(-1);
+  let q: number[] = [];
+  // seed from every open tile around the goal (the goal itself may be a solid machine)
+  for (let r = 0; r < 4 && !q.length; r++) for (let y = gy - r; y <= gy + r; y++) for (let x = gx - r; x <= gx + r; x++) if (x >= 0 && y >= 0 && x < f.w && y < f.h && tileHeight(tileAt(f, x, y)) === 0) { const i = x + y * f.w; if (d[i] < 0) { d[i] = 0; q.push(i); } }
+  while (q.length) {
+    const next: number[] = [];
+    for (const i of q) {
+      const x = i % f.w, y = (i - x) / f.w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, ni = nx + ny * f.w;
+        if (nx < 0 || ny < 0 || nx >= f.w || ny >= f.h || d[ni] >= 0 || tileHeight(tileAt(f, nx, ny)) > 0) continue;
+        d[ni] = d[i] + 1; next.push(ni);
+      }
+    }
+    q = next;
+  }
+  return d;
+}
+
+export class Bot {
+  private field: Int32Array = new Int32Array(0); private key = ''; private wait = 0; private visits = new Map<number, number>(); private rng: Rng; private noise = 0; private noiseT = 0;
+  private seenThreat = new Map<number, boolean>(); private side = 1; private stuck = 0; private lx = 0; private ly = 0; private jig = 0; private skipRooms = new Set<number>(); private packs = 0; private giveUp = 0;
+  constructor(seed: number, private o: BotOpts) { this.rng = new Rng(seed * 77 + 5); }
+
+  input(w: World): InputCmd {
+    const p = w.players[0], f = w.floor, cmd = emptyInput(), s = this.o.skill, rng = this.rng;
+    const d = (q: { x: number; y: number }) => Math.hypot(q.x - p.x, q.y - p.y);
+    if (p.dead) return cmd;
+    // --- prizes: any of the three is as good as the others; guns only if they beat what we hold
+    if (p.picks.length) {
+      if (this.wait-- > 0) return cmd;
+      this.wait = Math.round((2.2 - s) * 60);
+      const opts = p.picks[0].options;
+      let i = rng.int(0, opts.length - 1);
+      if (opts.every((q) => q.kind === 'gun')) { i = opts.reduce((b, q, k) => (q.kind === 'gun' && opts[b].kind === 'gun' && gunPower(q.gear) > gunPower((opts[b] as { gear: typeof q.gear }).gear) ? k : b), 0); const g = opts[i]; if (g.kind === 'gun' && gunPower(g.gear) < gunPower(p.weapon) * 1.02 && p.stash) i = 3; }
+      cmd.actions = [{ type: 'pick', index: i }];
+      return cmd;
+    }
+    if (p.menu) return this.menu(w, cmd);
+    if (f.coaster) {
+      const t = w.enemies.filter((e) => e.x > p.x - 40 && d(e) < 640 && (e.count !== 4 || rng.next() > 0.5 + s)).sort((a, b) => d(a) - d(b))[0];
+      if (t) { cmd.aimX = t.x + 20; cmd.aimY = t.y; cmd.fire = true; }
+      cmd.dash = f.coaster.bars.some((b) => !b.hit && b.at - f.coaster!.dist < 60) && rng.next() < 0.1 + s;
+      return cmd;
+    }
+
+    // --- who are we fighting?
+    const fight = f.bossAwake && !f.objectiveDone, room = sideRoomAt(f, p.x, p.y);
+    const foes = p.inSafeRoom ? [] : w.enemies.filter((e) => e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return' && (!fight || e.bossRoom || e.type === 'bandit') && (e.room < 0 || e.room === room?.id));
+    let tgt = foes.filter((e) => e.state !== 'swim' && e.state !== 'under').sort((a, b) => this.rank(w, a, d(a)) - this.rank(w, b, d(b)))[0] as Enemy | undefined;
+    const boss = foes.find((e) => ENEMIES[e.type].boss);
+    const engaged = !!tgt && d(tgt) < 560 && (fight || clearLine(f, p.x, p.y, tgt.x, tgt.y) || d(tgt) < 200);
+    if (!engaged) tgt = undefined;
+
+    // --- where to go
+    let goal = this.goal(w);
+    let mx = 0, my = 0;
+    const press = !p.inSafeRoom && foes.some((e) => d(e) < 420 && e.type !== 'rep');
+    const step1 = this.follow(w, goal.x, goal.y, goal.key);
+    mx = step1.x; my = step1.y;
+    if (tgt) {
+      const dd = d(tgt), want = p.weapon.baseId === 'shotgun' || p.weapon.baseId === 'bubbly' ? 120 : 230;
+      const ux = (tgt.x - p.x) / (dd || 1), uy = (tgt.y - p.y) / (dd || 1);
+      if (rng.next() < 0.006) this.side = -this.side;
+      const seesT = clearLine(f, p.x, p.y, tgt.x, tgt.y);
+      if (!seesT && dd > 60) { const v = this.follow(w, tgt.x, tgt.y, 'foe' + tgt.id + ':' + Math.floor(tgt.x / 96) + ',' + Math.floor(tgt.y / 96)); mx = v.x; my = v.y; }
+      else { const pull = dd > want + 50 ? 1 : dd < want - 40 ? -1 : 0; mx = ux * pull - uy * this.side * 0.9; my = uy * pull + ux * this.side * 0.9; }
+      cmd.fire = seesT || dd < 90;
+    }
+    // --- boss tricks (a new player works them out about half the time)
+    if (boss && fight) {
+      const knows = s > 0.15;
+      if (boss.type === 'clawdia' && boss.open <= 0 && boss.cd2 <= 0 && knows) cmd.throwHeld = p.throwCd <= 0 && p.chargeT < 0.05;
+      if (boss.type === 'bigcasino' && boss.phase === 3 && boss.open <= 0 && knows) cmd.throwHeld = p.throwCd <= 0 && p.chargeT < 0.05;
+      if (boss.type === 'anita' && boss.open <= 0 && knows) { const l = f.spots.find((q) => q.boss)!; if (d(l) > 40) { const v = this.follow(w, l.x, l.y, 'light' + Math.floor(l.x / 60) + Math.floor(l.y / 60)); mx = v.x; my = v.y; } }
+      if (boss.type === 'deeptissue' && boss.open <= 0 && knows) {
+        const pool = this.pool(w);
+        if (pool) { const bx = pool.x - boss.x, by = pool.y - boss.y, bl = Math.hypot(bx, by) || 1, gx = pool.x + (bx / bl) * 150, gy = pool.y + (by / bl) * 150; if (d({ x: gx, y: gy }) > 40) { mx = gx - p.x; my = gy - p.y; } }
+      }
+      if (boss.type === 'pitboss' && boss.state === 'counter' && rng.next() < 0.5 + s / 2) cmd.fire = false;
+      if (boss.type === 'vanisho' && boss.state === 'guess') { if (s < 0.3 && boss.seed > 0.4) { const o = w.enemies.find((e) => e.type === 'decoy'); if (o) tgt = o; } else tgt = boss; }
+    }
+    const r = f.roulette;
+    if (r && p.x > r.tx * TILE && p.x < (r.tx + r.tw) * TILE && r.t < 1.2 + s && patchColor(r, p.x, p.y) !== r.call) {
+      // step to the nearest tile of the called colour
+      let bd = 1e9;
+      for (let y = r.ty; y < r.ty + r.th; y++) for (let x = r.tx; x < r.tx + r.tw; x++) { const c = { x: center(x), y: center(y) }; if (patchColor(r, c.x, c.y) === r.call && tileHeight(tileAt(f, x, y)) === 0 && d(c) < bd) { bd = d(c); mx = c.x - p.x; my = c.y - p.y; } }
+    }
+    // --- get out of the circles
+    for (const z of w.zones) { const dz = d(z); if (dz < z.r + 24 && !(z.look === 'steam' && dz > z.r + 10)) { mx = p.x - z.x || 0.1; my = p.y - z.y || 0.1; break; } }
+
+    // --- lasers: keep moving away from the nearest beam, and dash if it is about to touch
+    for (const b of w.beams) {
+      const o = w.enemies.find((e) => e.id === b.ownerId); if (!o) continue;
+      const a = Math.atan2(p.y - o.y, p.x - o.x); let da = a - b.angle; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
+      const gap = Math.abs(da) * d(o); if (Math.abs(da) > 1 || gap > 150) continue;
+      const k = da > 0 ? 1 : -1; mx = -Math.sin(a) * k + (o.x - p.x) / 900; my = Math.cos(a) * k + (o.y - p.y) / 900;
+      if (gap < 34 && b.delay <= 0 && p.dashCd <= 0 && rng.next() < 0.1 + 0.5 * s) { cmd.dash = true; mx = Math.sin(a) * k; my = -Math.cos(a) * k; }
+      break;
+    }
+    // --- aim, with a human wobble
+    if (tgt) {
+      this.noiseT -= 1 / 60;
+      if (this.noiseT <= 0) { this.noiseT = 0.22; this.noise = (rng.next() + rng.next() - 1) * (0.26 - 0.19 * s); }
+      const a = Math.atan2(tgt.y - 6 - p.y, tgt.x - p.x) + this.noise;
+      cmd.aimX = p.x + Math.cos(a) * 200; cmd.aimY = p.y + Math.sin(a) * 200;
+      if (p.weapon.baseId === 'rail' && p.gunCharge >= 0.74) cmd.fire = false;
+    } else if (goal.shoot) { cmd.aimX = goal.shoot.x; cmd.aimY = goal.shoot.y; cmd.fire = d(goal.shoot) < 300; }
+    else { cmd.aimX = p.x + mx * 50; cmd.aimY = p.y + my * 50; }
+
+    // --- parry and dash
+    for (const q of w.projectiles) {
+      if (q.fromPlayer || d(q) > 95) continue;
+      const closing = (p.x - q.x) * q.vx + (p.y - q.y) * q.vy > 0;
+      if (!closing) continue;
+      if (!this.seenThreat.has(q.id)) this.seenThreat.set(q.id, rng.next() < 0.12 + 0.55 * s);
+      if (!this.seenThreat.get(q.id)) continue;
+      if (p.parryCd <= 0 && d(q) < 60) cmd.parry = true; else if (p.dashCd <= 0 && d(q) < 50) cmd.dash = true;
+    }
+    for (const e of foes) if (d(e) < enemyReach(e) && (e.state === 'windup' && e.stateT > (ENEMIES[e.type].ai.windup ?? 0.3) - 0.1 || ['lunge', 'leap', 'slash', 'bash', 'cane', 'roll'].includes(e.state)) && rng.next() < (0.02 + 0.16 * s)) { if (p.parryCd <= 0) cmd.parry = true; else cmd.dash = true; }
+    for (const e of foes) if (e.state === 'charge' && d(e) < 110 && rng.next() < 0.05 + 0.3 * s) { cmd.dash = true; mx = -e.dirY; my = e.dirX; }
+    if (w.shockwaves.some((v) => Math.abs(d(v) - v.r) < 34) && rng.next() < 0.1 + 0.5 * s) { if (p.parryCd <= 0) cmd.parry = true; else cmd.dash = true; }
+    if (p.classId === 'slick') { cmd.burstHeld = p.count >= 12 && !!tgt && d(tgt) < 170; cmd.healHeld = !cmd.burstHeld && p.count >= 8 && p.hp < p.maxHp * 0.6; }
+
+    // never stay wedged against something
+    if (Math.hypot(p.x - this.lx, p.y - this.ly) < 0.4 && (mx || my)) this.stuck++; else this.stuck = Math.max(0, this.stuck - 2);
+    this.lx = p.x; this.ly = p.y;
+    if (this.stuck > 40) { this.jig = 24; this.stuck = 0; this.side = -this.side; this.key = ''; }
+    if (this.jig-- > 0) { const a = this.side * 1.9 + Math.atan2(my, mx); mx = Math.cos(a); my = Math.sin(a); }
+    const l = Math.hypot(mx, my) || 1;
+    if (mx || my) { cmd.moveX = mx / l; cmd.moveY = my / l; }
+    cmd.reload = p.mag === 0 || (!press && p.mag < 4);
+    // --- things to pick up and use
+    const near = w.pickups.find((k) => d(k) < 44 && (k.kind === 'prize' || (k.kind === 'gear' && (!p.stash || gunPower(k.gear!) > gunPower(p.weapon) * 1.05))));
+    if (near && !(press && tgt)) cmd.interact = true;
+    else if (goal.use && d(goal) < 84 && !press) cmd.interact = Math.floor(w.time * 60) % 12 === 0;
+    if (p.stash && !press && gunPower(p.stash) > gunPower(p.weapon) * 1.05 && Math.floor(w.time * 60) % 40 === 0) cmd.switchWeapon = true;
+    return cmd;
+  }
+
+  private rank(w: World, e: Enemy, d: number): number {
+    let r = d;
+    if (e.type === 'dripbag' || (e.type === 'bachelor' && e.bossRoom) || (e.type === 'riot' && e.bossRoom)) r -= 700;
+    if (e.type === 'rep') r -= 160;
+    if (e.type === 'decoy') r += 900;
+    if (ENEMIES[e.type].boss && w.enemies.some((o) => o !== e && !o.dead && o.bossRoom === e.bossRoom && d < 900 && !ENEMIES[o.type].prop && !ENEMIES[o.type].boss)) r += 200;
+    if (shielded(e, e.x - w.players[0].x, e.y - w.players[0].y)) r += 260;
+    if (e.state === 'idle') r += 500;
+    return r;
+  }
+  private pool(w: World): { x: number; y: number } | null {
+    const f = w.floor, p = w.players[0], b = f.bossRoom!;
+    let best = null, bd = 1e9;
+    for (let y = b.ty; y < b.ty + b.th; y++) for (let x = b.tx; x < b.tx + b.tw; x++) if (tileAt(f, x, y) === T_COLD) { const d = Math.hypot(center(x) - p.x, center(y) - p.y); if (d < bd) { bd = d; best = { x: center(x), y: center(y) }; } }
+    return best;
+  }
+
+  private goal(w: World): { x: number; y: number; key: string; use?: boolean; shoot?: { x: number; y: number } } {
+    const p = w.players[0], f = w.floor, d = (q: { x: number; y: number }) => Math.hypot(q.x - p.x, q.y - p.y), idx = w.floorIndex, s = this.o.skill;
+    const at = (q: { x: number; y: number; id: number }, k: string) => ({ x: q.x, y: q.y, key: k + idx + ':' + q.id, use: true });
+    const prize = w.pickups.filter((k) => k.kind === 'prize').sort((a, b) => d(a) - d(b))[0];
+    if (prize && !(f.bossAwake && !f.objectiveDone)) return at(prize, 'prize');
+    if (f.bossAwake && !f.objectiveDone) { const b = f.bossRoom!; return { x: center(b.tx + b.tw / 2), y: center(b.ty + b.th / 2), key: 'arena' + idx }; }
+    const side = sideRoomAt(f, p.x, p.y);
+    if (side?.state === 'active') return { x: center(side.tx + 7), y: center(side.ty + 5), key: 'side' + idx + side.id };
+    const heart = w.pickups.filter((k) => k.kind !== 'gear' && k.kind !== 'prize' && k.age > 0.3 && d(k) < 330 && (k.kind !== 'health' || p.hp < p.maxHp - 5)).sort((a, b) => d(a) - d(b))[0];
+    if (heart) return { x: heart.x, y: heart.y, key: 'pick' + heart.id };
+    if (!this.o.noSpins) {
+      const m = f.props.filter((q) => q.machine && this.wants(w, q.machine.kind, q.id) && (!sideRoomAt(f, q.x, q.y) || sideRoomAt(f, q.x, q.y)!.state === 'won')).sort((a, b) => d(a) - d(b))[0];
+      if (m && (d(m) < 1500 || f.def.kind !== 'fight')) return at(m, 'm');
+    }
+    const table = f.props.find((q) => q.kind === 'buffetTable' && !q.used);
+    if (table && p.hp < p.maxHp * 0.7) return at(table, 'eat');
+    const ride = f.props.find((q) => q.kind === 'coaster' && !q.used);
+    if (ride) return at(ride, 'ride');
+    const cash = f.props.find((q) => q.kind === 'cashier');
+    if (cash && (this.visits.get(cash.id) ?? 0) < 1 && (p.weapon.durability < 50 || p.hp < p.maxHp * 0.6)) return at(cash, 'cash');
+    if (f.def.kind === 'fight' && !f.objectiveDone) {
+      // clear most of the floor (it is where the money is), then the side rooms, then the boss
+      const packs = w.enemies.filter((e) => !e.bossRoom && e.state === 'idle').sort((a, b) => d(a) - d(b));
+      const total = f.enemyTotal || 1, frac = 1 - packs.length / total;
+      const clear = this.o.clearAll ?? (s > 0.8 ? 0.72 : 0.85);
+      const keep = packs.find((e) => e.id === this.packs) ?? packs[0]; // stick with one target
+      if (keep && frac < clear) { this.packs = keep.id; return { x: keep.x, y: keep.y, key: 'pack' + idx + ':' + keep.id }; }
+      const r = f.sideRooms.find((q) => q.state === 'idle' && !this.skipRooms.has(q.id + idx * 10) && p.hp > p.maxHp * 0.5);
+      if (r) return { x: center(r.tx + 7), y: center(r.ty + 5), key: 'sr' + idx + ':' + r.id };
+    }
+    if (f.bossRoom && !f.objectiveDone) { const b = f.bossRoom; return { x: center(b.tx + b.tw / 2), y: center(b.ty + b.th - 3), key: 'boss' + idx }; }
+    const el = f.props.find((q) => q.kind === 'elevator')!;
+    return { x: el.x, y: el.y + 50, key: 'el' + idx, use: true };
+  }
+
+  /** Is this machine worth a visit right now? */
+  private wants(w: World, kind: string, id: number): boolean {
+    const p = w.players[0], prop = w.floor.props.find((q) => q.id === id)!, m = prop.machine!, n = this.visits.get(id) ?? 0;
+    if (kind === 'bells' && (this.o.skill < 0.5 || n >= 2)) return false;
+    if (kind === 'wheel' && n >= 1) return false;
+    if (kind === 'plinko' && n >= 3) return false;
+    if (n >= 14) return false;
+    return m.free > 0 || p.chips > machinePrice(w, p, m) * 1.15 + 20;
+  }
+
+  private menu(w: World, cmd: InputCmd): InputCmd {
+    const p = w.players[0], prop = w.floor.props.find((q) => q.id === p.menu!.propId)!, s = this.o.skill;
+    if (this.wait-- > 0) return cmd;
+    this.wait = Math.round((0.9 - 0.5 * s) * 60);
+    if (p.menu!.kind === 'elevator') { cmd.actions = [{ type: 'elevator', choice: this.o.until && w.floorIndex + 1 < this.o.until ? 'climb' : 'cashOut', theme: w.floor.next[0] }]; if (w.floor.def.kind !== 'club') cmd.actions = [{ type: 'elevator', choice: 'climb', theme: this.rng.pick(w.floor.next) }]; return cmd; }
+    if (p.menu!.kind === 'cashier') {
+      this.visits.set(prop.id, (this.visits.get(prop.id) ?? 0) + 0.2);
+      cmd.actions = (this.visits.get(prop.id)! >= 1) ? [{ type: 'closeMenu' }] : [p.weapon.durability < 60 ? { type: 'buy', item: 'repair' } : p.hp < p.maxHp * 0.7 ? { type: 'buy', item: 'health' } : { type: 'closeMenu' }];
+      return cmd;
+    }
+    const m = prop.machine;
+    if (!m) { cmd.actions = [{ type: 'closeMenu' }]; return cmd; }
+    if (m.phase === 'spin') return cmd;
+    if (m.phase === 'offer' && m.show?.kind === 'gunsmith') {
+      const better = gunPower({ ...p.weapon, parts: m.show.parts, rarity: Math.round(m.show.parts.slice(0, 4).reduce((a, q) => a + Math.min(7, q?.rarity ?? 0), 0) / 4) }) > gunPower(p.weapon);
+      cmd.actions = [{ type: 'm', op: better || m.show.feature ? 'keep' : 'leave' }];
+      return cmd;
+    }
+    if (m.canHold && p.chips > machinePrice(w, p, m) && this.rng.next() < 0.6) { cmd.actions = [{ type: 'm', op: 'hold' }]; return cmd; }
+    if (this.wants(w, m.kind, prop.id)) {
+      this.visits.set(prop.id, (this.visits.get(prop.id) ?? 0) + 1);
+      // lean on the bigger bets when flush
+      const bets = MACHINES[m.kind].bets.length;
+      if (bets > 1 && p.chips > machinePrice(w, p, m) * 9 && m.bet < bets - 1) { cmd.actions = [{ type: 'm', op: 'bet', n: 1 }]; return cmd; }
+      if (bets > 1 && m.bet > 0 && p.chips < machinePrice(w, p, m) * 2) { cmd.actions = [{ type: 'm', op: 'bet', n: -1 }]; return cmd; }
+      if (m.kind === 'plinko') { const low = p.weapon.parts.reduce((b, q, i) => ((q?.rarity ?? 9) < (p.weapon.parts[b]?.rarity ?? 9) ? i : b), 0); cmd.actions = [{ type: 'm', op: 'sel', n: low }, { type: 'm', op: 'risk', n: 1 }, { type: 'm', op: 'spin' }]; return cmd; }
+      cmd.actions = [{ type: 'm', op: 'spin' }];
+      return cmd;
+    }
+    this.visits.set(prop.id, Math.max(this.visits.get(prop.id) ?? 0, 1));
+    cmd.actions = [{ type: 'closeMenu' }];
+    return cmd;
+  }
+
+  private follow(w: World, gx: number, gy: number, key: string): { x: number; y: number } {
+    const f = w.floor, p = w.players[0];
+    if (key !== this.key || this.field.length !== f.w * f.h) { this.key = key; this.field = flow(w, Math.floor(gx / TILE), Math.floor(gy / TILE)); this.giveUp = 0; }
+    const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
+    let best = this.field[tx + ty * f.w], bx = gx, by = gy;
+    if (best === 0) return { x: gx - p.x, y: gy - p.y };
+    if (best < 0) best = 1e9;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = this.field[tx + dx + (ty + dy) * f.w]; if (v >= 0 && v < best) { best = v; bx = (tx + dx + 0.5) * TILE; by = (ty + dy + 0.5) * TILE; } }
+    return { x: bx - p.x, y: by - p.y };
+  }
+  debug(): string { return this.key; }
+}
+const enemyReach = (e: Enemy) => (e.type === 'towelboy' || e.type === 'tourist' ? 290 : e.type === 'bachelorette' || e.type === 'elvish' ? 150 : 95);
+
+export interface RunResult { w: World; seconds: number; log: string[]; line: string }
+export function playRun(seed: number, o: BotOpts): RunResult {
+  const w = createWorld(seed, [o.classId ?? 'kenny']), bot = new Bot(seed, o), log: string[] = [];
+  if (o.startFloor) enterFloor(w, o.startFloor, o.theme);
+  let steps = 0, last = -1, enter = 0, fightAt = 0;
+  const p = w.players[0];
+  let tally: Record<string, number> = { found: 0, back: 0, bet: 0, charms: 0, menu: 0 };
+  const note = () => `F${last + 1} ${w.floor.def.theme}`;
+  let label = note();
+  while (w.status === 'playing' && steps < 3600 * (o.minutes ?? 60)) {
+    if (o.unkillable) p.hp = Math.max(p.hp, p.maxHp);
+    if (w.floorIndex !== last) {
+      if (last >= 0) { log.push(`${label} ${Math.round((steps - enter) / 60)}s hp${Math.round(p.hp)}/${p.maxHp} ${p.weapon.rarity}${p.weapon.baseId}(${Math.round(gunPower(p.weapon) * damageMult(p, w.floorIndex))}) ch${charmCount(p)} $${p.chips} sp${w.stats.spins}${fightAt ? ' boss' + fightAt + 's' : ''} ${JSON.stringify({ ...tally, menu: Math.round(tally.menu / 60) }).replace(/"/g, '')}`); tally = { found: 0, back: 0, bet: 0, charms: 0, menu: 0 }; }
+      last = w.floorIndex; enter = steps; label = `F${last + 1} ${w.floor.def.theme}`; fightAt = 0;
+    }
+    if (w.floor.bossAwake && w.floor.fightT) fightAt = Math.round(w.floor.fightT);
+    const n0 = charmCount(p);
+    step(w, { 0: bot.input(w) });
+    let found = 0;
+    for (const e of w.events) { if (e.type === 'pickup' && e.kind === 'chips') found += e.value; if (e.type === 'spinEnd') { const m = w.floor.props.find((q) => q.id === e.propId)?.machine; if (m) { tally.back += m.won; tally.bet += m.paid; tally[m.kind] = (tally[m.kind] ?? 0) + 1; } } }
+    tally.found += found; tally.charms += charmCount(p) - n0; if (w.frozen) tally.menu++;
+    w.events.length = 0; steps++;
+  }
+  const boss = w.enemies.find((e) => e.bossRoom && ENEMIES[e.type].boss);
+  if (w.status === 'playing') {
+    const f = w.floor, tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE), rows: string[] = [];
+    for (let y = ty - 7; y <= ty + 7; y++) { let r = ''; for (let x = tx - 14; x <= tx + 14; x++) r += x === tx && y === ty ? '@' : ' #=bw#.:~'[tileAt(f, x, y)]; rows.push(r); }
+    log.push(rows.join('\n   '), w.enemies.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) < 700).map((e) => `${e.type}:${e.state} ${Math.round(e.x - p.x)},${Math.round(e.y - p.y)}`).join(' | '), 'goal foe: ' + JSON.stringify(w.enemies.filter((e) => bot.debug().endsWith(':' + e.id)).map((e) => [e.type, e.state, Math.floor(e.x / TILE), Math.floor(e.y / TILE), tileAt(f, Math.floor(e.x / TILE), Math.floor(e.y / TILE))])), JSON.stringify(p.menu) + ' picks ' + p.picks.length + ' ' + JSON.stringify(f.props.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 200).map((q) => [q.kind, q.id, Math.round(q.x - p.x), Math.round(q.y - p.y), q.machine?.phase])));
+  }
+  const line = `seed ${seed} skill ${o.skill} ${o.classId ?? 'kenny'}: ${w.status} F${w.floorIndex + 1} ${w.floor.def.theme} after ${(steps / 3600).toFixed(1)}min kills ${w.stats.kills} spins ${w.stats.spins} charms ${charmCount(p)}${w.status === 'won' ? '' : ` | ${w.floor.bossAwake && boss ? `boss ${boss.type}:${boss.state} ph${boss.phase} ${Math.round((boss.hp / boss.maxHp) * 100)}%` : 'on the floor'} goal ${bot.debug()} at ${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}`}`;
+  return { w, seconds: steps / 60, log, line };
+}

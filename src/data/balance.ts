@@ -4,13 +4,13 @@ export const TILE = 48; // world pixels per map tile
 
 export const PLAYER = {
   maxHp: 100,
-  speed: 190,
+  speed: 205,
   radius: 13,
   hurtInvuln: 0.5,
   startChips: 500, // D23
   startWeapon: 'pistol', // D23 (grey)
   baseCritChance: 0.05,
-  critMult: 2.5,
+  critMult: 2.2,
   pickupRadius: 26,
   magnetRadius: 110,
   interactRadius: 70,
@@ -83,53 +83,77 @@ export const CHIP_THROW = {
   chargedSpeedMult: 1.4,
   chargedPierce: 2,
   range: 0.9, // seconds of flight before a missed chip lands on the floor
+  perFloor: 0.2, // chips hit this much harder every floor, so they never go out of style
 };
 
 // D8 / Q5 — jackpot meter
 export const JACKPOT = {
-  startTarget: 100,
-  targetGrowth: 1.3,
-  chipPayout: 150,
-  chipPayoutPerFloor: 75,
-  lootLuck: 3, // jackpot loot rolls are this many times luckier
+  startTarget: 220,
+  targetGrowth: 1.22,
+  chipPayout: 90, // x the floor's money scale
 };
 
 export const DROPS = {
-  ammoChance: 0.2,
-  healthChance: 0.06,
+  ammoChance: 0.17,
+  healthChance: 0.07,
   healthAmount: 15,
-  gearChance: 0.02,
-  miniBossLuck: 2, // the Groom's weapon drop is this much luckier
-  bossLuck: 4, // a boss's weapon drop
-  baneLuck: 6, // ...when the boss is your class's natural enemy (D27-D29: "yields him extra loot")
-  baneExtraGuns: 1,
+  gearChance: 0.012, // guns come from machines and bosses; the odd one still falls out of somebody
   pickupLife: 40,
   // boss rooms: if a player in the fight is out of spare ammo, an ammo box appears this often so the fight can't dead-end
   mercyAmmoEvery: 8,
   ammoBoxMags: 2,
   // With no spare ammo at all you can still reload by scrounging loose rounds: a free magazine, but this many times slower
-  scroungeReloadMult: 3, // an ammo box is worth this many magazines
+  scroungeReloadMult: 2.5,
+  bossChips: 220, // chips a boss is worth on floor 1 (the Pit Boss still drops none)
 };
+
+// Money. Prices and chip drops grow together as you climb, so a spin always costs about as many kills.
+export const ECON = {
+  dropScale: 0.75, // everything guests drop is multiplied by this
+  perFloor: 0.3, // both go up by this much of the floor-1 amount every floor
+  pricePerFloor: 0.42, // prices climb a little faster than the money does
+  endlessGrowth: 1.12, // past the last floor of the first lap they multiply instead
+};
+export const LAP = 11; // floors in one trip up the tower (ten, then the Ballers Club on the roof)
+export function econ(floorIndex: number): number {
+  const first = Math.min(floorIndex, LAP - 1);
+  return (1 + ECON.perFloor * first) * Math.pow(ECON.endlessGrowth, Math.max(0, floorIndex - (LAP - 1)));
+}
+/** A tidy price: rounded to 5s when small and 25s when big. */
+export function price(base: number, floorIndex: number): number {
+  const first = Math.min(floorIndex, LAP - 1);
+  const v = (base * econ(floorIndex) * (1 + ECON.pricePerFloor * first)) / (1 + ECON.perFloor * first), r = v < 200 ? 5 : v < 2000 ? 25 : 100;
+  return Math.max(5, Math.round(v / r) * r);
+}
 
 // D20 — cashier prices
 export const CASHIER = {
-  healthPrice: 30,
-  healthAmount: 25,
+  healthPrice: 40, // x the floor's money scale, like every price
+  healthAmount: 30,
   ammoPrice: 30,
-  ammoMags: 3, // how many magazines of ammo one purchase gives
-  repairPricePerPoint: 1,
+  ammoMags: 4, // how many magazines of ammo one purchase gives
+  repairPrice: 40,
+  swapPrice: 60, // trade one part between your two guns
 };
 
 // Enemies are finite: packs are placed when a floor is built and nothing respawns.
 export const POPULATION = {
-  packMin: 3, // enemies per pack
-  packMax: 6,
-  minDistFromSpawn: 850, // no pack closer than this to where you arrive
-  packSpacing: 400, // packs are at least this far apart
-  aggroRange: 430, // an idle enemy notices a player this close
-  alertRange: 260, // ...and wakes its friends within this distance
+  minDistFromSpawn: 560, // no pack closer than this to where you arrive
+  packSpacing: 330, // packs are at least this far apart
+  aggroRange: 420, // an idle enemy notices a player this close
+  alertRange: 240, // ...and wakes its friends within this distance
   wanderRadius: 44,
-  eliteChance: 0.2, // chance a pack member is one level higher
+  levelUpChance: 0.15, // chance a pack member is one level higher
+  // ELITES: tougher enemies with a twist, worth more chips. More of them the higher you climb.
+  eliteChance: 0.05,
+  eliteChancePerFloor: 0.014,
+};
+
+export const ELITES: Record<string, { name: string; color: number; hp: number; chips: number; what: string }> = {
+  comped: { name: 'Comped', color: 0xffd23e, hp: 1.8, chips: 3, what: 'loaded with chips' },
+  wired: { name: 'Wired', color: 0x5af0ff, hp: 1.2, chips: 2, what: 'much faster' },
+  explosive: { name: 'Unstable', color: 0xff6a2e, hp: 1.3, chips: 2, what: 'blows up when beaten' },
+  insured: { name: 'Insured', color: 0xc08cff, hp: 1.1, chips: 2, what: 'the first five hits do nothing' },
 };
 
 // Blackjack table (in the rest floor and the Ballers Club for now)
@@ -140,10 +164,11 @@ export const BLACKJACK = {
   dealerStandsOn: 17,
 };
 
-// Endless mode: after the Ballers Club the ten floors repeat, harder each lap.
+// Endless mode: after the Ballers Club the tower keeps going. Like a card game that raises the blinds,
+// enemies multiply in toughness every floor, and every floor has a House Rule (src/data/rules.ts).
 export const ENDLESS = {
-  levelsPerLap: 8, // every enemy and boss is this many levels higher on each new lap
-  luckPerLap: 0.5, // loot rolls get this much luckier per lap (1 = twice as lucky)
+  hpGrowth: 1.24, // enemy health x this for every floor past the first lap
+  damageGrowth: 1.045,
 };
 
 // D15 — Slick (Counter). His Space is FOCUS: a long parry ring that soaks up shots into his "count".
@@ -161,7 +186,7 @@ export const SLICK = {
   burstPerCount: 0.9, // burst damage per count = this x one shot of the gun in his hands...
   burstMinPerCount: 10, // ...but never less than this
   healPerCount: 1.5,
-  heatLimit: 8, // every this many uses on one floor, security comes for him
+  heatLimit: 9, // every this many uses on one floor, security comes for him
   guards: 3,
 };
 
@@ -171,7 +196,7 @@ export const JIMMY = {
   fireRatePerBuzz: 0.005,
   speedPerBuzz: 0.003,
   buzzLostPerHit: 2, // every hit he takes knocks this much buzz off
-  cravingTime: 20, // seconds he can go without a kill
+  cravingTime: 24, // seconds he can go without a kill
   bossFightRate: 0.35, // the countdown runs this fast during a boss fight (1 = normal)
   withdrawalBuzzLoss: 0.5, // share of his buzz lost when withdrawal hits
   withdrawalSpeed: 0.7,
