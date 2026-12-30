@@ -5,8 +5,8 @@ import Phaser from 'phaser';
 import { FEEDBACK } from '../data/feedback';
 import { FONT } from './ui';
 
-/** False until the owner's form is filled in: then no feedback button is shown anywhere. */
-export const feedbackReady = (): boolean => !!(FEEDBACK.formId && FEEDBACK.entryMessage);
+/** False until the owner's form is filled in (or on a page that cannot reach it): then no feedback button is shown anywhere. */
+export const feedbackReady = (): boolean => !!(FEEDBACK.formId && FEEDBACK.entryMessage) && !env.VITE_NO_FEEDBACK;
 
 let info: () => string = () => '';
 /** Each scene says what is on screen (character, floor...) so it can be sent along with the message. */

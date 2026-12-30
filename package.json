@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:site": "node scripts/build-site.mjs",
+    "build:page": "node scripts/build-page.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "check:browser": "node scripts/browser-check.mjs"

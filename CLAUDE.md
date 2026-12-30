@@ -19,6 +19,7 @@ Browser game (desktop, keyboard + mouse): a Risk-of-Rain-style dungeon climb thr
 - `npm run dev` — play locally at http://localhost:5173/
 - `npm test` — rule tests (vitest, `tests/`; includes three whole runs played by a bot)
 - `npm run build` — type-check + production build into `dist/`
+- `npm run build:page` — the whole game as one file, `site/page/index.html`, for a private playable page (no feedback button: such pages cannot reach the form)
 - `npm run check:browser` — after a build: plays the menus, every machine, floor, boss, the ride and both endings in headless Edge/Chrome/Chromium, fails on any console error, saves screenshots to `scripts/shots/` (look at them)
 
 Always run test + build + check:browser before saying something works.
