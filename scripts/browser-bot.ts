@@ -10,6 +10,8 @@ const lls = (window as Any).__lls;
     const s: Any = lls.game.scene.getScene('Game'), bot = new Bot(seed, { skill });
     s.readInput = () => { const p = s.world.players[0]; if (god) p.hp = Math.max(p.hp, p.maxHp); return bot.input(s.world); };
   },
+  /** Give the controls back to the keyboard and mouse. */
+  release(): void { delete lls.game.scene.getScene('Game').readInput; },
   /** Run this many seconds of game right now, 1/20th of a second at a time. Returns false once the run has ended. */
   run(seconds: number): boolean {
     const s: Any = lls.game.scene.getScene('Game');

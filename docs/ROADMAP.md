@@ -4,7 +4,9 @@ What gets built next, in what order, and every idea that is waiting its turn. Th
 
 Rules: nothing is built until the owner gives the go-ahead. Everything lands on the beta link first and reaches the main game only when the owner says "release it". Open questions are asked one at a time when their update starts; the "proposed" answers below are only suggestions until the owner confirms them.
 
-Last updated: 2026-12-17. **Main game is v6** (Update A released). Beta and main are the same. **Next: Update B**, not started; it needs the owner's go-ahead and the answers to its open questions first.
+Last updated: 2026-12-30. **Main game is v6.** The `Crazy-OneShot` branch (section 10 of the brief) holds a much bigger version that already includes Updates B, C and D below in its own form. **Next: the owner plays it.** Then tune, and the owner decides whether it replaces the beta.
+
+Questions to ask after they play, one at a time: is it too hard or too easy, and on which floor; which machine is the most and least fun; did any boss trick go unnoticed; do runs feel too long?
 
 ---
 

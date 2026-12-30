@@ -9,7 +9,8 @@ export const GAME_W = 1280;
 export const GAME_H = 720;
 // The picture is drawn at this many times 1280 x 720 so text stays sharp on big screens.
 // Everything in the game still thinks in 1280 x 720: each scene's camera zooms by this much.
-export const RES = 2;
+// Adding ?fast to the address draws at 1x, for slow computers (and the browser check).
+export const RES = new URLSearchParams(location.search).has('fast') ? 1 : 2;
 
 // every piece of text is drawn at the full picture resolution, and smoothed rather than blocky
 const makeText = Phaser.GameObjects.GameObjectFactory.prototype.text;

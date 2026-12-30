@@ -2,6 +2,24 @@
 
 Every default or judgment call made while building, one line each. Tell Claude if you want any of them changed — almost all are a number or a line in `src/data/`.
 
+## Crazy-OneShot: the big build (2026-12-30)
+The owner asked for a game 5 to 10 times the size in one go (section 10 of the brief). Judgment calls made without asking, because they said to go nuts:
+- Lives on the `Crazy-OneShot` branch. The main game, the beta link and `versions.json` are untouched.
+- **The world freezes while you are at a machine or in a menu**, so spinning is never a punishment. In online co-op this will need rethinking.
+- Slots are required by arithmetic, not by a key: enemies get tougher faster than an unimproved gun can keep up with, and machines are the main way to improve.
+- **Luck decides which parts and charms you get; the floor decides how strong they are.** Prizes are a choice of three. LUCKY 7s never loses three times in a row.
+- Each paid spin makes that one machine 20% dearer, so players look for the next one instead of camping.
+- The old gear slot machine became THE GUNSMITH and guns became parts (Update C). Plinko became CHIP DROP (Update D). Swapping a part between your two guns is at the cashier.
+- Loose gun parts do not drop on the floor: parts come from machines and whole guns.
+- Three themed floors come before the rest floor and three after it, and the player picks the order.
+- The story intro plays once per browser; hints show once ever.
+- Endless multiplies enemy health every floor rather than adding levels, and adds a House Rule per floor.
+- The super boss (The One-Armed Bandit) comes from Hell's Bells and the wheel's skull. It is meant to be survivable and very well paid.
+- Floors 1 to 4 deal less damage, because first runs were ending too early.
+- Boss armour is never total: brute force works, slowly, so nobody gets stuck.
+- Balance was tuned with hundreds of bot runs, not with people. Expect to change numbers after the owner plays.
+- Lettering is the free font Anton, bundled so it looks the same on every computer.
+
 ## Open-question defaults from the brief (to be confirmed after Milestone 1)
 - Q1 (hub wager "to beat…"): answered by owner: "beat the odds, hype up the crowd, and easily clear the next few floors." Not built yet (Milestone 7).
 - Q2 Kenny: for 3 seconds after a kill, every hit is a guaranteed "jackpot" critical hit (2.5x damage) with a gold 777 flourish and sound.

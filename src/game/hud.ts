@@ -170,7 +170,7 @@ export class Hud {
 
     // ---- the [E] prompt
     const t = !p.menu && !p.picks.length && !p.dead ? interactTarget(w, p) : null;
-    if (t) { const wd = t.label.length * 9.7 + 80; u.rect(640 - wd / 2, H - 76, wd, 30, 0x0b0710, 0.94); u.frame(640 - wd / 2, H - 76, wd, 30, 0x5af0ff, 2); u.text(640, H - 61, `[E] ${t.label}`, 16, '#ffffff', 0.5, 0.5); }
+    if (t) { const wd = t.label.length * 9.7 + 80, H = p.classId === 'slick' ? 674 : 720; u.rect(640 - wd / 2, H - 76, wd, 30, 0x0b0710, 0.94); u.frame(640 - wd / 2, H - 76, wd, 30, 0x5af0ff, 2); u.text(640, H - 61, `[E] ${t.label}`, 16, '#ffffff', 0.5, 0.5); }
 
     this.arrows(time, w, p, !!boss);
     this.bannerNow(dt);

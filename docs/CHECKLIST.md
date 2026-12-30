@@ -7,19 +7,19 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 
 | Item | What | Status | Notes |
 |---|---|---|---|
-| D1 | Dungeon climb, floor by floor | done | 10 floors: fights 1-4, safe floor 5, fights 6-9, Ballers Club 10 |
-| D2 | Sin-industry floor themes | in progress | Casino floors, rest floor, boss rooms and the Ballers Club done; theme system in place. Bars, strip clubs, meth labs: Milestone 8 |
+| D1 | Dungeon climb, floor by floor | done | Ten floors and the roof, then endless |
+| D2 | Sin-industry floor themes | in progress | Nine casino themes on Crazy-OneShot. Bars, strip clubs, meth labs: later |
 | D3 | Bathroom safe rooms, up to two, Pac-Man wrap | done | |
 | D4 | Security always outside a bathroom | done | |
 | D5 | Between-floors area / multiplayer hub | in progress | The Ballers Club (floor 10) is a single-player end-game hub with gear slots, cashier and blackjack. Online hub and the #1-player wager: Milestone 7. Q1 is answered (see brief) |
-| D6 | Fight, then spin for prizes and chips | in progress | Loot is weapons for now; separate power-up items not yet |
-| D7 | Slot machines and plinko replace barrels | in progress | Gear slot machines done. Plinko is now defined (drop gun parts, risk slider): Update D in `docs/ROADMAP.md` |
+| D6 | Fight, then spin for prizes and chips | done | Chips, charms, guns and parts (Crazy-OneShot) |
+| D7 | Slot machines and plinko replace barrels | done | Seven machines including plinko (Crazy-OneShot) |
 | D8 | Save up for jackpots | done | Jackpot meter |
-| D9 | Games in safe rooms | in progress | Gear slot machine in each bathroom; blackjack on the rest floor and in the Ballers Club. More games: Milestone 3 |
-| D10 | Game-themed fights on floors | not started | Becomes game-themed side rooms behind doors: Update B |
-| D11 | Themed-clear buffs (21 shots on blackjack…) | not started | Update B. Shots per run are already counted |
+| D9 | Games in safe rooms | in progress | Machines, blackjack, 21 Club, roulette, the ride (Crazy-OneShot) |
+| D10 | Game-themed fights on floors | done | 21 Club, Live Roulette, VIP Room (Crazy-OneShot) |
+| D11 | Themed-clear buffs (21 shots on blackjack…) | in progress | 21 shots pays double in the 21 Club; other themed buffs not built |
 | D12 | Casino people, levels, random spawns, distinct behaviour | done | Changed by owner: enemies are placed randomly but are finite, nothing respawns |
-| D13 | Enemy roster | in progress | Old Timer, Drunk, Card Shark, Cocktail Waitress, High Roller, bachelor party + Groom, Security done. Bachelorettes + bride, Fremont performers, more: Milestone 5 |
+| D13 | Enemy roster | in progress | About 25 kinds (Crazy-OneShot). Fremont performers and the bride not built |
 | D14 | Kenny — Gambler | done | Default Q2 |
 | D15 | Slick — Counter | done | Focus: absorb shots into a count, spend on a burst or a heal; shrinking duration, miss penalty, security on overuse |
 | D16 | Jimmy — Addict | done | Buzz from kills capped by the floor; craving clock and withdrawal |
@@ -33,9 +33,9 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D24 | Nine rarity tiers | done | All nine in data with colours and glow (White renamed Heavenly and moved above Gold); Chippy skin made of chips |
 | D25 | Gear slot machine with reels and lines | done | |
 | D26 | Features | done | |
-| D27 | Big Pharma | done | Debuffs and spells, then a giant with laser eyes. Boss room on floors 3 and 8. Bane-of-Addict loot bonus is wired up and waits for Jimmy (Milestone 2) |
-| D28 | Speed Dealer | done | Super fast, drains chips the longer the fight lasts. Boss room on floors 2 and 7. Kenny (Gambler) gets extra loot from him |
-| D29 | Pit Boss | done | Counter move, no chips, unparryable charge. Boss room on floors 4 and 9. Bane-of-Counter loot bonus waits for Slick (Milestone 2) |
+| D27 | Big Pharma | done | The Wellness Clinic boss. Extra loot for Jimmy |
+| D28 | Speed Dealer | done | The High-Limit Room boss. Extra loot for Kenny |
+| D29 | Pit Boss | done | The Counting Room boss, floor 9. Extra loot for Slick |
 | D30 | Art, swappable for bought packs | in progress | All art/sound generated behind one manifest. Full art pass: Milestone 9 |
 
 ## Milestone 1 — First playable
@@ -102,11 +102,26 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | N2 | Character select | A | done (released in v6) |
 | N3 | Slick: Focus | A | done (released in v6) |
 | N4 | Jimmy: endless stacks and withdrawal | A | done (released in v6) |
-| N5 | Open casino floor with doors into side rooms (game-themed, boss, later puzzle) and loot around the map | B | not started (boss rooms already work this way) |
-| N6 | Weapons made of 3-5 parts and up to 2 attachments; per-part locks; bonus for an unlocked spin | C | not started |
-| N7 | Rare parts that change how a gun behaves; ammo types | C | not started |
-| N8 | Plinko for gun parts with a risk slider | D | not started |
-| N9 | Find parts and swap them at the cashier for a fee | D | not started |
+| N5 | Open casino floor with doors into side rooms (game-themed, boss, later puzzle) and loot around the map | B | done on Crazy-OneShot (no puzzle rooms) |
+| N6 | Weapons made of 3-5 parts and up to 2 attachments; per-part locks; bonus for an unlocked spin | C | done on Crazy-OneShot |
+| N7 | Rare parts that change how a gun behaves; ammo types | C | done on Crazy-OneShot |
+| N8 | Plinko for gun parts with a risk slider | D | done on Crazy-OneShot (CHIP DROP) |
+| N9 | Find parts and swap them at the cashier for a fee | D | partly: the cashier swaps parts between your two guns; loose parts do not drop |
+
+## Crazy-OneShot (section 10 of the brief), on its own branch, not released
+
+| # | Asked for | Status |
+|---|---|---|
+| 1 | Endless mode like Balatro | done: multiplying enemies, a House Rule per floor |
+| 2 | Slots are the focus | done: seven machines |
+| 3 | Revenge story, alley, trash, pistol, Big Casino | done |
+| 4 | Bosses and enemies that need more than shooting | done: ten bosses, each with a trick |
+| 5 | Guns made of interesting parts | done: 11 guns, 40 parts, 46 charms |
+| 6 | Full-screen themed machines, wild payouts, super boss | done |
+| 7 | Slots needed to progress, without keys | done; whether it feels that way needs the owner's read |
+| 8 | Funny themed rooms and the rollercoaster | done |
+| 9 | Run lengths | tuned with bots: 22-38 min for strong play. The 90-minute slow crawl was not measured. Needs people |
+| 10 | Luck decides how, not how well | done by design; needs the owner's read |
 
 ## The brief's original milestones 2–9
 Milestone 2 is now Update A (its two bosses are already done). The rest are not started; see section 4 of `GAME_BRIEF.md` and the "Later" list in `docs/ROADMAP.md`.

@@ -96,8 +96,8 @@ export class TitleScene extends Phaser.Scene {
 
   private menu(u: Ui, time: number): void {
     const k = Math.min(1, this.menuT * 3), out = this.phase === 'leaving';
-    [['LOOT', '#ffd23e'], ['LOOT', '#ff5ad1'], ['SPINN', '#2ee6d6']].forEach(([s, c], i) => u.loud(168 + i * 236 + (i === 2 ? 26 : 0), 92 - (1 - k) * 160, s, 112, c).setRotation(-0.03 + Math.sin(time / 700 + i) * 0.015).setScale(1 + Math.sin(time / 350 + i) * 0.015));
-    u.text(56, 168, 'They took your ten million and threw you out with the trash. Go back in. Climb. Get BIG CASINO.', 15, '#ffffff', 0, 0.5, k);
+    [['LOOT', '#ffd23e'], ['LOOT', '#ff5ad1'], ['SPINN', '#2ee6d6']].forEach(([s, c], i) => u.loud(168 + i * 236 + (i === 2 ? 26 : 0), 116 - (1 - k) * 180, s, 112, c).setRotation(-0.03 + Math.sin(time / 700 + i) * 0.015).setScale(1 + Math.sin(time / 350 + i) * 0.015));
+    u.text(56, 192, 'They took your ten million and threw you out with the trash. Go back in. Climb. Get BIG CASINO.', 15, '#ffffff', 0, 0.5, k);
     if (out) return;
     const y = 604;
     this.ids.forEach((id, i) => {

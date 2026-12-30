@@ -241,7 +241,7 @@ export class GameScene extends Phaser.Scene {
     const foe = w.enemies.find((e) => e.angry && near(e.x, e.y, 300) && (e.state === 'windup' || e.state.endsWith('Wind')));
     if (foe) this.talk.hint(foe.state === 'chargeWind' ? 'purple' : 'parry');
     if (w.projectiles.some((q) => !q.fromPlayer && q.unblockable && near(q.x, q.y, 260))) this.talk.hint('purple');
-    if (p.chips > 450 && w.stats.kills > 6) this.talk.hint('chips');
+    if (p.chips > 450 && w.stats.kills > 6 && !(f.bossAwake && !f.objectiveDone)) this.talk.hint('chips');
     if (p.inSafeRoom) this.talk.hint('bath');
     if (f.bossRoom && !f.bossAwake && !f.objectiveDone && near(f.bossRoom.doorX, f.bossRoom.doorY, 330)) this.talk.hint('boss');
     if (f.sideRooms.some((r) => r.state === 'idle' && near(r.doorX, r.doorY, 260))) this.talk.hint('side');
@@ -330,7 +330,7 @@ export class GameScene extends Phaser.Scene {
       case 'shockwave': snd('shockwave'); cam.shake(200, 0.0038); break;
       case 'dash': snd('dash'); this.burst(ev.x, ev.y - 10, 0x5af0ff, 6, 120); break;
       case 'parry':
-        snd('parry'); this.hitstop = 0.07; this.float(ev.x, ev.y - 50, ev.melee ? 'PARRY! STUNNED' : 'PARRY!', '#5af0ff', 26, 900); cam.shake(110, 0.0025); cam.flash(90, 140, 240, 255);
+        snd('parry'); this.hitstop = 0.07; this.float(ev.x, ev.y - 50, ev.melee ? 'PARRY! STUNNED' : 'PARRY!', '#5af0ff', 26, 900); cam.shake(110, 0.0025);
         this.burst(ev.x, ev.y - 14, 0x5af0ff, 10, 260); this.burst(ev.x, ev.y - 14, 0xffffff, 6, 180);
         break;
       case 'absorb': snd('pickup'); this.burst(ev.x, ev.y, 0xffd23e, 3, 120); break;
@@ -359,7 +359,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private said = new Map<string, number>();
   private float(x: number, y: number, text: string, color: string, size: number, ms = 700) {
+    // the same word over and over in one spot is just noise
+    if (/[A-Z]{4}/.test(text) && !/\d/.test(text)) { const t = this.time.now; if (t - (this.said.get(text) ?? -1e9) < 450) return; this.said.set(text, t); }
     const t = this.add.text(x + Phaser.Math.Between(-8, 8), y, text, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#0b0710', strokeThickness: 4 }).setOrigin(0.5).setDepth(95000);
     this.tweens.add({ targets: t, y: y - 46, alpha: { from: 1, to: 0 }, duration: ms, ease: 'Cubic.in', onComplete: () => t.destroy() });
   }

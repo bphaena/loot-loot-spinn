@@ -5,6 +5,7 @@ Browser game (desktop, keyboard + mouse): a Risk-of-Rain-style dungeon climb thr
 **Read `GAME_BRIEF.md` first — it is the owner's complete design and the source of truth** (its appendix wins over everything else). The owner cannot code: never ask them to edit files; give exact step-by-step instructions; ask one question at a time.
 
 ## Where things stand
+- **Branch `Crazy-OneShot`** is the owner's 5-10x build (section 10 of the brief, which overrides the rest). It is not on `main` or any public link; ask before merging or releasing it. New here: `src/data/{machines,charms,weapons,rooms,rules,coaster,story}.ts`, `src/sim/{machines,bosses,foes,coaster,rooms,path}.ts`, `src/game/{machineView,machineArt,alley,dialog}.ts`. Balance is measured with the bot in `tests/bot.ts`.
 - **Sections 7 and 8 of the brief list the owner's changes after playing; they override the rest of the brief.** (Section 8 removed jumping: Space is parry, Shift is dash.)
 - One dial for overall difficulty: `DIFFICULTY` in `src/data/balance.ts`. Class numbers: `KENNY`, `SLICK`, `JIMMY`; endless mode: `ENDLESS` (same file). Floors past 10 come from `floorAt()` in `src/data/floors.ts`.
 - `docs/ROADMAP.md` — what gets built next and in what order, every waiting idea, and the open questions for each. Sections 7, 8 and 9 of the brief are the owner's changes and override the rest. Do not start an update until the owner gives the go-ahead.
@@ -16,9 +17,9 @@ Browser game (desktop, keyboard + mouse): a Risk-of-Rain-style dungeon climb thr
 ## Commands
 - `npm install` — once
 - `npm run dev` — play locally at http://localhost:5173/
-- `npm test` — rule tests (vitest, `tests/sim.test.ts`)
+- `npm test` — rule tests (vitest, `tests/`; includes three whole runs played by a bot)
 - `npm run build` — type-check + production build into `dist/`
-- `npm run check:browser` — after a build: plays every floor in headless Edge/Chrome, fails on any console error, saves screenshots to `scripts/shots/` (look at them)
+- `npm run check:browser` — after a build: plays the menus, every machine, floor, boss, the ride and both endings in headless Edge/Chrome/Chromium, fails on any console error, saves screenshots to `scripts/shots/` (look at them)
 
 Always run test + build + check:browser before saying something works.
 
