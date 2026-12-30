@@ -175,7 +175,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
 
   // ------------------------------------------------------------------ things
-  dripbag: { id: 'dripbag', name: 'Drip Bag', hp: 85, speed: 0, radius: 13, scale: 1, chips: 0, jackpot: 0, spawnWeight: 0, prop: true, ai: {} },
+  dripbag: { id: 'dripbag', name: 'Drip Bag', hp: 34, speed: 0, radius: 13, scale: 1, chips: 0, jackpot: 0, spawnWeight: 0, prop: true, ai: {} },
   decoy: { id: 'decoy', name: '?', hp: 1, speed: 0, radius: 15, scale: 1.3, chips: 0, jackpot: 0, spawnWeight: 0, prop: true, ai: { doves: 9, doveSpeed: 200, doveDamage: 10 } },
   target: { id: 'target', name: 'Cutout', hp: 1, speed: 0, radius: 16, scale: 1, chips: 0, jackpot: 0, spawnWeight: 0, prop: true, fly: true, ai: {} },
 
@@ -276,7 +276,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   // The man himself. Three phases: the bodyguards, the roulette floor, and the machine.
   bigcasino: {
-    id: 'bigcasino', name: 'BIG CASINO', hp: 8500, speed: 84, radius: 24, scale: 1.9, chips: 0, jackpot: 0, boss: true, spawnWeight: 0,
+    id: 'bigcasino', name: 'BIG CASINO', hp: 10500, speed: 84, radius: 24, scale: 1.9, chips: 0, jackpot: 0, boss: true, spawnWeight: 0,
     ai: {
       attackCooldown: 1.5, phase2Cooldown: 1.2, phase3Cooldown: 1.0, guards: 2, guardEvery: 18,
       cigarWindup: 0.5, cigars: 4, cigarRadius: 60, cigarDelay: 0.9, cigarDamage: 14, cigarTime: 5, cigarTick: 7,

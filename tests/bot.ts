@@ -40,7 +40,7 @@ function flow(w: World, gx: number, gy: number): Int32Array {
 
 export class Bot {
   private field: Int32Array = new Int32Array(0); private key = ''; private wait = 0; private visits = new Map<number, number>(); private rng: Rng; private noise = 0; private noiseT = 0;
-  private seenThreat = new Map<number, boolean>(); private side = 1; private stuck = 0; private lx = 0; private ly = 0; private jig = 0; private skipRooms = new Set<number>(); private packs = 0; private giveUp = 0;
+  private seenThreat = new Map<number, boolean>(); private side = 1; private stuck = 0; private lx = 0; private ly = 0; private jig = 0; private dith = 0; private dx = 0; private dy = 0; private skipRooms = new Set<number>(); private packs = 0; private giveUp = 0;
   constructor(seed: number, private o: BotOpts) { this.rng = new Rng(seed * 77 + 5); }
 
   input(w: World): InputCmd {
@@ -146,6 +146,8 @@ export class Bot {
     // never stay wedged against something
     if (Math.hypot(p.x - this.lx, p.y - this.ly) < 0.4 && (mx || my)) this.stuck++; else this.stuck = Math.max(0, this.stuck - 2);
     this.lx = p.x; this.ly = p.y;
+    // or dither on the spot
+    if (!tgt && !p.menu && (mx || my)) { if (++this.dith % 180 === 0) { if (Math.hypot(p.x - this.dx, p.y - this.dy) < 40) { this.jig = 30; this.side = -this.side; this.key = ''; } this.dx = p.x; this.dy = p.y; } }
     if (this.stuck > 40) { this.jig = 24; this.stuck = 0; this.side = -this.side; this.key = ''; }
     if (this.jig-- > 0) { const a = this.side * 1.9 + Math.atan2(my, mx); mx = Math.cos(a); my = Math.sin(a); }
     const l = Math.hypot(mx, my) || 1;
@@ -161,7 +163,8 @@ export class Bot {
 
   private rank(w: World, e: Enemy, d: number): number {
     let r = d;
-    if (e.type === 'dripbag' || (e.type === 'bachelor' && e.bossRoom) || (e.type === 'riot' && e.bossRoom)) r -= 700;
+    if (e.type === 'dripbag') r -= 3000; // the boss bar says so
+    if ((e.type === 'bachelor' && e.bossRoom) || (e.type === 'riot' && e.bossRoom)) r -= 700;
     if (e.type === 'rep') r -= 160;
     if (e.type === 'decoy') r += 900;
     if (ENEMIES[e.type].boss && w.enemies.some((o) => o !== e && !o.dead && o.bossRoom === e.bossRoom && d < 900 && !ENEMIES[o.type].prop && !ENEMIES[o.type].boss)) r += 200;
@@ -279,7 +282,7 @@ export function playRun(seed: number, o: BotOpts): RunResult {
   let tally: Record<string, number> = { found: 0, back: 0, bet: 0, charms: 0, menu: 0 };
   const note = () => `F${last + 1} ${w.floor.def.theme}`;
   let label = note();
-  while (w.status === 'playing' && steps < 3600 * (o.minutes ?? 60)) {
+  while (w.status === 'playing' && !(o.until && w.floorIndex >= o.until - 1) && steps < 3600 * (o.minutes ?? 60)) {
     if (o.unkillable) p.hp = Math.max(p.hp, p.maxHp);
     if (w.floorIndex !== last) {
       if (last >= 0) { log.push(`${label} ${Math.round((steps - enter) / 60)}s hp${Math.round(p.hp)}/${p.maxHp} ${p.weapon.rarity}${p.weapon.baseId}(${Math.round(gunPower(p.weapon) * damageMult(p, w.floorIndex))}) ch${charmCount(p)} $${p.chips} sp${w.stats.spins}${fightAt ? ' boss' + fightAt + 's' : ''} ${JSON.stringify({ ...tally, menu: Math.round(tally.menu / 60) }).replace(/"/g, '')}`); tally = { found: 0, back: 0, bet: 0, charms: 0, menu: 0 }; }
@@ -297,6 +300,7 @@ export function playRun(seed: number, o: BotOpts): RunResult {
   if (w.status === 'playing') {
     const f = w.floor, tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE), rows: string[] = [];
     for (let y = ty - 7; y <= ty + 7; y++) { let r = ''; for (let x = tx - 14; x <= tx + 14; x++) r += x === tx && y === ty ? '@' : ' #=bw#.:~'[tileAt(f, x, y)]; rows.push(r); }
+    const mm = f.props.find((q) => q.id === p.menu?.propId)?.machine; if (mm) log.push(JSON.stringify({ ...mm, show: mm.show?.kind }) + ' price ' + machinePrice(w, p, mm) + ' chips ' + p.chips);
     log.push(rows.join('\n   '), w.enemies.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) < 700).map((e) => `${e.type}:${e.state} ${Math.round(e.x - p.x)},${Math.round(e.y - p.y)}`).join(' | '), 'goal foe: ' + JSON.stringify(w.enemies.filter((e) => bot.debug().endsWith(':' + e.id)).map((e) => [e.type, e.state, Math.floor(e.x / TILE), Math.floor(e.y / TILE), tileAt(f, Math.floor(e.x / TILE), Math.floor(e.y / TILE))])), JSON.stringify(p.menu) + ' picks ' + p.picks.length + ' ' + JSON.stringify(f.props.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 200).map((q) => [q.kind, q.id, Math.round(q.x - p.x), Math.round(q.y - p.y), q.machine?.phase])));
   }
   const line = `seed ${seed} skill ${o.skill} ${o.classId ?? 'kenny'}: ${w.status} F${w.floorIndex + 1} ${w.floor.def.theme} after ${(steps / 3600).toFixed(1)}min kills ${w.stats.kills} spins ${w.stats.spins} charms ${charmCount(p)}${w.status === 'won' ? '' : ` | ${w.floor.bossAwake && boss ? `boss ${boss.type}:${boss.state} ph${boss.phase} ${Math.round((boss.hp / boss.maxHp) * 100)}%` : 'on the floor'} goal ${bot.debug()} at ${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}`}`;

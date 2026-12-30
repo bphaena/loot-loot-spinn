@@ -122,7 +122,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
       for (const [x, y] of [[bx + 5, by + 5], [bx + bw - 9, by + 5], [cx - 2, by + bh - 7]]) for (let yy = 0; yy < 3; yy++) for (let xx = 0; xx < 4; xx++) set(x + xx, y + yy, T_COLD);
     } else if (boss === 'anita') {
       for (const x of [bx + 3, bx + bw - 5]) { table(x, by + bh - 4); table(x, by + 3); }
-      floor.spots.push({ kind: 'light', x: center(cx), y: center(cy), r: 92, left: 0, vx: 0, vy: 0, boss: true });
+      floor.spots.push({ kind: 'light', x: center(cx), y: center(cy), r: 92, left: 99, vx: 0, vy: 0, boss: true });
     } else if (boss === 'clawdia') {
       for (const [x, y] of corners) wall(x, y);
     } else if (boss === 'bigcasino') {

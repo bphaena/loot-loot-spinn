@@ -91,7 +91,7 @@ export function themeChoices(index: number, visited: string[]): string[] {
 }
 
 /** The first floors hit softer: you are still learning the place. */
-const EASE_IN = [0.9, 0.72, 0.78, 0.86];
+const EASE_IN = [0.8, 0.72, 0.78, 0.86];
 
 export function floorDef(index: number, theme: string, endless: { hpGrowth: number; damageGrowth: number }): FloorDef {
   const s = stopOf(index), n = index + 1, th = THEMES[theme];
