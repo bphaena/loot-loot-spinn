@@ -40,9 +40,11 @@ export function pixelText(c: Ctx, text: string, x: number, y: number, color: str
 
 export interface Look {
   skin: string; hair: string; top: string; top2?: string; pants: string; shoes: string;
-  hairStyle: 'short' | 'bald' | 'bun' | 'messy' | 'slick' | 'visor' | 'tophat' | 'partyhat';
-  extra?: ('walker' | 'bottle' | 'bowtie' | 'tie' | 'shades' | 'lei' | 'chain' | 'earpiece' | 'rednose' | 'glasses' | 'vest')[];
+  hairStyle: 'short' | 'bald' | 'bun' | 'messy' | 'slick' | 'visor' | 'tophat' | 'partyhat' | 'long' | 'beehive' | 'pompadour' | 'cap' | 'veil' | 'towel' | 'crown' | 'headset';
+  extra?: ('walker' | 'bottle' | 'bowtie' | 'tie' | 'shades' | 'lei' | 'chain' | 'earpiece' | 'rednose' | 'glasses' | 'vest'
+    | 'camera' | 'ring' | 'towel' | 'gown' | 'boa' | 'cape' | 'case' | 'mustache' | 'cigar' | 'sash' | 'knives' | 'collar' | 'cane' | 'tan')[];
   wide?: boolean;
+  only?: 'top' | 'bottom'; // sawn in half
   hunch?: boolean;
 }
 
@@ -55,10 +57,13 @@ export function person(look: Look, frame: number): Painter {
     const ex = look.extra ?? [];
     const bw = look.wide ? 10 : 8, bx = ox + (look.wide ? 3 : 4);
     const bob = frame === 0 ? 0 : -1;
+    if (ex.includes('cape')) { r(c, bx - 3, oy + 8 + bob, bw + 6, 12, '#3a1060'); r(c, bx - 3, oy + 8 + bob, 1, 12, '#c8202e'); r(c, bx + bw + 2, oy + 8 + bob, 1, 12, '#c8202e'); }
     // legs
     const l1 = frame === 1 ? 4 : 5, l2 = frame === 2 ? 4 : 5;
-    r(c, ox + 5, oy + 15, 3, l1, look.pants); r(c, ox + 4, oy + 15 + l1, 4, 1, look.shoes);
-    r(c, ox + 8, oy + 15, 3, l2, look.pants); r(c, ox + 8, oy + 15 + l2, 4, 1, look.shoes);
+    if (look.only !== 'top') { r(c, ox + 5, oy + 15, 3, l1, look.pants); r(c, ox + 4, oy + 15 + l1, 4, 1, look.shoes);
+    r(c, ox + 8, oy + 15, 3, l2, look.pants); r(c, ox + 8, oy + 15 + l2, 4, 1, look.shoes); }
+    if (look.only === 'bottom') { r(c, ox + 4, oy + 13, 8, 3, look.pants); r(c, ox + 5, oy + 12, 6, 1, '#c8202e'); r(c, ox + 7, oy + 11, 2, 1, '#f2f2f2'); return; }
+    if (ex.includes('gown')) { r(c, ox + 4, oy + 14, 8, 3, look.top); r(c, ox + 3, oy + 16, 10, 3 - (frame ? 1 : 0), look.top); r(c, ox + 5, oy + 15, 1, 3, look.top2 ?? '#fff'); r(c, ox + 10, oy + 16, 1, 2, look.top2 ?? '#fff'); }
     // body + arms
     r(c, bx, oy + 8 + bob, bw, 7 - bob, look.top);
     r(c, bx - 1, oy + 9 + bob, 1, 4, look.top); r(c, bx + bw, oy + 9 + bob, 1, 4, look.top);
@@ -85,8 +90,28 @@ export function person(look: Look, frame: number): Painter {
       case 'visor': r(c, ox + 5, hy - 1, 6, 1, look.hair); r(c, ox + 4, hy, 8, 1, '#1fa34a'); r(c, ox + 4, hy + 1, 8, 1, '#35d455'); break;
       case 'tophat': r(c, ox + 4, hy, 8, 1, '#111'); r(c, ox + 5, hy - 4, 6, 4, '#111'); r(c, ox + 5, hy - 1, 6, 1, '#c22'); break;
       case 'partyhat': r(c, ox + 5, hy - 1, 6, 1, look.hair); r(c, ox + 6, hy - 2, 4, 1, '#ff5ad1'); r(c, ox + 7, hy - 3, 2, 1, '#5af0ff'); r(c, ox + 7, hy - 4, 1, 1, '#ffe14a'); break;
+      case 'long': r(c, ox + 5, hy - 1, 6, 2, look.hair); r(c, ox + 3, hy, 2, 8, look.hair); r(c, ox + 11, hy, 2, 8, look.hair); break;
+      case 'beehive': r(c, ox + 4, hy - 2, 8, 3, look.hair); r(c, ox + 5, hy - 4, 6, 3, look.hair); r(c, ox + 3, hy, 2, 7, look.hair); r(c, ox + 11, hy, 2, 7, look.hair); r(c, ox + 6, hy - 4, 1, 2, '#ffffff'); break;
+      case 'pompadour': r(c, ox + 4, hy - 2, 8, 3, look.hair); r(c, ox + 8, hy - 4, 5, 3, look.hair); r(c, ox + 4, hy, 1, 5, look.hair); r(c, ox + 11, hy, 1, 5, look.hair); r(c, ox + 10, hy - 3, 2, 1, '#6a6a9a'); break;
+      case 'cap': r(c, ox + 4, hy - 1, 8, 2, look.hair); r(c, ox + 9, hy + 1, 5, 1, look.hair); r(c, ox + 6, hy - 2, 4, 1, look.hair); break;
+      case 'veil': r(c, ox + 5, hy - 1, 6, 2, look.hair); r(c, ox + 3, hy - 2, 10, 1, '#ffffff'); r(c, ox + 2, hy - 1, 2, 9, 'rgba(255,255,255,0.85)'); r(c, ox + 12, hy - 1, 2, 9, 'rgba(255,255,255,0.85)'); break;
+      case 'towel': r(c, ox + 4, hy - 2, 8, 3, look.hair); r(c, ox + 5, hy - 4, 6, 2, look.hair); r(c, ox + 6, hy - 3, 5, 1, '#c8d8e8'); break;
+      case 'crown': r(c, ox + 4, hy - 1, 8, 2, '#ffd23e'); r(c, ox + 4, hy - 3, 2, 2, '#ffd23e'); r(c, ox + 7, hy - 3, 2, 2, '#ffd23e'); r(c, ox + 10, hy - 3, 2, 2, '#ffd23e'); r(c, ox + 7, hy - 1, 2, 1, '#ff3b3b'); break;
+      case 'headset': r(c, ox + 5, hy - 1, 6, 2, look.hair); r(c, ox + 4, hy + 1, 1, 3, '#222'); r(c, ox + 5, hy + 5, 2, 1, '#222'); break;
       case 'bald': break;
     }
+    if (ex.includes('mustache')) { r(c, ox + 6, hy + 4, 4, 1, look.hair); r(c, ox + 5, hy + 5, 1, 1, look.hair); r(c, ox + 10, hy + 5, 1, 1, look.hair); }
+    if (ex.includes('cigar')) { r(c, ox + 10, hy + 4, 4, 1, '#7a4a22'); r(c, ox + 14, hy + 4, 1, 1, '#ff6a2e'); r(c, ox + 15, hy + 2, 1, 1, '#c8c8d0'); }
+    if (ex.includes('collar')) { r(c, ox + 4, oy + 7 + bob, 2, 3, '#ffffff'); r(c, ox + 10, oy + 7 + bob, 2, 3, '#ffffff'); r(c, ox + 6, oy + 12 + bob, 4, 1, '#ffd23e'); }
+    if (ex.includes('sash')) for (let i = 0; i < 6; i++) r(c, bx + i + 1, oy + 8 + bob + i, 2, 1, '#ff5ad1');
+    if (ex.includes('boa')) { for (let i = 0; i < 5; i++) r(c, ox + 3 + i * 2, oy + 7 + bob + (i % 2), 2, 2, look.top2 ?? '#ff5ad1'); r(c, ox + 3, oy + 8 + bob, 2, 7, look.top2 ?? '#ff5ad1'); r(c, ox + 11, oy + 8 + bob, 2, 5, look.top2 ?? '#ff5ad1'); }
+    if (ex.includes('camera')) { r(c, ox + 6, oy + 10 + bob, 5, 3, '#2a2a33'); r(c, ox + 8, oy + 11 + bob, 2, 1, '#9ae8ff'); r(c, ox + 6, oy + 9 + bob, 1, 1, '#ffe14a'); r(c, bx + bw, oy + 9 + bob, 2, 3, '#c8202e'); }
+    if (ex.includes('ring')) { const o = oy + 13 + bob; r(c, ox, o, 16, 4, '#ffe14a'); r(c, ox + 1, o - 1, 14, 1, '#fff2a0'); r(c, ox + 1, o + 4, 14, 1, '#d89a1c'); for (let i = 0; i < 4; i++) r(c, ox + 1 + i * 4, o, 2, 4, '#ff5a5a'); }
+    if (ex.includes('towel')) { r(c, bx + bw, oy + 10 + bob, 3, 8, '#ffffff'); r(c, bx + bw, oy + 16 + bob, 3, 1, '#5ab4ff'); }
+    if (ex.includes('case')) { r(c, bx + bw, oy + 14 + bob, 4, 4, '#6a3a1c'); r(c, bx + bw + 1, oy + 13 + bob, 2, 1, '#c9a23a'); r(c, bx + bw + 1, oy + 15 + bob, 2, 2, '#ff3b3b'); }
+    if (ex.includes('knives')) { r(c, bx - 3, oy + 11 + bob, 2, 4, '#e8e8f0'); r(c, bx + bw + 1, oy + 11 + bob, 2, 4, '#e8e8f0'); r(c, bx - 3, oy + 14 + bob, 2, 1, '#7a4a22'); r(c, bx + bw + 1, oy + 14 + bob, 2, 1, '#7a4a22'); }
+    if (ex.includes('cane')) { r(c, bx + bw + 1, oy + 11 + bob, 1, 10, '#1a1a1a'); r(c, bx + bw, oy + 10 + bob, 3, 2, '#ffd23e'); }
+    if (look.only === 'top') { r(c, bx, oy + 14, bw, 2, '#c8202e'); r(c, ox + 7, oy + 16, 2, 1, '#f2f2f2'); }
     if (ex.includes('walker')) { r(c, ox + 1, oy + 11, 1, 10, '#c8c8d0'); r(c, ox + 14, oy + 11, 1, 10, '#c8c8d0'); r(c, ox + 1, oy + 11, 14, 1, '#c8c8d0'); r(c, ox + 1, oy + 15, 14, 1, '#9a9aa8'); }
     if (ex.includes('bottle')) { r(c, bx + bw + 1, oy + 9 + bob, 2, 5, '#3f9a4a'); r(c, bx + bw + 1, oy + 7 + bob, 1, 2, '#3f9a4a'); r(c, bx + bw + 1, oy + 11 + bob, 2, 1, '#eee'); }
   });
@@ -235,6 +260,10 @@ export const gun = (base: string, chippy = false): Painter => outlined(18, 11, (
   else if (base === 'launcher') { r(c, 2, 1, 13, 5, body); r(c, 13, 0, 3, 7, dark); r(c, 4, 6, 2, 4, dark); r(c, 8, 6, 2, 3, dark); r(c, 3, 2, 8, 1, dark); }
   else if (base === 'cards') { r(c, 3, 3, 9, 3, body); r(c, 3, 6, 3, 4, dark); r(c, 11, 1, 5, 7, body); r(c, 12, 2, 3, 5, dark); r(c, 13, 3, 1, 3, body); }
   else if (base === 'rail') { r(c, 1, 2, 16, 1, body); r(c, 1, 6, 16, 1, body); r(c, 1, 3, 6, 3, dark); r(c, 8, 4, 8, 1, body); r(c, 3, 7, 2, 3, dark); r(c, 7, 3, 1, 3, body); r(c, 11, 3, 1, 3, dark); r(c, 14, 3, 1, 3, dark); }
+  else if (base === 'saw') { r(c, 1, 5, 8, 3, body); r(c, 2, 8, 2, 2, dark); r(c, 9, 1, 7, 9, body); r(c, 8, 3, 9, 5, body); r(c, 10, 3, 5, 5, dark); r(c, 12, 5, 1, 1, body); r(c, 9, 1, 1, 1, dark); r(c, 15, 9, 1, 1, dark); }
+  else if (base === 'bubbly') { r(c, 1, 4, 9, 5, body); r(c, 2, 6, 5, 2, dark); r(c, 10, 5, 3, 3, body); r(c, 13, 4, 4, 5, dark); r(c, 14, 5, 3, 3, body); r(c, 4, 9, 2, 1, dark); }
+  else if (base === 'mic') { r(c, 1, 5, 9, 2, dark); r(c, 1, 6, 9, 1, body); r(c, 10, 3, 6, 6, body); r(c, 11, 2, 4, 8, body); r(c, 11, 4, 1, 1, dark); r(c, 13, 4, 1, 1, dark); r(c, 12, 6, 1, 1, dark); r(c, 14, 6, 1, 1, dark); r(c, 11, 8, 3, 1, dark); }
+  else if (base === 'blaster') { r(c, 1, 3, 12, 5, body); r(c, 13, 2, 2, 7, dark); r(c, 15, 4, 2, 3, body); r(c, 3, 8, 3, 2, dark); r(c, 4, 1, 5, 2, dark); r(c, 5, 5, 5, 1, dark); }
   else { r(c, 1, 3, 16, 2, body); r(c, 1, 5, 5, 2, dark); r(c, 1, 3, 3, 5, '#c8a070'); r(c, 9, 5, 4, 1, dark); }
   if (chippy) {
     // "made of chips": poker chip edge marks all over it

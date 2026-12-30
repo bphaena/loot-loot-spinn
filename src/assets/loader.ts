@@ -49,7 +49,11 @@ export function unlockAudio(): void {
     if (ac.state === 'suspended') void ac.resume();
   } catch { /* no sound available: the game still works */ }
 }
-export function toggleMute(): boolean { muted = !muted; return muted; }
+/** Everything on -> music off -> everything off -> ... Returns 0, 1 or 2. */
+let soundMode = 0;
+export function cycleSound(): number { soundMode = (soundMode + 1) % 3; muted = soundMode === 2; return soundMode; }
+/** For the band (music.ts). */
+export const audio = (): { ac: AudioContext; master: GainNode; noise: AudioBuffer } | null => (ac && master && noiseBuf ? { ac, master, noise: noiseBuf } : null);
 
 export function playSound(scene: Phaser.Scene, key: string): void {
   const a = SOUNDS[key];
