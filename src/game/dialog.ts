@@ -19,13 +19,14 @@ export class Dialog {
   hint(id: string): void { if (HINTS[id] && firstTime(id)) this.waiting.push(id); }
 
   draw(u: Ui, dt: number, face: string, hidden: boolean): void {
+    if (hidden) return; // he waits until you are done at the machine
     if (!this.now && this.queue.length) { this.now = this.queue.shift()!; this.t = 0; }
     if (this.now) {
       const full = this.now.text, typed = Math.floor(this.t * 48), hold = full.length / 48 + 1.4 + full.length * 0.028;
       const before = typed; this.t += dt;
       if (Math.floor(this.t * 48) > before && typed < full.length && typed % 3 === 0) playSound(this.scene, 'talk');
       const k = Math.min(1, this.t * 6, Math.max(0, (hold - this.t) * 5));
-      if (!hidden) {
+      {
         const id = this.now.who === 'player' ? face : this.now.who, who = SPEAKERS[id] ?? { name: id, color: '#ffffff' }, y = 92 - (1 - k) * 40, w = 620, x = 330;
         const lines = wrapText(full, 56), h = Math.max(74, 38 + lines.length * 19);
         u.rect(x, y, w, h, 0x0a0610, 0.86 * k); u.frame(x, y, w, h, parseInt(who.color.slice(1), 16), 3, k);
@@ -34,8 +35,8 @@ export class Dialog {
       }
       if (this.t > hold) this.now = null;
     }
-    if (this.hintT <= 0 && this.waiting.length && !hidden) { this.hintText = HINTS[this.waiting.shift()!]; this.hintT = 3.5 + this.hintText.length * 0.045; playSound(this.scene, 'menu'); }
-    if (this.hintT > 0 && !hidden) {
+    if (this.hintT <= 0 && this.waiting.length) { this.hintText = HINTS[this.waiting.shift()!]; this.hintT = 3.5 + this.hintText.length * 0.045; playSound(this.scene, 'menu'); }
+    if (this.hintT > 0) {
       this.hintT -= dt;
       const lines = wrapText(this.hintText, 62), h = 22 + lines.length * 19, k = Math.min(1, this.hintT * 4), y = 520 - h;
       u.rect(340, y, 600, h, 0x062a30, 0.92 * k); u.frame(340, y, 600, h, 0x5af0ff, 3, k); u.text(640, y + h / 2, lines.join('\n'), 15, css(0xffffff), 0.5, 0.5, k).setAlign('center');

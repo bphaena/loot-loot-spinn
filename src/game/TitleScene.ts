@@ -1,63 +1,116 @@
-import Phaser from 'phaser';
-import { createAssets, playSound, preloadAssets, unlockAudio } from '../assets/loader';
-import { CHIP_DENOMS } from '../data/balance';
-import { CLASSES } from '../data/classes';
-import { addFeedbackButton, setFeedbackInfo } from './feedback';
-import { RES } from './main';
-import { fitCamera, FONT } from './ui';
+// The title screen is the opening of the story: you get thrown out of the casino, into the trash, onto a gun.
+// The long version plays once. After that you are one key press from the front door.
 
-export const CONTROLS = [
-  'WASD move', 'MOUSE aim', 'CLICK shoot', 'R reload', 'SHIFT dash', 'SPACE parry', 'Q switch gun', 'E use', 'RIGHT CLICK throw chip', 'TAB pause + controls',
-];
+import Phaser from 'phaser';
+import { createAssets, cycleSound, playSound, preloadAssets, unlockAudio } from '../assets/loader';
+import { musicOn, setMusic } from '../assets/music';
+import { CLASSES } from '../data/classes';
+import { GUN_FOUND, INTRO, SPEAKERS, type Line } from '../data/story';
+import { Alley, TRASH } from './alley';
+import { addFeedbackButton, feedbackOpen, setFeedbackInfo } from './feedback';
+import { RES } from './main';
+import { firstTime, save, store } from './save';
+import { css, fitCamera, FONT, Ui, wrapText } from './ui';
+
+let lastClass = 'kenny';
 
 export class TitleScene extends Phaser.Scene {
+  private ui!: Ui; private alley!: Alley;
+  private lines: Line[] = []; private lineT = 0;
+  private phase: 'story' | 'thrown' | 'ready' | 'leaving' = 'story';
+  private menuT = 0; private gunT = -1; private wasDown = false; private pick = 'kenny';
+
   constructor() { super('Title'); }
   preload() { preloadAssets(this); }
 
   create() {
-    createAssets(this);
-    fitCamera(this, RES);
-    const cx = 640;
-    setFeedbackInfo(() => 'title screen');
-    addFeedbackButton(this, 16, 14);
+    createAssets(this); fitCamera(this, RES);
+    this.alley = new Alley(this); this.ui = new Ui(this, 100, 0);
+    this.pick = lastClass; this.menuT = 0; this.gunT = -1; this.lineT = 0; this.lines = [];
+    setFeedbackInfo(() => 'title screen'); addFeedbackButton(this, 16, 14);
     // the beta link says so, so nobody mistakes it for the main game
     const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
-    if (env.VITE_CHANNEL === 'beta') this.add.text(1264, 14, `BETA  test build\n${env.VITE_BUILT ?? ''}`, { fontFamily: FONT, fontSize: '15px', color: '#ff5ad1', align: 'right' }).setOrigin(1, 0).setDepth(1000);
-    // falling chips in the background
-    for (let i = 0; i < 40; i++) {
-      const im = this.add.image(Phaser.Math.Between(0, 1280), Phaser.Math.Between(-720, 0), `chip_${i % CHIP_DENOMS.length}`).setScale(Phaser.Math.Between(3, 6)).setAlpha(0.35);
-      this.tweens.add({ targets: im, y: 760, angle: 360, duration: Phaser.Math.Between(4000, 9000), repeat: -1, delay: Phaser.Math.Between(0, 4000) });
+    if (env.VITE_CHANNEL) this.add.text(1264, 14, `${env.VITE_CHANNEL === 'beta' ? 'BETA  test build' : env.VITE_CHANNEL}\n${env.VITE_BUILT ?? ''}`, { fontFamily: FONT, fontSize: '15px', color: '#ff5ad1', align: 'right' }).setOrigin(1, 0).setDepth(1000);
+    this.input.keyboard!.addCapture('SPACE');
+    const on = (keys: string, fn: () => void) => { for (const k of keys.split(',')) this.input.keyboard!.on(`keydown-${k}`, (ev: KeyboardEvent) => { if (!ev.repeat) { unlockAudio(); fn(); } }); };
+    on('SPACE,ENTER', () => (this.phase === 'ready' ? this.go() : this.skip()));
+    on('ESC', () => this.skip());
+    on('A,LEFT', () => this.choose(-1)); on('D,RIGHT', () => this.choose(1));
+    ['kenny', 'slick', 'jimmy'].forEach((id, i) => on(['ONE', 'TWO', 'THREE'][i], () => { if (this.phase === 'ready') this.select(id); else this.skip(); }));
+    on('M', () => musicOn(cycleSound() === 0));
+    if (save.intro) this.toss(true); else { this.phase = 'story'; this.lines = INTRO[this.pick].slice(); this.alley.hero.setVisible(false); }
+  }
+
+  private ids = Object.keys(CLASSES).filter((id) => CLASSES[id].playable);
+  private choose(d: number): void { if (this.phase === 'ready') this.select(this.ids[(this.ids.indexOf(this.pick) + d + this.ids.length) % this.ids.length]); }
+  private select(id: string): void {
+    if (id === this.pick) return;
+    this.pick = lastClass = id; this.lines = firstTime(`intro-${id}`) ? INTRO[id].slice() : []; this.lineT = 0;
+    this.toss(true);
+  }
+  private skip(): void {
+    if (this.phase === 'story') { this.lines = []; this.toss(false); } else if (this.lines.length) { this.lines.shift(); this.lineT = 0; }
+  }
+  private toss(fast: boolean): void {
+    this.phase = 'thrown'; this.gunT = -1;
+    if (!save.intro) { save.intro = true; firstTime(`intro-${this.pick}`); store(); }
+    this.alley.throwOut(`char_${this.pick}_0`, () => { this.phase = 'ready'; this.gunT = 0; playSound(this, 'pickup'); }, fast);
+  }
+  private go(): void {
+    if (this.phase !== 'ready') return;
+    this.phase = 'leaving'; lastClass = this.pick; playSound(this, 'equip');
+    this.alley.storm(`char_${this.pick}`, () => this.scene.start('Game', { classId: this.pick }));
+  }
+
+  update(time: number, ms: number) {
+    const dt = Math.min(0.1, ms / 1000), u = this.ui, ptr = this.input.activePointer, down = ptr.leftButtonDown();
+    setMusic('alley');
+    u.mx = ptr.x / RES; u.my = ptr.y / RES; u.click = down && !this.wasDown && !feedbackOpen(); this.wasDown = down;
+    if (u.click) unlockAudio();
+    this.alley.update(time, dt);
+    u.begin();
+    if (this.phase === 'story') u.rect(0, 0, 1280, 720, 0x05030a, Math.min(0.72, 0.4 + this.lines.length * 0.1));
+    this.menuT += this.phase === 'story' ? 0 : dt;
+    // story lines
+    const l = this.lines[0];
+    if (l) {
+      this.lineT += dt;
+      const typed = Math.floor(this.lineT * 42), who = SPEAKERS[l.who], text = wrapText(l.text, 52), full = this.phase === 'story', y = full ? 300 : 392, x = full ? 250 : 480;
+      if (typed < l.text.length && typed % 3 === 0) playSound(this, 'talk');
+      u.rect(x, y, 780, 116, 0x0a0610, 0.94); u.frame(x, y, 780, 116, parseInt(who.color.slice(1), 16), 4);
+      u.image(x + 66, y + 58, `char_${l.who}_${typed < l.text.length ? Math.floor(time / 110) % 2 : 0}`, 3.8); u.text(x + 130, y + 14, who.name, 18, who.color); u.text(x + 130, y + 42, text.join('\n').slice(0, typed), 19, '#ffffff');
+      if (full) u.text(640, 690, 'SPACE or click to skip', 14, '#c8b8e0', 0.5, 0.5);
+      if (this.lineT > l.text.length / 42 + 1.5 + l.text.length * 0.012) { this.lines.shift(); this.lineT = 0; if (full && !this.lines.length) this.toss(false); }
+      if (full && u.click) { this.skip(); }
     }
-    const words = ['LOOT', 'LOOT', 'SPINN'];
-    const colors = ['#ffd23e', '#ff5ad1', '#2ee6d6'];
-    words.forEach((wd, i) => {
-      const t = this.add.text(cx, 76 + i * 104, wd, { fontFamily: 'Impact, "Arial Black", sans-serif', fontSize: '104px', color: colors[i], stroke: '#0b0710', strokeThickness: 12 }).setOrigin(0.5);
-      t.setShadow(6, 6, '#7a1030', 0, true, true);
-      this.tweens.add({ targets: t, scale: 1.05, duration: 700, yoyo: true, repeat: -1, delay: i * 150, ease: 'Sine.inOut' });
+    // the gun in the trash
+    if (this.gunT >= 0 && this.phase !== 'leaving') {
+      this.gunT += dt;
+      const k = Math.min(1, this.gunT * 1.6), gy = TRASH.y - 70 - k * 90 + Math.sin(time / 300) * 5;
+      u.glow(TRASH.x + 80, gy, 100 * k, 0xffe8a0, 0.8); u.image(TRASH.x + 80, gy, 'gun_pistol', 6 * k, 0xc8c8d0, Math.sin(time / 500) * 0.08);
+      if (this.gunT < 4.5) u.text(TRASH.x + 80, gy - 48, GUN_FOUND, 15, '#ffffff', 0.5, 0.5, Math.min(1, (4.5 - this.gunT) * 2));
+    }
+    if (this.phase !== 'story') this.menu(u, time);
+    u.end();
+  }
+
+  private menu(u: Ui, time: number): void {
+    const k = Math.min(1, this.menuT * 3), out = this.phase === 'leaving';
+    [['LOOT', '#ffd23e'], ['LOOT', '#ff5ad1'], ['SPINN', '#2ee6d6']].forEach(([s, c], i) => u.loud(168 + i * 236 + (i === 2 ? 26 : 0), 92 - (1 - k) * 160, s, 112, c).setRotation(-0.03 + Math.sin(time / 700 + i) * 0.015).setScale(1 + Math.sin(time / 350 + i) * 0.015));
+    u.text(56, 168, 'They took your ten million and threw you out with the trash. Go back in. Climb. Get BIG CASINO.', 15, '#ffffff', 0, 0.5, k);
+    if (out) return;
+    const y = 604;
+    this.ids.forEach((id, i) => {
+      const c = CLASSES[id], x = 24 + i * 282, on = id === this.pick, hot = u.over(x, y, 272, 104), col = [0xff8a5a, 0x8ab4ff, 0x9aff6a][i];
+      u.rect(x, y, 272, 104, on ? 0x2a1a40 : hot ? 0x221634 : 0x100a1a, 0.94); u.frame(x, y, 272, 104, on ? 0xffd23e : col, on ? 5 : 2, on ? 1 : 0.6);
+      u.image(x + 40, y + 54, `char_${id}_${on ? 1 + (Math.floor(time / 160) % 2) : 0}`, 3); u.text(x + 78, y + 10, `[${i + 1}] ${c.name}`, 18, '#ffffff'); u.text(x + 78, y + 32, `${c.className}${save.best[id] ? `   best: floor ${save.best[id]}` : ''}`, 12, css(col)); u.wrap(x + 78, y + 50, 190, c.blurb, 12, '#e0d8f0');
+      if (hot && u.click && this.phase === 'ready') this.select(id);
     });
-    // pick who to play: click a card, or press 1 / 2 / 3
-    this.add.text(cx, 392, 'WHO ARE YOU PLAYING?', { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#c8b8e0' }).setOrigin(0.5);
-    const ids = Object.keys(CLASSES).filter((id) => CLASSES[id].playable);
-    const cardW = 372, gap = 18, x0 = cx - (ids.length * cardW + (ids.length - 1) * gap) / 2;
-    const tints = [0xffd23e, 0xff5ad1, 0x9aff6a];
-    let started = false;
-    const go = (id: string) => { if (started) return; started = true; unlockAudio(); playSound(this, 'buy'); this.scene.start('Game', { classId: id }); };
-    ids.forEach((id, i) => {
-      const k = CLASSES[id], x = x0 + i * (cardW + gap), y = 412, col = tints[i % tints.length], hex = '#' + col.toString(16).padStart(6, '0');
-      const box = this.add.rectangle(x, y, cardW, 196, 0x140e20, 0.94).setOrigin(0).setStrokeStyle(3, 0x4a3a6a).setInteractive({ useHandCursor: true });
-      box.on('pointerover', () => box.setStrokeStyle(4, col).setFillStyle(0x221634, 0.96));
-      box.on('pointerout', () => box.setStrokeStyle(3, 0x4a3a6a).setFillStyle(0x140e20, 0.94));
-      box.on('pointerdown', () => go(id));
-      this.add.image(x + 44, y + 70, `char_${id}_0`).setScale(4);
-      this.add.text(x + 86, y + 12, `[${i + 1}] ${k.name}`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff' });
-      this.add.text(x + 86, y + 42, k.className, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: hex });
-      this.add.text(x + 86, y + 66, k.blurb, { fontFamily: FONT, fontSize: '12px', color: hex, wordWrap: { width: cardW - 98 } });
-      this.add.text(x + 16, y + 112, k.how.join('\n'), { fontFamily: FONT, fontSize: '13px', color: '#c8b8e0', lineSpacing: 3 });
-      this.input.keyboard?.on(`keydown-${['ONE', 'TWO', 'THREE'][i]}`, () => go(id));
-    });
-    this.add.text(cx, 652, CONTROLS.join('     '), { fontFamily: FONT, fontSize: '12px', color: '#8878a0', align: 'center', wordWrap: { width: 1200 } }).setOrigin(0.5);
-    const start = this.add.text(cx, 700, 'CLICK a character, or press 1 / 2 / 3', { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#ffffff', stroke: '#0b0710', strokeThickness: 5 }).setOrigin(0.5);
-    this.tweens.add({ targets: start, alpha: 0.3, duration: 500, yoyo: true, repeat: -1 });
-    this.input.keyboard?.once('keydown-ENTER', () => go(ids[0]));
+    const c = CLASSES[this.pick];
+    u.rect(876, y - 92, 380, 84, 0x100a1a, 0.88); u.wrap(888, y - 84, 360, c.how.join(' '), 13, '#ffffff');
+    const hot = u.over(876, y, 380, 104), p = 0.5 + Math.sin(time / 200) * 0.5;
+    u.g.fillStyle(0xffd23e, 0.2 + p * 0.3).fillRoundedRect(870, y - 6, 392, 116, 16); u.g.fillStyle(hot ? 0xff5a4a : 0xe02838, 1).fillRoundedRect(876, y, 380, 104, 12); u.g.fillStyle(0xffffff, 0.2).fillRoundedRect(884, y + 6, 364, 24, 8);
+    u.loud(1066, y + 44, save.runs ? 'GO BACK IN' : 'PRESS START', 46, '#ffffff'); u.text(1066, y + 82, 'SPACE   (A / D: who are you?)', 13, '#ffe8c0', 0.5, 0.5);
+    if (hot && u.click) this.go();
   }
 }
