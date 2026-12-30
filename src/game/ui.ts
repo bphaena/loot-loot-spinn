@@ -8,7 +8,7 @@ export function fitCamera(scene: Phaser.Scene, res: number): void {
 }
 
 export const FONT = '"Courier New", Courier, monospace';
-export const LOUD = 'Impact, "Arial Black", "Arial Narrow Bold", sans-serif'; // marquees and big wins
+export const LOUD = 'Anton, Impact, "Arial Black", "Arial Narrow Bold", sans-serif'; // marquees and big wins
 export const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 /** Break a sentence into lines of at most n letters. */
@@ -64,13 +64,13 @@ export class Ui {
   wrap(x: number, y: number, w: number, s: string, size = 13, color = '#ffffff', ox = 0): number {
     const lines = wrapText(s, Math.floor(w / (size * 0.602)));
     this.text(x, y, lines.join('\n'), size, color, ox, 0).setAlign(ox === 0.5 ? 'center' : 'left');
-    return lines.length * size * 1.16;
+    return lines.length * (size * 1.13 + 2);
   }
 
   text(x: number, y: number, s: string, size = 16, color = '#ffffff', ox = 0, oy = 0, alpha = 1): Phaser.GameObjects.Text {
     let t = this.texts[this.nt++];
     if (!t) {
-      t = this.scene.add.text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', stroke: '#0b0710', strokeThickness: 4 }).setDepth(this.depth + 1).setScrollFactor(this.scroll);
+      t = this.scene.add.text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', stroke: '#0b0710', strokeThickness: 4, lineSpacing: -2 }).setDepth(this.depth + 1).setScrollFactor(this.scroll);
       this.texts.push(t);
     }
     const style = size + color + this.face;
@@ -88,6 +88,7 @@ export class Ui {
       im = this.scene.add.image(0, 0, key).setDepth(this.depth + 1).setScrollFactor(this.scroll);
       this.images.push(im);
     }
+    if (im.isCropped) im.setCrop();
     if (im.texture.key !== key) im.setTexture(key);
     return im.setPosition(x, y).setScale(scale).setTint(tint).setTintMode(Phaser.TintModes.MULTIPLY).setBlendMode(Phaser.BlendModes.NORMAL).setOrigin(0.5).setAlpha(1).setFlipX(false).setRotation(rotation).setVisible(true);
   }

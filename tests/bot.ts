@@ -15,11 +15,12 @@ import { createWorld, enterFloor, step } from '../src/sim/sim';
 import { Rng } from '../src/sim/rng';
 import { emptyInput, T_COLD, type Enemy, type InputCmd, type World } from '../src/sim/types';
 
-export interface BotOpts { skill: number; unkillable?: boolean; minutes?: number; classId?: string; until?: number; clearAll?: number; noSpins?: boolean; startFloor?: number; theme?: string }
+export interface BotOpts { skill: number; unkillable?: boolean; minutes?: number; classId?: string; until?: number; clearAll?: number; noSpins?: boolean; startFloor?: number; theme?: string; /** knows where he is going: fewer fights, skips the spins */ fast?: boolean }
 
 function flow(w: World, gx: number, gy: number): Int32Array {
   const f = w.floor, d = new Int32Array(f.w * f.h).fill(-1);
   let q: number[] = [];
+  for (const h of f.props) if (h.kind === 'hat') d[Math.floor(h.x / TILE) + Math.floor(h.y / TILE) * f.w] = -2; // walking into a hat takes you somewhere else
   // seed from every open tile around the goal (the goal itself may be a solid machine)
   for (let r = 0; r < 4 && !q.length; r++) for (let y = gy - r; y <= gy + r; y++) for (let x = gx - r; x <= gx + r; x++) if (x >= 0 && y >= 0 && x < f.w && y < f.h && tileHeight(tileAt(f, x, y)) === 0) { const i = x + y * f.w; if (d[i] < 0) { d[i] = 0; q.push(i); } }
   while (q.length) {
@@ -28,7 +29,7 @@ function flow(w: World, gx: number, gy: number): Int32Array {
       const x = i % f.w, y = (i - x) / f.w;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy, ni = nx + ny * f.w;
-        if (nx < 0 || ny < 0 || nx >= f.w || ny >= f.h || d[ni] >= 0 || tileHeight(tileAt(f, nx, ny)) > 0) continue;
+        if (nx < 0 || ny < 0 || nx >= f.w || ny >= f.h || d[ni] !== -1 || tileHeight(tileAt(f, nx, ny)) > 0) continue;
         d[ni] = d[i] + 1; next.push(ni);
       }
     }
@@ -69,7 +70,7 @@ export class Bot {
     const foes = p.inSafeRoom ? [] : w.enemies.filter((e) => e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return' && (!fight || e.bossRoom || e.type === 'bandit') && (e.room < 0 || e.room === room?.id));
     let tgt = foes.filter((e) => e.state !== 'swim' && e.state !== 'under').sort((a, b) => this.rank(w, a, d(a)) - this.rank(w, b, d(b)))[0] as Enemy | undefined;
     const boss = foes.find((e) => ENEMIES[e.type].boss);
-    const engaged = !!tgt && d(tgt) < 560 && (fight || clearLine(f, p.x, p.y, tgt.x, tgt.y) || d(tgt) < 200);
+    const engaged = !!tgt && d(tgt) < (fight ? 1600 : 560) && (fight || clearLine(f, p.x, p.y, tgt.x, tgt.y) || d(tgt) < 60);
     if (!engaged) tgt = undefined;
 
     // --- where to go
@@ -85,7 +86,7 @@ export class Bot {
       const seesT = clearLine(f, p.x, p.y, tgt.x, tgt.y);
       if (!seesT && dd > 60) { const v = this.follow(w, tgt.x, tgt.y, 'foe' + tgt.id + ':' + Math.floor(tgt.x / 96) + ',' + Math.floor(tgt.y / 96)); mx = v.x; my = v.y; }
       else { const pull = dd > want + 50 ? 1 : dd < want - 40 ? -1 : 0; mx = ux * pull - uy * this.side * 0.9; my = uy * pull + ux * this.side * 0.9; }
-      cmd.fire = seesT || dd < 90;
+      cmd.fire = (seesT && dd < 620) || dd < 90;
     }
     // --- boss tricks (a new player works them out about half the time)
     if (boss && fight) {
@@ -199,7 +200,7 @@ export class Bot {
       // clear most of the floor (it is where the money is), then the side rooms, then the boss
       const packs = w.enemies.filter((e) => !e.bossRoom && e.state === 'idle').sort((a, b) => d(a) - d(b));
       const total = f.enemyTotal || 1, frac = 1 - packs.length / total;
-      const clear = this.o.clearAll ?? (s > 0.8 ? 0.72 : 0.85);
+      const clear = this.o.clearAll ?? (this.o.fast ? 0.45 : s > 0.8 ? 0.72 : 0.85);
       const keep = packs.find((e) => e.id === this.packs) ?? packs[0]; // stick with one target
       if (keep && frac < clear) { this.packs = keep.id; return { x: keep.x, y: keep.y, key: 'pack' + idx + ':' + keep.id }; }
       const r = f.sideRooms.find((q) => q.state === 'idle' && !this.skipRooms.has(q.id + idx * 10) && p.hp > p.maxHp * 0.5);
@@ -232,7 +233,7 @@ export class Bot {
     }
     const m = prop.machine;
     if (!m) { cmd.actions = [{ type: 'closeMenu' }]; return cmd; }
-    if (m.phase === 'spin') return cmd;
+    if (m.phase === 'spin') { if (this.o.fast) { cmd.actions = [{ type: 'm', op: 'skip' }]; this.wait = 10; } return cmd; }
     if (m.phase === 'offer' && m.show?.kind === 'gunsmith') {
       const better = gunPower({ ...p.weapon, parts: m.show.parts, rarity: Math.round(m.show.parts.slice(0, 4).reduce((a, q) => a + Math.min(7, q?.rarity ?? 0), 0) / 4) }) > gunPower(p.weapon);
       cmd.actions = [{ type: 'm', op: better || m.show.feature ? 'keep' : 'leave' }];
@@ -262,7 +263,8 @@ export class Bot {
     if (best === 0) return { x: gx - p.x, y: gy - p.y };
     if (best < 0) best = 1e9;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = this.field[tx + dx + (ty + dy) * f.w]; if (v >= 0 && v < best) { best = v; bx = (tx + dx + 0.5) * TILE; by = (ty + dy + 0.5) * TILE; } }
-    return { x: bx - p.x, y: by - p.y };
+    // cut corners through the middle of the tile we are on, so shoulders do not catch
+    return { x: bx - p.x + ((tx + 0.5) * TILE - p.x) * 0.7, y: by - p.y + ((ty + 0.5) * TILE - p.y) * 0.7 };
   }
   debug(): string { return this.key; }
 }

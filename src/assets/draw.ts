@@ -29,6 +29,7 @@ export function outlined(w: number, h: number, paint: Painter, outline = '#140c1
 // tiny 3x5 pixel font (capital letters used by signs)
 const GLYPHS: Record<string, string> = {
   A: '010101111101101', B: '110101110101110', C: '111100100100111', E: '111100110100111', H: '101101111101101', I: '111010010010111',
+  D: '110101101101110', F: '111100110100100', G: '011100101101011', K: '101101110101101', T: '111010010010010',
   L: '100100100100111', O: '111101101101111', R: '110101110101101', S: '111100111001111', U: '101101101101111', ' ': '000000000000000',
 };
 export function pixelText(c: Ctx, text: string, x: number, y: number, color: string) {

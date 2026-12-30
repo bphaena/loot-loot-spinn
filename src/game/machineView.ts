@@ -181,7 +181,7 @@ export class MachineView {
     u.rect(24, Y + 20, 236, 60, 0x0a0610, 0.9); u.frame(24, Y + 20, 236, 60, 0xffd23e, 3);
     u.image(56, Y + 50, 'chip_5', rising ? 4 + Math.sin(time / 40) * 0.5 : 4);
     u.loud(88, Y + 50, Math.round(this.roll).toLocaleString('en-US'), 36, rising ? '#9aff6a' : '#ffd23e', 0, 0.5);
-    u.text(24, Y + 88, `${def.risk}`, 14, '#ffffff'); u.text(24, Y + 104, 'your chips above', 11, '#e0d0f0', 0, 0, 0.7);
+    u.text(24, Y + 88, `${def.risk}`, 14, '#ffffff');
 
     // bet size
     const offer = m.phase === 'offer', busy = spinning || offer, free = m.free > 0;
@@ -229,10 +229,10 @@ export class MachineView {
     // leave + how it works
     if (u.button(1010, Y + 86, 246, 24, busy ? 'the machine has your gun...' : '[E] walk away', !busy, 0x8a7aa0, 12) && !busy) this.leaving = true;
     let hy = Y + 12;
-    for (const line of def.how) hy += u.wrap(1010, hy, 256, line, 10.5, '#ffffff') + 1;
+    for (const line of def.how) hy += u.wrap(1010, hy, 256, line, 10, '#ffffff') + 1;
 
     // the last thing that happened
-    if (!spinning && m.msg && this.party.t <= 0 && this.doom <= 0 && m.kind !== 'gunsmith') {
+    if (!spinning && m.msg && this.party.t <= 0 && this.doom <= 0 && m.kind !== 'gunsmith' && m.kind !== 'plinko') {
       const w2 = Math.max(260, m.msg.length * 11 + 40);
       u.rect(640 - w2 / 2, DECK_Y - 40, w2, 32, 0x0a0610, 0.85); u.frame(640 - w2 / 2, DECK_Y - 40, w2, 32, m.good > 0 ? 0x35d455 : m.good < 0 ? 0xff3b3b : 0x8a7aa0, 2);
       u.text(640, DECK_Y - 24, m.msg, 17, m.good > 0 ? '#9aff6a' : m.good < 0 ? '#ff8a8a' : '#ffffff', 0.5, 0.5);
@@ -258,7 +258,10 @@ export class MachineView {
       if (cy < y - cell * 0.6 || cy > y + h + cell * 0.6) continue;
       const near = 1 - Math.abs(cy - (y + h / 2)) / (h * 0.75);
       const im = this.reel.image(x + w / 2, cy, `icon_${sym}`, scale * (0.82 + near * 0.18)).setAlpha(blur ? 0.75 : 1);
-      if (blur) { im.setScale(im.scaleX * 0.96, im.scaleY * 1.16); }
+      if (blur) im.setScale(im.scaleX * 0.96, im.scaleY * 1.16);
+      // nothing shows outside the glass
+      const hh = 8 * im.scaleY, a = Math.max(0, (y - 14 - (cy - hh)) / im.scaleY), b = Math.max(0, (cy + hh - (y + h + 14)) / im.scaleY);
+      if (a + b > 0) im.setCrop(0, a, 16, Math.max(0, 16 - a - b));
     }
     return t >= T;
   }

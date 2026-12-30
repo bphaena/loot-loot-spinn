@@ -81,7 +81,6 @@ export class GameScene extends Phaser.Scene {
     hook.world = () => this.world;
     hook.enterFloor = (i: number, theme?: string) => enterFloor(this.world, i, theme);
     hook.paused = () => this.paused;
-    hook.start = (classId: string) => { const m = this.game.scene; m.stop('End'); m.stop('Title'); m.start('Game', { classId }); };
   }
 
   private get me(): Player { return this.world.players[this.localId]; }
@@ -214,9 +213,12 @@ export class GameScene extends Phaser.Scene {
   private updateCamera(dt: number) {
     const cam = this.cameras.main, p = this.me, ptr = this.input.activePointer, c = this.world.floor.coaster;
     const tx = p.x + (c ? 300 : 0) + (ptr.x / RES - W / 2) * (c ? 0.05 : 0.18) - W / 2, ty = p.y - 20 + (ptr.y / RES - H / 2) * (c ? 0.05 : 0.18) - H / 2;
+    // in a boss fight the picture leans towards the boss, so you can see what he is up to
+    const boss = this.world.floor.bossAwake ? this.world.enemies.find((e) => e.bossRoom && ENEMIES[e.type].boss) : undefined;
+    const lean = (d: number, most: number) => Math.max(-most, Math.min(most, d * 0.4)), bx = boss && !this.me.menu ? lean(boss.x - p.x, 170) : 0, by = boss && !this.me.menu ? lean(boss.y - 70 - p.y, 130) : 0;
     const k = this.snapCamera ? 1 : 1 - Math.pow(c ? 0.00001 : 0.0005, dt);
     this.snapCamera = false;
-    cam.scrollX += (tx - cam.scrollX) * k; cam.scrollY += (ty - cam.scrollY) * k;
+    cam.scrollX += (tx + bx - cam.scrollX) * k; cam.scrollY += (ty + by - cam.scrollY) * k;
   }
 
   private music(): void {
@@ -282,7 +284,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'chipThrow': snd(ev.charged ? 'chipCharged' : 'chipThrow'); break;
       case 'damage':
-        if (ev.toPlayer) { this.float(ev.x, ev.y - 40, `-${ev.amount}`, '#ff5a5a', 22); snd('hurt'); cam.shake(140, 0.007); cam.flash(100, 255, 40, 40); }
+        if (ev.toPlayer) { this.float(ev.x, ev.y - 40, `-${ev.amount}`, '#ff5a5a', 22); snd('hurt'); cam.shake(110, 0.0025); this.hud.ouch(ev.amount / this.me.maxHp); }
         else if (ev.weak) { this.float(ev.x, ev.y, `${ev.amount}`, '#8a8aa8', 13); snd('clang'); }
         else if (ev.jackpot) { this.float(ev.x, ev.y, `777  ${ev.amount}!`, '#ffd23e', 26); snd('jackpotHit'); this.burst(ev.x, ev.y, 0xffd23e, 5, 140); }
         else { const big = ev.open || ev.crit; this.float(ev.x, ev.y, big ? `${ev.amount}!` : `${ev.amount}`, ev.open ? '#ff9a2e' : ev.crit ? '#ffe14a' : '#ffffff', big ? 22 : 16); snd('hit'); }
@@ -290,7 +292,7 @@ export class GameScene extends Phaser.Scene {
       case 'kill': {
         const boss = ENEMIES[ev.enemy]?.boss;
         snd('kill'); this.burst(ev.x, ev.y - 20, ev.enemy === 'poof' ? 0xc08cff : 0xff3b3b, boss ? 40 : 9, boss ? 520 : 200); this.burst(ev.x, ev.y - 20, 0xffd23e, boss ? 50 : 5, boss ? 700 : 160);
-        if (boss) { cam.shake(700, 0.016); cam.flash(500, 255, 255, 255); this.hitstop = 0.35; }
+        if (boss) { cam.shake(700, 0.0067); cam.flash(500, 255, 255, 255); this.hitstop = 0.35; }
         break;
       }
       case 'pickup':
@@ -318,17 +320,17 @@ export class GameScene extends Phaser.Scene {
       case 'flash': cam.flash(ev.hit ? 420 : 120, 255, 255, 255); snd('spinEnd'); break;
       case 'roulette': snd('reelStop'); cam.flash(140, ev.call ? 60 : 200, 20, 40); break;
       case 'score': this.float(ev.x, ev.y - 30, `${ev.points > 0 ? '+' : ''}${ev.points}`, ev.points > 0 ? ['#ffffff', '#ffffff', '#9aff6a', '#5af0ff', '#ff5ad1', '#ffd23e'][Math.min(5, ev.combo)] : '#ff5a5a', 18 + ev.combo * 3, 800); break;
-      case 'morph': cam.shake(1400, 0.01); this.hud.say('BIG CASINO', 'IS THE HOUSE', '#ff3b3b', 2.4); break;
+      case 'morph': cam.shake(1400, 0.0042); this.hud.say('BIG CASINO', 'IS THE HOUSE', '#ff3b3b', 2.4); break;
       case 'ending': this.talk.clear(); for (const l of ENDING) this.talk.say(l.who, l.text); break;
       case 'counterStance': snd('counterStance'); break;
-      case 'counter': snd('counter'); this.float(ev.x, ev.y - 120, 'COUNTER!', '#ffd23e', 30); cam.shake(120, 0.006); this.burst(ev.x, ev.y - 40, 0xffd23e, 12, 260); break;
+      case 'counter': snd('counter'); this.float(ev.x, ev.y - 120, 'COUNTER!', '#ffd23e', 30); cam.shake(120, 0.0025); this.burst(ev.x, ev.y - 40, 0xffd23e, 12, 260); break;
       case 'text': this.float(ev.x, ev.y, ev.text, css(ev.color), 20, 1400); break;
       case 'sound': snd(ev.name); break;
       case 'wrap': snd('wrap'); this.snapCamera = true; cam.flash(200, 46, 230, 214); break;
-      case 'shockwave': snd('shockwave'); cam.shake(200, 0.009); break;
+      case 'shockwave': snd('shockwave'); cam.shake(200, 0.0038); break;
       case 'dash': snd('dash'); this.burst(ev.x, ev.y - 10, 0x5af0ff, 6, 120); break;
       case 'parry':
-        snd('parry'); this.hitstop = 0.07; this.float(ev.x, ev.y - 50, ev.melee ? 'PARRY! STUNNED' : 'PARRY!', '#5af0ff', 26, 900); cam.shake(110, 0.006); cam.flash(90, 140, 240, 255);
+        snd('parry'); this.hitstop = 0.07; this.float(ev.x, ev.y - 50, ev.melee ? 'PARRY! STUNNED' : 'PARRY!', '#5af0ff', 26, 900); cam.shake(110, 0.0025); cam.flash(90, 140, 240, 255);
         this.burst(ev.x, ev.y - 14, 0x5af0ff, 10, 260); this.burst(ev.x, ev.y - 14, 0xffffff, 6, 180);
         break;
       case 'absorb': snd('pickup'); this.burst(ev.x, ev.y, 0xffd23e, 3, 120); break;
@@ -336,7 +338,7 @@ export class GameScene extends Phaser.Scene {
       case 'spend':
         if (ev.kind === 'heal') { snd('buy'); this.float(ev.x, ev.y - 50, `+${ev.amount} HP`, '#35d455', 24, 900); this.burst(ev.x, ev.y - 14, 0x35d455, 12, 200); } else this.float(ev.x, ev.y - 60, `BURST ${ev.amount}`, '#ff8a3a', 22, 900);
         break;
-      case 'withdrawal': snd('lose'); cam.shake(260, 0.008); this.hud.say('WITHDRAWAL', 'Half your buzz is gone. Get a kill!', '#ff5a5a', 2.5); break;
+      case 'withdrawal': snd('lose'); cam.shake(260, 0.0034); this.hud.say('WITHDRAWAL', 'Half your buzz is gone. Get a kill!', '#ff5a5a', 2.5); break;
       case 'security': snd('deny'); this.burst(ev.x, ev.y, 0xff5a5a, 10, 220); break;
       case 'explosion': {
         snd('explosion'); cam.shake(90, 0.002); this.burst(ev.x, ev.y, 0xffd23e, 10, 300); this.burst(ev.x, ev.y, 0xff7a2e, 7, 220);
@@ -348,7 +350,7 @@ export class GameScene extends Phaser.Scene {
       case 'drain': this.float(ev.x, ev.y - 60, `-${ev.amount} chips`, '#ff5a5a', 16, 800); break;
       case 'bossRoomEntered': {
         const l = BOSS_LINES[ev.boss];
-        snd('bossRoom'); cam.shake(300, 0.008); this.talk.clear();
+        snd('bossRoom'); cam.shake(300, 0.0034); this.talk.clear();
         this.hud.say(ENEMIES[ev.boss].name.toUpperCase(), l?.hint ?? 'Clear the room!', '#ff3b3b', 4);
         if (l) this.talk.say(ev.boss, l.say);
         break;

@@ -31,6 +31,7 @@ export const hpScale = (level: number, boss = false): number => Math.pow(boss ? 
  * The number is the share of a boss's health per second where hits start to count half.
  */
 export const BOSS_GRIT = 0.025;
+export const BOSS_GRIT_WALL = 4; // past this many times that, damage falls off steeply, so even a monster build gets to see the fight
 
 /** Damage a hit does to something armoured, until its trick is worked out. Never zero, so nothing can get stuck. */
 export const ARMOUR = 0.22;
@@ -207,13 +208,13 @@ export const ENEMIES: Record<string, EnemyDef> = {
   bigpharma: {
     id: 'bigpharma', name: 'BIG PHARMA', hp: 2900, speed: 60, radius: 18, scale: 1.5, chips: 0, jackpot: 40, boss: true, spawnWeight: 0, bane: 'jimmy',
     ai: {
-      castCooldown: 1.7, phase2Cooldown: 1.3, blinkEvery: 6, blinkTime: 0.5,
-      pillWindup: 0.5, pillBursts: 3, pillGap: 0.4, pillCount: 5, pillArc: 1.1, pillSpeed: 180, pillHoming: 1.3, pillDamage: 9, pillLife: 3.6,
+      castCooldown: 1.7, phase2Cooldown: 1.7, blinkEvery: 6, blinkTime: 0.5,
+      pillWindup: 0.5, pillBursts: 3, pillGap: 0.4, pillCount: 5, pillArc: 1.1, pillSpeed: 180, pillHoming: 1.1, pillDamage: 8, pillLife: 3.6,
       cloudWindup: 0.5, cloudCount: 3, cloudDelay: 0.9, cloudRadius: 74, cloudTime: 5.5, cloudTick: 5, cloudDamage: 6,
       curseWindup: 0.45, curseSpeed: 460, curseDamage: 8, slowTime: 2.5, weakTime: 6,
       morphTime: 1.6, giantScale: 1.7, giantSpeed: 44,
-      laserWindup: 1.0, laserTime: 2.8, laserSpread: 0.85, laserTurn: 0.55, laserDamage: 15, laserWidth: 26, laserLength: 1000,
-      sweepTime: 4.4, sweepTurn: 1.45, ringCount: 12, ringSpeed: 170, ringEvery: 1.1,
+      laserWindup: 1.15, laserTime: 2.6, laserSpread: 0.85, laserTurn: 0.5, laserDamage: 12, laserWidth: 26, laserLength: 1000,
+      sweepTime: 4.4, sweepTurn: 1.3, ringCount: 10, ringSpeed: 170, ringEvery: 1.1,
     },
   },
   // D29 — Pit Boss. Counters wind-up attacks Smash-style. Drops NO chips.

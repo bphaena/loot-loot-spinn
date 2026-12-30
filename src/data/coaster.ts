@@ -26,9 +26,9 @@ export const COASTER = {
   // what the score wins
   tiers: [
     { score: 0, name: 'PARTICIPANT', prizes: 0 },
-    { score: 6000, name: 'BRONZE', prizes: 1 },
-    { score: 14000, name: 'SILVER', prizes: 2 },
-    { score: 24000, name: 'GOLD', prizes: 3 },
+    { score: 8000, name: 'BRONZE', prizes: 1 },
+    { score: 18000, name: 'SILVER', prizes: 2 },
+    { score: 32000, name: 'GOLD', prizes: 3 },
   ],
   consolation: 90, // chips, x the floor's money scale
 };

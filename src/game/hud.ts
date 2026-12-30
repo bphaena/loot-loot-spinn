@@ -65,12 +65,19 @@ export class Hud {
     if (changed) tex.refresh();
   }
 
+  private hurt = 0;
+  /** 0..1: how hard that hit was. */
+  ouch(k: number): void { this.hurt = Math.max(this.hurt, Math.min(1, 0.45 + k * 2)); }
+
   hide(yes: boolean): void { this.miniImg?.setVisible(!yes); this.miniG.setVisible(!yes); }
 
   draw(time: number, dt: number, w: World, p: Player): void {
     const u = this.u, f = w.floor, boss = f.bossAwake || w.enemies.some((e) => e.type === 'bandit') ? w.enemies.find((e) => ENEMIES[e.type].boss && (e.bossRoom ? f.bossAwake : true)) : undefined;
     this.exploreT -= dt;
     if (this.exploreT <= 0) { this.exploreT = 0.15; this.explore(w, p); }
+    // getting hit: the edges of the screen go red, the middle stays readable
+    this.hurt = Math.max(0, this.hurt - dt * 2.6);
+    for (let i = 0; i < 6 && this.hurt > 0; i++) u.frame(i * 9, i * 9, W - i * 18, H - i * 18, 0xff2a2a, 10, this.hurt * (0.62 - i * 0.1));
     if (f.coaster) { this.ride(time, w, p); this.bannerNow(dt); return; }
 
     const low = p.hp < p.maxHp * 0.3;
@@ -80,7 +87,7 @@ export class Hud {
     this.shownHp += (p.hp - this.shownHp) * Math.min(1, dt * 5);
     u.rect(18, 16, 296, 30, 0x0b0710, 0.9); u.rect(22, 20, 288, 22, 0x1a1020);
     u.rect(22, 20, 288 * Math.min(1, Math.max(0, this.shownHp / p.maxHp)), 22, 0xffffff, 0.8); u.rect(22, 20, 288 * Math.min(1, Math.max(0, p.hp / p.maxHp)), 22, low ? 0xff3b3b : 0x35d455);
-    u.image(18, 31, 'icon_heart', 2.2); u.text(168, 31, `${Math.ceil(p.hp)} / ${p.maxHp}`, 16, '#ffffff', 0.5, 0.5);
+    u.image(30, 31, 'icon_heart', 2.2); u.text(168, 31, `${Math.ceil(p.hp)} / ${p.maxHp}`, 16, '#ffffff', 0.5, 0.5);
     if (p.chips > this.lastChips) this.chipPop = 1;
     this.lastChips = p.chips; this.chipPop = Math.max(0, this.chipPop - dt * 5);
     const gap = p.chips - this.shownChips; this.shownChips = Math.abs(gap) < 1.5 ? p.chips : this.shownChips + gap * Math.min(1, dt * 10);
@@ -163,7 +170,7 @@ export class Hud {
 
     // ---- the [E] prompt
     const t = !p.menu && !p.picks.length && !p.dead ? interactTarget(w, p) : null;
-    if (t) { const wd = t.label.length * 9.7 + 80; u.rect(640 - wd / 2, H - 146, wd, 34, 0x0b0710, 0.92); u.frame(640 - wd / 2, H - 146, wd, 34, 0x5af0ff, 2); u.text(640, H - 129, `[E] ${t.label}`, 16, '#ffffff', 0.5, 0.5); }
+    if (t) { const wd = t.label.length * 9.7 + 80; u.rect(640 - wd / 2, H - 76, wd, 30, 0x0b0710, 0.94); u.frame(640 - wd / 2, H - 76, wd, 30, 0x5af0ff, 2); u.text(640, H - 61, `[E] ${t.label}`, 16, '#ffffff', 0.5, 0.5); }
 
     this.arrows(time, w, p, !!boss);
     this.bannerNow(dt);
@@ -194,7 +201,7 @@ export class Hud {
     for (const k of w.pickups) if ((k.kind === 'prize' || k.kind === 'gear') && seen(k.x, k.y)) { const [x, y] = at(k.x, k.y); mg.fillStyle(0xff5ad1, 1).fillRect(x - 2.5, y - 2.5, 5, 5); }
     for (const e of w.enemies) if (e.angry && !ENEMIES[e.type].prop) { const [x, y] = at(e.x, e.y); mg.fillStyle(0xff3b3b, 1).fillRect(x - 1.5, y - 1.5, 3, 3); }
     const [x, y] = at(p.x, p.y); mg.fillStyle(0xffffff, 1).fillCircle(x, y, 3.4 + Math.sin(time / 150) * 0.8);
-    this.u.text(x0 + f.w, y0 + f.h * 2 + 8, 'gold = slot machines   red = boss', 10, '#a898c0', 0.5, 0);
+    this.u.text(x0 + f.w, y0 + f.h * 2 + 8, 'gold: slots  red: boss', 10, '#a898c0', 0.5, 0);
   }
 
   /** Arrows at the edge of the screen: the nearest machine you can afford, loot, the boss door, the open elevator. */

@@ -6,7 +6,7 @@ import { TILE } from '../data/balance';
 import { isSafeTile, tileAt, tileAtWorld, tileHeight } from './map';
 import type { Enemy, Floor, Player, World } from './types';
 
-const REACH = 48; // tiles: how far from a player the field is worked out
+const REACH = 140; // tiles: how far from a player the field is worked out (the whole floor)
 const REFRESH = 0.3; // seconds between updates
 
 interface Field { floor: Floor; tx: number; ty: number; at: number; dist: Int16Array }

@@ -201,11 +201,11 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
       }
       if (e.count === 0) { e.count = 1; drips(w, e, 2); }
       const bags = w.enemies.filter((o) => o.type === 'dripbag' && !o.dead).length;
-      if (bags && e.state !== 'morph') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.004 * bags * dt); // topped up by the drip
+      if (bags && e.state !== 'morph') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.003 * bags * dt); // topped up by the drip
       const after = () => { e.atk++; e.cd = e.phase === 2 ? ai.phase2Cooldown : ai.castCooldown; setState(e, 'chase'); };
       if (e.state === 'morph') {
         if (e.stateT >= ai.morphTime) {
-          e.phase = 2; e.cd = 0.8; e.atk = 0; setState(e, 'chase'); drips(w, e, 3);
+          e.phase = 2; e.cd = 0.8; e.atk = 0; setState(e, 'chase'); drips(w, e, 2);
           w.events.push({ type: 'text', x: e.x, y: e.y - 120, text: '...LASER EYES.', color: 0xff3b3b });
           w.events.push({ type: 'shockwave', x: e.x, y: e.y });
         }

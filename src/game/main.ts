@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import fontUrl from '../assets/fonts/anton.woff2?url&inline';
 import { EndScene } from './EndScene';
 import { feedbackOpen, feedbackReady } from './feedback';
 import { GameScene } from './GameScene';
@@ -19,7 +20,14 @@ Phaser.GameObjects.GameObjectFactory.prototype.text = function (this: Phaser.Gam
   return t;
 };
 
-const game = new Phaser.Game({
+/** The big lettering comes with the game (a free font), so it looks the same on every computer. */
+async function boot(): Promise<void> {
+  try {
+    const face = new FontFace('Anton', `url(${fontUrl})`);
+    await Promise.race([face.load(), new Promise((_, no) => setTimeout(no, 1500))]);
+    document.fonts.add(face);
+  } catch { /* the computer's own heavy font will do */ }
+  const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: GAME_W * RES,
@@ -33,4 +41,9 @@ const game = new Phaser.Game({
 });
 
 // handy for automated browser checks
-(window as unknown as Record<string, unknown>).__lls = { game, feedbackReady, feedbackOpen };
+(window as unknown as Record<string, unknown>).__lls = {
+    game, feedbackReady, feedbackOpen,
+    start: (classId: string) => { const m = game.scene; m.stop('End'); m.stop('Title'); m.start('Game', { classId }); },
+  };
+}
+void boot();

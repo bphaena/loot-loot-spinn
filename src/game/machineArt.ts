@@ -196,8 +196,6 @@ const FRONT: Record<MachineKind, (c: C) => void> = {
   },
   wheel: (c) => {
     const g = GLASS.wheel;
-    // the stand
-    c.fillStyle = lin(c, 560, 0, 720, 0, '#5a3210', '#d89a4a', '#5a3210'); c.beginPath(); c.moveTo(600, 560); c.lineTo(680, 560); c.lineTo(740, 606); c.lineTo(540, 606); c.fill();
     c.beginPath(); c.arc(g.x, g.y, g.r + 13, 0, 7); c.lineWidth = 24; c.strokeStyle = lin(c, 0, g.y - g.r, 0, g.y + g.r, '#fff6c0', '#ffc22e', '#8a5208', '#ffd860', '#6a3a04'); c.stroke();
     c.lineWidth = 2; c.strokeStyle = '#3a1c04'; c.beginPath(); c.arc(g.x, g.y, g.r + 1, 0, 7); c.stroke(); c.beginPath(); c.arc(g.x, g.y, g.r + 25, 0, 7); c.stroke();
     deck(c, '#4a1a8a', '#12062a', '#ffd23e');
@@ -228,7 +226,7 @@ export function paintWheel(c: C, size: number, picture: (name: string) => Canvas
     const k = Math.round(R / 7.4);
     c.drawImage(picture(pics[s]), -k / 2, -R + R * 0.07, k, k);
     c.rotate(Math.PI / 2); c.textAlign = 'left'; c.textBaseline = 'middle';
-    c.font = `${Math.round(R * 0.072)}px Impact, "Arial Black", sans-serif`; c.lineWidth = 5; c.strokeStyle = 'rgba(10,4,16,.85)';
+    c.font = `${Math.round(R * 0.072)}px Anton, Impact, sans-serif`; c.lineWidth = 5; c.strokeStyle = 'rgba(10,4,16,.85)';
     const label = WHEEL.labels[s];
     c.strokeText(label, -R * 0.76, 0); c.fillStyle = s === 'skull' ? '#ff3b3b' : '#ffffff'; c.fillText(label, -R * 0.76, 0);
     c.restore();

@@ -1,7 +1,7 @@
 // Shared game-rule helpers: movement against the map, damage, kills, drops, the jackpot meter.
 
 import { CHIP_DENOMS, DEBUFFS, DIFFICULTY, DROPS, ECON, econ, ELITES, JACKPOT, JIMMY, KENNY, KILL_REWARD, LAP, PARRY, PLAYER, SLICK, TILE } from '../data/balance';
-import { ARMOUR, BOSS_GRIT, ENEMIES, hpScale, LEVEL_SCALING } from '../data/enemies';
+import { ARMOUR, BOSS_GRIT, BOSS_GRIT_WALL, ENEMIES, hpScale, LEVEL_SCALING } from '../data/enemies';
 import type { EffectiveStats } from '../data/weapons';
 import { charmStats, charmTier, classBane, damageMult, gunStats, has, offerCharms } from './charms';
 import { rollGear, rollPart, rollTier } from './gear';
@@ -270,7 +270,7 @@ export function hurtEnemy(w: World, e: Enemy, baseDamage: number, by: Player | n
   const jackpot = !!by && !quiet && by.classId === 'kenny' && by.jackpotT > 0; // D14
   const crit = jackpot || (!quiet && rng.chance(PLAYER.baseCritChance + critBonus));
   if (crit) baseDamage *= PLAYER.critMult + critDamage;
-  if (ENEMIES[e.type].boss) baseDamage /= 1 + e.recent / (e.maxHp * BOSS_GRIT);
+  if (ENEMIES[e.type].boss) { const x = e.recent / (e.maxHp * BOSS_GRIT); baseDamage /= (1 + x) * (1 + (x / BOSS_GRIT_WALL) ** 2); }
   const amount = Math.max(1, Math.round(baseDamage * arm));
   e.recent += amount;
   e.hp -= amount;

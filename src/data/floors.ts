@@ -90,12 +90,15 @@ export function themeChoices(index: number, visited: string[]): string[] {
   return [s === 8 ? 'vault' : s === 9 ? 'penthouse' : 'club'];
 }
 
+/** The first floors hit softer: you are still learning the place. */
+const EASE_IN = [0.9, 0.72, 0.78, 0.86];
+
 export function floorDef(index: number, theme: string, endless: { hpGrowth: number; damageGrowth: number }): FloorDef {
   const s = stopOf(index), n = index + 1, th = THEMES[theme];
   const past = Math.max(0, index - (LAP - 1));
   const base = {
     theme, title: `Floor ${n} — ${th.name}`, level: [1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 9][s] + lapOfIndex(index) * 8,
-    hpMult: Math.pow(endless.hpGrowth, past), damageMult: Math.pow(endless.damageGrowth, past),
+    hpMult: Math.pow(endless.hpGrowth, past), damageMult: Math.pow(endless.damageGrowth, past) * (index < 4 ? EASE_IN[index] : 1),
     maxBathrooms: 0, packs: 0, packMin: 3, packMax: 5, sideRooms: 0, extraMachines: 0, partitions: 0, boss: th.boss,
   };
   if (theme === 'rest') return { ...base, kind: 'rest', width: 34, height: 22, objective: 'Nobody will bother you here. Eat, spin, ride the rollercoaster. Elevator when ready' };
