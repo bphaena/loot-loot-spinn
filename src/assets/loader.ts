@@ -18,7 +18,8 @@ export function createAssets(scene: Phaser.Scene): void {
     const ctx = canvas.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     a.draw(ctx);
-    scene.textures.addCanvas(key, canvas);
+    const tex = scene.textures.addCanvas(key, canvas);
+    if (a.smooth) tex?.setFilter(Phaser.Textures.FilterMode.LINEAR);
   }
 }
 
