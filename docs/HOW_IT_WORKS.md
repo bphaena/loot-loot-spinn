@@ -372,18 +372,20 @@ It is a side game for now: it only moves chips. It is not yet connected to floor
 
 ## 14. Art and sound
 
-The look is **neon Vegas at night**. There are no image or audio files in the game: everything is made by code when the game starts. The only things brought in from outside are two free, open-licence fonts bundled with the game: Bungee (titles and big numbers) and Chakra Petch (everything else).
+The look is **bright toy-town Vegas**: light, saturated floors, circus-striped walls and thick dark outlines round everyone and everything. There are no image or audio files in the game: everything is made by code when the game starts. The only things brought in from outside are two free, open-licence fonts bundled with the game: Bungee (titles and big numbers) and Chakra Petch (everything else).
 
 **Pictures** are pixel art at 32 pixels to a floor tile (twice the detail of v6 and earlier). Each is painted onto a small canvas, then shown with hard edges. Glows and shadows are the exception: they are smooth. The painters live in `src/assets/`:
 
-- `paint.ts`: the shared paintbox (shading, outlines, pixel lettering, card suits). Light always comes from the top left; light leans warm and shadow leans purple.
+- `paint.ts`: the shared paintbox (shading, outlines, pixel lettering, card suits). Light always comes from the top left; shadows lean violet rather than grey, so colours stay bright.
 - `people.ts`: one "person painter" that takes a description (skin, hair, hat, outfit, and extras such as a walker, tray or cigar). Characters are 48 x 60 pixels with five frames: standing and a four-step walk. The three playable characters also have a back view, used when you aim up the screen. A new enemy look is one line in `LOOKS` in the manifest.
 - `items.ts`: guns, chips, shots, pickups, effects and the crosshair. **Every gun is drawn separately for each rarity**, with its own finish: gold and Heavenly shine, Prismatic is rainbow, Dark Matter is black with a purple edge, Chippy is made of little poker chips.
-- `scenery.ts`: carpets, floors, walls, tables, machines, signs, the city and the skyline.
+- `scenery.ts`: carpets, floors, walls, tables, machines, signs and the title screen skyline.
 
-**Floors** (`src/game/floorArt.ts`) are painted in one go when you arrive: ground, walls, gold trim, wall lamps, paintings, neon signs, shadows, then light. The whole floor is darkened and every lamp, machine, table and doorway adds its own pool of light. Characters and shots are never darkened. The carpet and wallpaper change from floor to floor (burgundy, teal, violet, emerald, then round again) and each boss room has its own floor. Past the edge of the building you see the city far below.
+**Floors** (`src/game/floorArt.ts`) are painted in one go when you arrive: ground, walls, gold trim, wall lamps, paintings, signs and crisp shadows. Nothing is darkened. The floor and wall colours change from floor to floor (turquoise with red walls, peach with blue, lilac with orange, lime with pink, then round again) and each boss room has its own floor. The two shades in each floor are kept close together so it does not flicker as you run. Past the edge of the building there is one flat violet, the same as the wall tops. **Nothing out there may move or have a pattern:** a sliding city there made the owner motion sick.
 
-**Easy to read in a fight:** all shots are drawn on top of everything, and enemy shots glow red or purple while yours glow gold. Tall machines, tables and pillars go see-through when you stand behind them. Being hit flashes red round the edges of the screen, not over all of it.
+**The intro** (`src/game/TitleScene.ts`): LOOT, LOOT and SPINN drop in one at a time with chips flying, SPINN does a spin, then the characters slide up. It takes about 3 seconds, and a click or any key hurries it along.
+
+**Easy to read in a fight:** all shots are drawn on top of everything, and nearly everything thrown at you has a white edge inside a dark outline, so it shows up on any floor colour. Tall machines, tables and pillars go see-through when you stand behind them. Being hit flashes red round the edges of the screen, not over all of it. The screen shake is half as strong as in v6.
 
 **Effects:** muzzle flash and gun kick, hit sparks, smoke, blast rings, beaten enemies tumbling away, and chips flying up on a jackpot or a boss kill. All of it is only for show and changes no rules.
 

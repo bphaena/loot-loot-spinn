@@ -1,6 +1,7 @@
 // A tiny "draw it again every frame" helper for HUD text, bars, icons and buttons.
 
 import Phaser from 'phaser';
+import { INK } from '../assets/paint';
 
 /** Call first thing in every scene: makes the scene draw in 1280 x 720 units on the bigger picture. */
 export function fitCamera(scene: Phaser.Scene, res: number): void {
@@ -37,11 +38,11 @@ export class Ui {
   text(x: number, y: number, s: string, size = 16, color = '#ffffff', ox = 0, oy = 0, alpha = 1, font = FONT): Phaser.GameObjects.Text {
     let t = this.texts[this.nt++];
     if (!t) {
-      t = this.scene.add.text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', stroke: '#0b0710', strokeThickness: 4 }).setDepth(this.depth + 1).setScrollFactor(this.scroll);
+      t = this.scene.add.text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', stroke: INK, strokeThickness: 4 }).setDepth(this.depth + 1).setScrollFactor(this.scroll);
       this.texts.push(t);
     }
     const style = size + color + font;
-    if (t.getData('s') !== style) { t.setFontFamily(font).setFontSize(size).setColor(color).setStroke('#0b0612', size > 30 ? 8 : 4).setData('s', style); }
+    if (t.getData('s') !== style) { t.setFontFamily(font).setFontSize(size).setColor(color).setStroke(INK, size > 30 ? 10 : size > 15 ? 5 : 4).setData('s', style); }
     if (t.text !== s) t.setText(s);
     return t.setPosition(Math.round(x), Math.round(y)).setOrigin(ox, oy).setAlpha(alpha).setVisible(true);
   }
@@ -62,27 +63,29 @@ export class Ui {
   frame(x: number, y: number, w: number, h: number, color: number, thick = 2, alpha = 1): void {
     this.g.lineStyle(thick, color, alpha).strokeRect(x, y, w, h);
   }
-  bar(x: number, y: number, w: number, h: number, frac: number, color: number, back = 0x1c1030): void {
+  bar(x: number, y: number, w: number, h: number, frac: number, color: number, back = 0x2a1494): void {
     const g = this.g, k = Math.max(0, Math.min(1, frac)) * w, r = Math.min(h / 2, 5);
-    g.fillStyle(0x0a0514, 0.95).fillRoundedRect(x - 2, y - 2, w + 4, h + 4, r + 2);
+    if (h >= 10) g.fillStyle(0xffffff, 1).fillRoundedRect(x - 4, y - 4, w + 8, h + 8, r + 4);
+    g.fillStyle(0x1e0a5a, 1).fillRoundedRect(x - 2, y - 2, w + 4, h + 4, r + 2);
     g.fillStyle(back, 1).fillRoundedRect(x, y, w, h, r);
     if (k < 1) return;
     g.fillStyle(color, 1).fillRoundedRect(x, y, k, h, Math.min(r, k / 2));
     // a shine along the top and a shadow along the bottom
-    if (h >= 6 && k > 6) { g.fillStyle(0xffffff, 0.32).fillRect(x + 3, y + 1, k - 6, Math.max(1, h * 0.28)); g.fillStyle(0x14002a, 0.22).fillRect(x + 3, y + h * 0.68, k - 6, h * 0.3); }
+    if (h >= 6 && k > 6) { g.fillStyle(0xffffff, 0.45).fillRect(x + 3, y + 1, k - 6, Math.max(1, h * 0.28)); g.fillStyle(0x6a14b8, 0.2).fillRect(x + 3, y + h * 0.68, k - 6, h * 0.3); }
   }
-  /** A dark see-through plate that keeps text readable over the busy floor. */
-  plate(x: number, y: number, w: number, h: number, edge = 0x6a4a9a, alpha = 0.66): void {
-    this.g.fillStyle(0x0c0618, alpha).fillRoundedRect(x, y, w, h, 10).lineStyle(1.5, edge, 0.55).strokeRoundedRect(x, y, w, h, 10);
+  /** A solid bright plate behind the numbers, like a sticker. */
+  plate(x: number, y: number, w: number, h: number, edge = 0xffffff, alpha = 0.94): void {
+    this.g.fillStyle(0x1e0a5a, 1).fillRoundedRect(x - 2, y - 1, w + 4, h + 5, 13);
+    this.g.fillStyle(0x1f5af0, alpha).fillRoundedRect(x, y, w, h, 11).lineStyle(3, edge, 1).strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 10);
   }
-  panel(x: number, y: number, w: number, h: number, border = 0xffd23e): void {
+  panel(x: number, y: number, w: number, h: number, border = 0xffd21a): void {
     const g = this.g;
-    g.fillStyle(0x000000, 0.4).fillRoundedRect(x + 5, y + 8, w, h, 14);
-    g.fillStyle(0x170c2a, 0.97).fillRoundedRect(x, y, w, h, 14);
-    g.fillGradientStyle(border, border, 0x170c2a, 0x170c2a, 0.16, 0.16, 0, 0).fillRect(x + 6, y + 6, w - 12, Math.min(90, h - 12));
-    g.lineStyle(7, border, 0.18).strokeRoundedRect(x, y, w, h, 14);
-    g.lineStyle(3, border, 1).strokeRoundedRect(x, y, w, h, 14);
-    g.lineStyle(1, border, 0.35).strokeRoundedRect(x + 6, y + 6, w - 12, h - 12, 9);
+    g.fillStyle(0x1e0a5a, 0.45).fillRoundedRect(x + 2, y + 10, w, h, 18);
+    g.fillStyle(0x1e0a5a, 1).fillRoundedRect(x - 6, y - 6, w + 12, h + 12, 20);
+    g.fillStyle(border, 1).fillRoundedRect(x - 4, y - 4, w + 8, h + 8, 18);
+    g.fillStyle(0xffffff, 1).fillRoundedRect(x + 2, y + 2, w - 4, h - 4, 13);
+    g.fillStyle(0x1f5af0, 1).fillRoundedRect(x + 5, y + 5, w - 10, h - 10, 11);
+    g.fillStyle(0x3f7dff, 1).fillRoundedRect(x + 9, y + 9, w - 18, Math.min(36, h - 18), 8);
   }
   /** Chasing light bulbs round the edge of a box, like a casino sign. */
   bulbs(x: number, y: number, w: number, h: number, time: number, gap = 22): void {
@@ -90,19 +93,19 @@ export class Ui {
     for (let i = 0; i < total; i++) {
       const [bx, by] = i < nx ? [x + (i * w) / nx, y] : i < nx + ny ? [x + w, y + ((i - nx) * h) / ny] : i < 2 * nx + ny ? [x + w - ((i - nx - ny) * w) / nx, y + h] : [x, y + h - ((i - 2 * nx - ny) * h) / ny];
       const on = (i + step) % 3 === 0;
-      if (on) this.g.fillStyle(0xffc83e, 0.3).fillCircle(bx, by, 7);
-      this.g.fillStyle(on ? 0xfffbe0 : 0xa8641e, 1).fillCircle(bx, by, 3);
+      if (on) this.g.fillStyle(0xffffff, 0.5).fillCircle(bx, by, 7);
+      this.g.fillStyle(0x1e0a5a, 1).fillCircle(bx, by, 5).fillStyle(on ? 0xffffff : 0xff3cb4, 1).fillCircle(bx, by, 3.5);
     }
   }
   /** Draws a button and returns true on the frame it is clicked. */
   button(x: number, y: number, w: number, h: number, label: string, enabled = true, color = 0xffd23e): boolean {
     const over = this.mx >= x && this.mx <= x + w && this.my >= y && this.my <= y + h, g = this.g, r = Math.min(10, h / 3), hot = enabled && over;
-    g.fillStyle(0x08040f, 1).fillRoundedRect(x, y + 4, w, h, r);
-    g.fillStyle(enabled ? (hot ? 0x5a3a8a : 0x33204e) : 0x1c1428, 1).fillRoundedRect(x, y, w, h, r);
-    if (enabled) g.fillStyle(0xffffff, hot ? 0.16 : 0.08).fillRoundedRect(x + 3, y + 3, w - 6, h * 0.42, r - 2);
-    if (hot) g.lineStyle(7, color, 0.25).strokeRoundedRect(x, y, w, h, r);
-    g.lineStyle(2.5, enabled ? color : 0x4a4a5a, 1).strokeRoundedRect(x, y, w, h, r);
-    this.text(x + w / 2, y + h / 2, label, 17, enabled ? '#ffffff' : '#777788', 0.5, 0.5);
+    g.fillStyle(0x1e0a5a, 1).fillRoundedRect(x - 3, y - 3, w + 6, h + 11, r + 3);
+    g.fillStyle(enabled ? Phaser.Display.Color.IntegerToColor(color).darken(28).color : 0x6a5ac0, 1).fillRoundedRect(x, y + 5, w, h, r);
+    g.fillStyle(enabled ? color : 0x8a7ae0, 1).fillRoundedRect(x, y, w, h, r);
+    if (enabled) g.fillStyle(0xffffff, hot ? 0.5 : 0.28).fillRoundedRect(x + 4, y + 3, w - 8, h * 0.36, r - 3);
+    if (hot) g.lineStyle(4, 0xffffff, 1).strokeRoundedRect(x, y, w, h, r);
+    this.text(x + w / 2, y + h / 2, label, 17, enabled ? '#ffffff' : '#c8bcff', 0.5, 0.5);
     return enabled && over && this.click;
   }
 }

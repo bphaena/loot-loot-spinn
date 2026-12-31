@@ -35,31 +35,31 @@ const soft = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void)
 
 // How each character looks. Readable at a glance: every type has its own silhouette + colours.
 export const LOOKS: Record<string, Look> = {
-  kenny: { skin: '#f4c8a0', hair: '#7a4420', hairStyle: 'short', hat: 'visor', outfit: 'jacket', top: '#e0283a', shirt: '#fff4e8', pants: '#3a3a68', shoes: '#f4f0ff', extra: ['chain'] },
-  slick: { skin: '#c08a5a', hair: '#2a2438', hairStyle: 'slick', outfit: 'jacket', top: '#2e4ab8', shirt: '#f4f4ff', tie: '#e0283a', pants: '#25306e', shoes: '#4a3020', extra: ['shades'] },
-  jimmy: { skin: '#ecd8c0', hair: '#c8e03a', hairStyle: 'messy', outfit: 'hoodie', top: '#3aa85a', pants: '#6a5a8a', shoes: '#ff7a3a', extra: ['rednose', 'bags', 'stubble'] },
-  croupier: { skin: '#e0a878', hair: '#5a2a1a', hairStyle: 'ponytail', outfit: 'vest', top: '#b8202e', shirt: '#fff8f0', pants: '#2a2438', shoes: '#1a1424', extra: ['bowtie'] },
-  old: { skin: '#f0ccb0', hair: '#e4e4f4', hairStyle: 'curls', outfit: 'cardigan', top: '#a874d8', shirt: '#ffe8f0', pants: '#8a7868', shoes: '#f4f4ff', extra: ['walker', 'glasses'], hunch: true },
-  drunk: { skin: '#f0b090', hair: '#5a3a20', hairStyle: 'messy', outfit: 'jacket', top: '#8ab8a8', shirt: '#fff4d8', tie: '#e08a2a', pants: '#6a6248', shoes: '#5a3418', extra: ['bottle', 'rednose', 'stubble'] },
-  bachelor: { skin: '#f4c8a0', hair: '#4a2a14', hairStyle: 'short', hat: 'partyhat', outfit: 'aloha', top: '#18b4c8', pants: '#f0e0c0', shoes: '#f4f4ff', extra: ['lei'] },
-  groom: { skin: '#f4c8a0', hair: '#3a2014', hairStyle: 'short', hat: 'tophat', outfit: 'jacket', top: '#3a3050', shirt: '#ffffff', pants: '#2c2440', shoes: '#1c1628', extra: ['bowtie', 'flower', 'champagne'] },
-  security: { skin: '#a86c44', hair: '#2a1a14', hairStyle: 'bald', outfit: 'jacket', top: '#34304a', shirt: '#f4f4ff', tie: '#1a1624', pants: '#28243a', shoes: '#14101c', extra: ['shades', 'earpiece', 'baton'], wide: true },
-  dealer: { skin: '#dca880', hair: '#2a2030', hairStyle: 'slick', hat: 'visor', outfit: 'vest', top: '#4a2a78', shirt: '#fff8f0', pants: '#2a2438', shoes: '#14101c', extra: ['bowtie', 'cards', 'moustache'] },
-  waitress: { skin: '#f4c8a0', hair: '#e0502e', hairStyle: 'ponytail', outfit: 'dress', top: '#f04ab8', pants: '#3a1a3a', shoes: '#e0283a', extra: ['tray'] },
-  highroller: { skin: '#e8b898', hair: '#e4e4f0', hairStyle: 'slick', hat: 'stetson', outfit: 'jacket', top: '#f8f0e4', shirt: '#c02a78', pants: '#e8dcc8', shoes: '#c88a20', extra: ['chain', 'shades', 'cigar'], wide: true },
-  speeddealer: { skin: '#fce8dc', hair: '#f8f8ff', hairStyle: 'wild', outfit: 'vest', top: '#e0202e', shirt: '#ffffff', pants: '#2a2438', shoes: '#ffffff', extra: ['bowtie', 'rednose', 'manic', 'cards'] },
-  bigpharma: { skin: '#e8ccb8', hair: '#7af04a', hairStyle: 'slick', outfit: 'coat', top: '#eef4ff', shirt: '#8ad0ff', tie: '#e0283a', pants: '#9a9ac8', shoes: '#f4f4ff', extra: ['goggles', 'clipboard'], wide: true },
-  pitboss: { skin: '#dca480', hair: '#2a2030', hairStyle: 'slick', outfit: 'jacket', top: '#6e6a92', shirt: '#fff8f0', tie: '#c81e2e', pants: '#4a4668', shoes: '#1a1424', extra: ['pinstripe', 'moustache', 'cigar', 'flower'], wide: true },
+  kenny: { skin: '#f4c8a0', hair: '#7a4420', hairStyle: 'short', hat: 'visor', outfit: 'jacket', top: '#ff3045', shirt: '#ffffff', pants: '#2f6bff', shoes: '#f4f0ff', extra: ['chain'] },
+  slick: { skin: '#c08a5a', hair: '#3a2a78', hairStyle: 'slick', outfit: 'jacket', top: '#2a6bff', shirt: '#f4f4ff', tie: '#ff3045', pants: '#2348c8', shoes: '#4a3020', extra: ['shades'] },
+  jimmy: { skin: '#ecd8c0', hair: '#d8ff2a', hairStyle: 'messy', outfit: 'hoodie', top: '#18c85a', pants: '#8a4cff', shoes: '#ff7a1a', extra: ['rednose', 'bags', 'stubble'] },
+  croupier: { skin: '#e0a878', hair: '#5a2a1a', hairStyle: 'ponytail', outfit: 'vest', top: '#ff2a55', shirt: '#ffffff', pants: '#3a2a98', shoes: '#1a1424', extra: ['bowtie'] },
+  old: { skin: '#f0ccb0', hair: '#e4e4f4', hairStyle: 'curls', outfit: 'cardigan', top: '#b45cff', shirt: '#ffd0ec', pants: '#5a9aff', shoes: '#f4f4ff', extra: ['walker', 'glasses'], hunch: true },
+  drunk: { skin: '#f0b090', hair: '#5a3a20', hairStyle: 'messy', outfit: 'jacket', top: '#2fd8b0', shirt: '#fff4d8', tie: '#ff8a1a', pants: '#c87a2a', shoes: '#7a3a18', extra: ['bottle', 'rednose', 'stubble'] },
+  bachelor: { skin: '#f4c8a0', hair: '#4a2a14', hairStyle: 'short', hat: 'partyhat', outfit: 'aloha', top: '#10c8f0', pants: '#ffe08a', shoes: '#f4f4ff', extra: ['lei'] },
+  groom: { skin: '#f4c8a0', hair: '#3a2014', hairStyle: 'short', hat: 'tophat', outfit: 'jacket', top: '#4038a8', shirt: '#ffffff', pants: '#342c90', shoes: '#241c70', extra: ['bowtie', 'flower', 'champagne'] },
+  security: { skin: '#a86c44', hair: '#2a1a14', hairStyle: 'bald', outfit: 'jacket', top: '#3c46b0', shirt: '#ffffff', tie: '#ffd21a', pants: '#303890', shoes: '#241c60', extra: ['shades', 'earpiece', 'baton'], wide: true },
+  dealer: { skin: '#dca880', hair: '#2a2030', hairStyle: 'slick', hat: 'visor', outfit: 'vest', top: '#8a2cff', shirt: '#ffffff', pants: '#3a2a98', shoes: '#241c60', extra: ['bowtie', 'cards', 'moustache'] },
+  waitress: { skin: '#f4c8a0', hair: '#ff5a1a', hairStyle: 'ponytail', outfit: 'dress', top: '#ff3cb4', pants: '#3a1a3a', shoes: '#e0283a', extra: ['tray'] },
+  highroller: { skin: '#e8b898', hair: '#e4e4f0', hairStyle: 'slick', hat: 'stetson', outfit: 'jacket', top: '#ffffff', shirt: '#ff2a8a', pants: '#fff0c8', shoes: '#ffb01a', extra: ['chain', 'shades', 'cigar'], wide: true },
+  speeddealer: { skin: '#fce8dc', hair: '#f8f8ff', hairStyle: 'wild', outfit: 'vest', top: '#ff2030', shirt: '#ffffff', pants: '#3a2a98', shoes: '#ffffff', extra: ['bowtie', 'rednose', 'manic', 'cards'] },
+  bigpharma: { skin: '#e8ccb8', hair: '#6aff2a', hairStyle: 'slick', outfit: 'coat', top: '#eef4ff', shirt: '#8ad0ff', tie: '#e0283a', pants: '#5ac8ff', shoes: '#f4f4ff', extra: ['goggles', 'clipboard'], wide: true },
+  pitboss: { skin: '#dca480', hair: '#2a2030', hairStyle: 'slick', outfit: 'jacket', top: '#8a4cf0', shirt: '#ffffff', tie: '#ff2a3a', pants: '#6a34d0', shoes: '#2a1c70', extra: ['pinstripe', 'moustache', 'cigar', 'flower'], wide: true },
 };
 
 /** How many carpet and wallpaper sets there are ('*' in a theme's picture names is replaced by the set number). */
 export const CARPET_COUNT = 4;
 // The carpet and wallpaper change as you climb.
-const CARPETS: (S.CarpetColours & { wall: string; wallPattern: string })[] = [
-  { base: '#5a1a34', dark: '#3a0e26', line: '#a8702a', motif: '#7e2a3e', accent: '#d8983a', wall: '#5a2a78', wallPattern: '#7a42a0' }, // burgundy and gold
-  { base: '#1c3e5a', dark: '#102440', line: '#2e9098', motif: '#2c5e80', accent: '#5ac8c0', wall: '#7a2648', wallPattern: '#a83c62' }, // teal
-  { base: '#40226a', dark: '#281448', line: '#a04aa8', motif: '#5c3490', accent: '#e07ad0', wall: '#1e4a6a', wallPattern: '#2e6c90' }, // violet
-  { base: '#1e4a38', dark: '#102e26', line: '#8a8430', motif: '#2e6a4c', accent: '#c8b84a', wall: '#6a3420', wallPattern: '#8e4c2e' }, // emerald
+const CARPETS: { floor: S.FloorColours; wall: string; stripe: string }[] = [
+  { floor: { a: '#45d3cd', b: '#58ddd6', mark: '#7ae8e0' }, wall: '#ff4a5e', stripe: '#fff4e0' }, // turquoise floor, red and cream walls
+  { floor: { a: '#ffb08a', b: '#ffbd9a', mark: '#ffd0b4' }, wall: '#2a8cff', stripe: '#ffffff' }, // peach floor, blue and white walls
+  { floor: { a: '#b9a0ff', b: '#c5afff', mark: '#d6c6ff' }, wall: '#ff9a1a', stripe: '#fff0b0' }, // lilac floor, orange and cream walls
+  { floor: { a: '#8fdf62', b: '#9ee774', mark: '#b6f090' }, wall: '#ff4ab0', stripe: '#ffffff' }, // lime floor, pink and white walls
 ];
 
 function build(): Record<string, ImageAsset> {
@@ -72,7 +72,7 @@ function build(): Record<string, ImageAsset> {
     floor_speeddealer: gen(128, 128, S.speedFloor),
     floor_bigpharma: gen(128, 128, S.labFloor),
     floor_pitboss: gen(128, 128, S.pitFloor),
-    floor_bath: gen(64, 64, S.bathFloor),
+    floor_bath: gen(128, 128, S.bathFloor),
     floor_wrap: gen(32, 32, S.wrapDoor),
     wall_top: gen(64, 64, S.wallTop),
     // hung on the walls
@@ -100,18 +100,17 @@ function build(): Record<string, ImageAsset> {
     table_banquet: gen(66, 50, S.tableBanquet),
     table_lounge: gen(66, 46, S.tableLounge),
     // backdrops
-    bg_city: gen(256, 256, S.city),
     bg_skyline: gen(640, 200, S.skyline),
-    proj_bullet: gen(13, 6, I.bullet),
-    proj_coin: gen(15, 15, I.coin),
-    proj_dice: gen(19, 19, I.dice),
-    proj_champagne: gen(13, 13, I.champagne),
-    proj_reflect: gen(21, 21, I.reflectOrb),
-    proj_card: gen(15, 19, I.card),
-    proj_cork: gen(17, 17, I.cork),
-    proj_pill: gen(20, 12, I.pill),
-    proj_curse: gen(23, 23, I.curse),
-    proj_enemychip: gen(20, 20, I.enemyChip),
+    proj_bullet: gen(17, 10, I.bullet),
+    proj_coin: gen(19, 19, I.coin),
+    proj_dice: gen(23, 23, I.dice),
+    proj_champagne: gen(17, 17, I.champagne),
+    proj_reflect: gen(25, 25, I.reflectOrb),
+    proj_card: gen(19, 23, I.card),
+    proj_cork: gen(21, 21, I.cork),
+    proj_pill: gen(24, 16, I.pill),
+    proj_curse: gen(27, 27, I.curse),
+    proj_enemychip: gen(24, 24, I.enemyChip),
     proj_shell: gen(20, 20, I.shell),
     proj_rail: gen(34, 11, I.rail),
     proj_pcard: gen(17, 13, I.playerCard),
@@ -121,18 +120,17 @@ function build(): Record<string, ImageAsset> {
     fx_glow: soft(64, 64, I.glow),
     fx_smoke: soft(48, 48, I.smoke),
     fx_ring: soft(128, 128, I.ring),
-    fx_vignette: soft(256, 144, I.vignette),
     fx_edge: soft(256, 144, I.edge),
     fx_muzzle: gen(36, 30, I.muzzle),
     fx_spark: gen(13, 13, I.spark),
     fx_pixel: gen(2, 2, I.pixel),
   };
   CARPETS.forEach((p, i) => {
-    m[`floor_carpet_${i}`] = gen(128, 128, S.carpet(p));
-    m[`wall_face_${i}`] = gen(64, 32, S.wallFace(p.wall, p.wallPattern, '#6a3a24'));
+    m[`floor_carpet_${i}`] = gen(256, 256, S.carpet(p.floor));
+    m[`wall_face_${i}`] = gen(64, 32, S.wallFace(p.wall, p.stripe));
   });
-  m.wall_face_club = gen(64, 32, S.wallFace('#4a1470', '#ff5ad1', '#2a1a52', '#ffd23e'));
-  m.wall_face_boss = gen(64, 32, S.wallFace('#4a0e24', '#8a2a3e', '#2a1626', '#e8b030'));
+  m.wall_face_club = gen(64, 32, S.wallFace('#ff3cb4', '#ffe14a'));
+  m.wall_face_boss = gen(64, 32, S.wallFace('#ffc21a', '#ff3045'));
   for (let k = 0; k < 4; k++) { m[`table_${k}`] = gen(66, 46, S.table(k)); for (let f = 0; f < 2; f++) m[`prop_slotDecor_${k}_${f}`] = gen(34, 58, S.slotDecor(k, f)); }
   for (const [id, look] of Object.entries(LOOKS)) for (let f = 0; f < PERSON_FRAMES; f++) {
     m[`char_${id}_${f}`] = gen(PERSON_W, PERSON_H, person(look, f));

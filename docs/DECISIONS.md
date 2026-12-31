@@ -145,10 +145,14 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - Game rules run at a fixed 60 steps per second, separately from drawing, with a seeded random generator.
 
 ## Art pass (owner asked: "make it look way better")
-- Style: neon Vegas at night, still pixel art, at double the old detail. Nothing about the rules, sizes or hit areas changed.
+- First try was neon Vegas at night. The owner called it a fail: wrong direction, lost the intro, and the moving city past the map edge caused motion sickness. Replaced by the bright look below. Still pixel art at double the old detail; no rules, sizes or hit areas changed.
 - Lettering: two free open-licence fonts (Bungee, Chakra Petch) bundled with the game instead of the computer's Courier and Impact, so it looks the same on every computer.
 - Guns are drawn per rarity instead of tinting one grey picture, so rare guns look special.
 - The High Roller's thrown chips are now hot pink. They were black, which vanished on dark carpet, and could pass for chips to pick up.
 - Being hit used to flash the whole screen red, which hid the shots coming at you. Now only the edges flash.
 - The High Roller got a white cowboy hat and the blackjack tables got a dealer (just for show).
-- Chips and cards lying on the carpet are decoration: small, faded and grey so they are not mistaken for pickups.
+- Bright look (owner: "it should be bright colors"): light saturated floors, striped walls, thick outlines, solid blue menus. No darkness, glow or vignette laid over the picture.
+- "The little intro bit" was read as the old title screen: big stacked LOOT / LOOT / SPINN with falling chips. It is back, as a proper 3-second intro.
+- Outside the map is one flat colour that never moves. Do not put a picture or pattern there again.
+- Screen shake was halved everywhere, because the owner gets motion sick.
+- Loose chips and cards on the floor were removed: on bright floors they looked like pickups.
