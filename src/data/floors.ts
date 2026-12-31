@@ -66,15 +66,15 @@ export interface FloorDef {
 // Boss room interior sizes in tiles (the screen shows about 27 x 15).
 export const BOSS_ROOM = { doorWidth: 3 };
 export const BOSS_ROOMS: Record<string, { width: number; height: number }> = {
-  groom: { width: 24, height: 16 },
-  clawdia: { width: 26, height: 17 },
-  deeptissue: { width: 28, height: 18 },
-  anita: { width: 28, height: 17 },
-  speeddealer: { width: 28, height: 18 },
-  bigpharma: { width: 28, height: 18 },
-  vanisho: { width: 28, height: 18 },
-  pitboss: { width: 28, height: 18 },
-  bigcasino: { width: 30, height: 20 },
+  groom: { width: 34, height: 22 },
+  clawdia: { width: 36, height: 24 },
+  deeptissue: { width: 38, height: 25 },
+  anita: { width: 38, height: 24 },
+  speeddealer: { width: 38, height: 24 },
+  bigpharma: { width: 38, height: 25 },
+  vanisho: { width: 38, height: 25 },
+  pitboss: { width: 40, height: 26 },
+  bigcasino: { width: 42, height: 28 },
 };
 
 export const lapOfIndex = (index: number) => Math.floor(index / LAP);
@@ -90,26 +90,26 @@ export function themeChoices(index: number, visited: string[]): string[] {
   return [s === 8 ? 'vault' : s === 9 ? 'penthouse' : 'club'];
 }
 
-/** The first floors hit softer: you are still learning the place. */
-const EASE_IN = [0.7, 0.55, 0.62, 0.75];
+/** The first three floors hit softer, so a new player gets far enough to learn something. */
+const EASE_IN = [0.56, 0.7, 0.85];
 
 export function floorDef(index: number, theme: string, endless: { hpGrowth: number; damageGrowth: number }): FloorDef {
   const s = stopOf(index), n = index + 1, th = THEMES[theme];
   const past = Math.max(0, index - (LAP - 1));
   const base = {
     theme, title: `Floor ${n} — ${th.name}`, level: [1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 9][s] + lapOfIndex(index) * 8,
-    hpMult: Math.pow(endless.hpGrowth, past), damageMult: Math.pow(endless.damageGrowth, past) * (index < 4 ? EASE_IN[index] : 1),
+    hpMult: Math.pow(endless.hpGrowth, past), damageMult: Math.pow(endless.damageGrowth, past) * (EASE_IN[index] ?? 1),
     maxBathrooms: 0, packs: 0, packMin: 3, packMax: 5, sideRooms: 0, extraMachines: 0, partitions: 0, boss: th.boss,
   };
-  if (theme === 'rest') return { ...base, kind: 'rest', width: 34, height: 22, objective: 'Nobody will bother you here. Eat, spin, ride the rollercoaster. Elevator when ready' };
-  if (theme === 'club') return { ...base, kind: 'club', title: n === LAP ? 'The Roof — The Ballers Club' : `Floor ${n} — The Ballers Club`, width: 36, height: 22, objective: 'It is all yours. CASH OUT at the top, or keep climbing' };
-  if (theme === 'penthouse') return { ...base, kind: 'penthouse', width: 44, height: 46, objective: 'One last spin. Then go get him' };
+  if (theme === 'rest') return { ...base, kind: 'rest', width: 48, height: 31, objective: 'Nobody will bother you here. Eat, spin, ride the rollercoaster. Elevator when ready' };
+  if (theme === 'club') return { ...base, kind: 'club', title: n === LAP ? 'The Roof — The Ballers Club' : `Floor ${n} — The Ballers Club`, width: 50, height: 31, objective: 'It is all yours. CASH OUT at the top, or keep climbing' };
+  if (theme === 'penthouse') return { ...base, kind: 'penthouse', width: 62, height: 62, objective: 'One last spin. Then go get him' };
   if (theme === 'coaster') return { ...base, kind: 'coaster', title: th.name, width: 250, height: 28, objective: 'Shoot everything that is not somebody\'s grandma' };
-  const size: [number, number] = s === 0 ? [70, 46] : s <= 3 ? [78, 52] : s <= 7 ? [84, 56] : [86, 56];
-  const packs = s === 0 ? 6 : 6 + s;
+  const size: [number, number] = s === 0 ? [96, 64] : s <= 3 ? [110, 74] : s <= 7 ? [118, 80] : [122, 80];
+  const packs = s === 0 ? 10 : 11 + s;
   return {
     ...base, kind: 'fight', width: size[0], height: size[1], objective: 'Find the BOSS ROOM and clear it to unlock the elevator',
-    maxBathrooms: 2, packs, packMin: 3, packMax: s === 0 ? 4 : s <= 3 ? 5 : 6,
-    sideRooms: s === 0 ? 1 : 2, extraMachines: s === 0 ? 1 : 2, partitions: Math.round((size[0] * size[1]) / 300),
+    maxBathrooms: 2, packs, packMin: 4, packMax: s === 0 ? 6 : s <= 3 ? 6 : 7,
+    sideRooms: s === 0 ? 1 : 2, extraMachines: s === 0 ? 2 : 4, partitions: Math.round((size[0] * size[1]) / 260),
   };
 }

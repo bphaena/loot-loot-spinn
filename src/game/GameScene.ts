@@ -44,6 +44,7 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud; private hudUi!: Ui; private menuUi!: Ui; private talkUi!: Ui; private pauseUi!: Ui;
   private view!: WorldView; private slots!: MachineView; private talk!: Dialog;
   private pickAge = 0; private pickSeen: unknown = null;
+  private holdT = 0;
   private barkT = 4; private hintT = 1;
   private classId = 'kenny';
 
@@ -64,12 +65,12 @@ export class GameScene extends Phaser.Scene {
     this.talk = new Dialog(this);
     save.runs++; store();
 
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,F,G') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,F,G,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.keyboard!.addCapture('TAB,SPACE,UP,DOWN');
     this.input.mouse?.disableContextMenu();
     // one-shot key presses (listening to the key event itself means even a very quick tap is never missed)
     const names: Record<string, string> = { ONE: '1', TWO: '2', THREE: '3', FOUR: '4', FIVE: '5', SIX: '6', LEFT: 'A', RIGHT: 'D' };
-    for (const key of 'SPACE,SHIFT,R,E,Q,C,F,H,A,D,LEFT,RIGHT,ONE,TWO,THREE,FOUR,FIVE,SIX,ESC,P,TAB,M'.split(',')) {
+    for (const key of 'SPACE,SHIFT,R,E,Q,C,F,H,B,A,D,LEFT,RIGHT,ONE,TWO,THREE,FOUR,FIVE,SIX,ESC,P,TAB,M'.split(',')) {
       this.input.keyboard!.on(`keydown-${key}`, (ev: KeyboardEvent) => { if (!ev.repeat) this.key(names[key] ?? key); });
     }
     const blur = () => { if (this.world?.status === 'playing' && !this.ended && !this.me.menu) this.paused = true; };
@@ -148,6 +149,9 @@ export class GameScene extends Phaser.Scene {
     if (this.slots.isOpen) {
       const shown = prop ?? w.floor.props.find((q) => q.id === this.slots.propId);
       if (shown?.machine) this.actions.push(...this.slots.update(time, this.paused ? 0 : dt, w, p, shown, { mx: mouse.mx, my: mouse.my, click: mouse.click && !choosing && !this.paused }));
+      // F held down: again, again, again
+      this.holdT = this.keys.F.isDown || this.keys.SPACE.isDown ? this.holdT + dt : 0;
+      if (this.holdT > 0.35 && !this.paused && !choosing && prop?.machine && !this.actions.length) { const a = this.slots.again(prop.machine, w, p); if (a) this.actions.push(a); }
       if (this.slots.leaving) { this.slots.leaving = false; this.actions.push({ type: 'closeMenu' }); }
     }
     // everything that opens over the top
@@ -215,7 +219,7 @@ export class GameScene extends Phaser.Scene {
     const tx = p.x + (c ? 300 : 0) + (ptr.x / RES - W / 2) * (c ? 0.05 : 0.18) - W / 2, ty = p.y - 20 + (ptr.y / RES - H / 2) * (c ? 0.05 : 0.18) - H / 2;
     // in a boss fight the picture leans towards the boss, so you can see what he is up to
     const boss = this.world.floor.bossAwake ? this.world.enemies.find((e) => e.bossRoom && ENEMIES[e.type].boss) : undefined;
-    const lean = (d: number, most: number) => Math.max(-most, Math.min(most, d * 0.4)), bx = boss && !this.me.menu ? lean(boss.x - p.x, 170) : 0, by = boss && !this.me.menu ? lean(boss.y - 70 - p.y, 130) : 0;
+    const lean = (d: number, most: number) => Math.max(-most, Math.min(most, d * 0.46)), bx = boss && !this.me.menu ? lean(boss.x - p.x, 260) : 0, by = boss && !this.me.menu ? lean(boss.y - 70 - p.y, 200) : 0;
     const k = this.snapCamera ? 1 : 1 - Math.pow(c ? 0.00001 : 0.0005, dt);
     this.snapCamera = false;
     cam.scrollX += (tx + bx - cam.scrollX) * k; cam.scrollY += (ty + by - cam.scrollY) * k;
@@ -304,6 +308,8 @@ export class GameScene extends Phaser.Scene {
         for (let i = 0; i < 4; i++) this.burst(ev.x, ev.y - 20, [0xffd23e, 0xff5ad1, 0x2ee6d6, 0xffffff][i], 12, 320);
         break;
       case 'spinStart': break;
+      case 'bonusReady': if (this.slots.isOpen) this.slots.bonusReady(); break;
+      case 'pot': snd('jackpot'); cam.flash(300, 255, 210, 62); break;
       case 'spinEnd': {
         const m = w.floor.props.find((q) => q.id === ev.propId)?.machine;
         if (!m || !this.slots.isOpen) break;
@@ -341,7 +347,7 @@ export class GameScene extends Phaser.Scene {
       case 'withdrawal': snd('lose'); cam.shake(260, 0.0034); this.hud.say('WITHDRAWAL', 'Half your buzz is gone. Get a kill!', '#ff5a5a', 2.5); break;
       case 'security': snd('deny'); this.burst(ev.x, ev.y, 0xff5a5a, 10, 220); break;
       case 'explosion': {
-        snd('explosion'); cam.shake(90, 0.002); this.burst(ev.x, ev.y, 0xffd23e, 10, 300); this.burst(ev.x, ev.y, 0xff7a2e, 7, 220);
+        this.view.boom(this.time.now, ev.x, ev.y, ev.r, 0xffb050); snd('explosion'); cam.shake(90, 0.002); this.burst(ev.x, ev.y, 0xffd23e, 10, 300); this.burst(ev.x, ev.y, 0xff7a2e, 7, 220);
         const ring = this.add.image(ev.x, ev.y, 'fx_glow').setTint(0xffe14a).setBlendMode(Phaser.BlendModes.ADD).setDepth(94000).setScale(ev.r / 40);
         this.tweens.add({ targets: ring, alpha: 0, scale: ev.r / 22, duration: 260, onComplete: () => ring.destroy() });
         break;

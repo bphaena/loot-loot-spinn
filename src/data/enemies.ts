@@ -22,16 +22,19 @@ export interface EnemyDef {
 }
 
 // Guests multiply in health every floor, because your gun does too. Skip the slot machines and you fall behind.
-export const LEVEL_SCALING = { hpGrowth: 1.48, bossHpGrowth: 1.5, damagePerLevel: 0.09 };
+export const LEVEL_SCALING = { hpGrowth: 1.52, bossHpGrowth: 1.5, damagePerLevel: 0.15, lateDamage: 0.06 };
 export const hpScale = (level: number, boss = false): number => Math.pow(boss ? LEVEL_SCALING.bossHpGrowth : LEVEL_SCALING.hpGrowth, level - 1);
 
 /**
  * Bosses roll with the punches: the faster you are already hurting one, the less each extra hit does.
  * It is invisible to an ordinary gun and stops a freak lucky one from ending a fight in two seconds.
- * The number is the share of a boss's health per second where hits start to count half.
+ * Up to FREE x GRIT of a boss's health a second counts in full. Past that every hit is worth sharply less, so a
+ * good gun wins in half a minute and even a monster build gets to see the fight.
  */
-export const BOSS_GRIT = 0.025;
-export const BOSS_GRIT_WALL = 4; // past this many times that, damage falls off steeply, so even a monster build gets to see the fight
+export const BOSS_GRIT = 0.016;
+export const BOSS_GRIT_FREE = 1.2;
+export const BOSS_GRIT_WALL = 2.2;
+export const BOSS_HIT_CAP = 0.03; // and no single hit takes more than this share of a boss's health
 
 /** Damage a hit does to something armoured, until its trick is worked out. Never zero, so nothing can get stuck. */
 export const ARMOUR = 0.22;
@@ -189,7 +192,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
       sprayRange: 480, sprayWindup: 0.6, sprayCount: 9, sprayArc: 1.0, spraySpeed: 290, sprayDamage: 10,
       corkWindup: 0.5, corkCount: 3, corkArc: 0.5, corkSpeed: 340, corkDamage: 13, corkBounces: 3,
       rallyCooldown: 8, rallyTime: 4, guests: 3,
-      spinWindup: 0.8, spinTime: 3.2, spinGap: 0.085, spinTurn: 0.26, spinArms: 2, spinSpeed: 230, spinDamage: 9,
+      toastWindup: 0.6, toastRows: 6, toastGap: 190, toastDelay: 0.85, toastBeat: 0.26, toastDamage: 14, // a wall of glasses with one gap
+      rocketWindup: 0.9, rocketSpeed: 560, rocketBounces: 4, rocketDamage: 14, puddleEvery: 0.1, puddleRadius: 30, puddleTime: 4, puddleTick: 4, dizzy: 2.4, // rides the bottle off the walls
     },
   },
   // D28 — Speed Dealer. Super fast. The longer you are in his room, the more chips you lose.
@@ -199,7 +203,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       dartSpeed: 780, dartMin: 200, dartMax: 340, dartPause: 0.28, phase2Pause: 0.16,
       fanCount: 7, fanArc: 0.9, cardSpeed: 330, cardDamage: 10,
       slashRange: 150, slashWindup: 0.3, slashSpeed: 900, slashTime: 0.28, slashDamage: 16,
-      shuffleEvery: 4, shuffleWindup: 0.6, shuffleTime: 2.6, shuffleGap: 0.07, shuffleTurn: 0.4, shuffleSpeed: 240, shuffleDamage: 9, crash: 2.4,
+      dealAfter: 5, dealWindup: 0.7, dealSpeed: 1150, dealPasses: 3, dealEvery: 44, dealGap: 185, dealCard: 330, dealDamage: 9, crash: 2.4, // THE DEAL
       drainStart: 5, drainGrowth: 0.6, drainMax: 90, // chips per second: start + growth x seconds in the fight
       potReturn: 0.5, // share of the drained chips he drops when beaten
     },
@@ -214,7 +218,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
       curseWindup: 0.45, curseSpeed: 460, curseDamage: 8, slowTime: 2.5, weakTime: 6,
       morphTime: 1.6, giantScale: 1.7, giantSpeed: 44,
       laserWindup: 1.15, laserTime: 2.6, laserSpread: 0.85, laserTurn: 0.5, laserDamage: 12, laserWidth: 26, laserLength: 1000,
-      sweepTime: 4.4, sweepTurn: 1.3, ringCount: 10, ringSpeed: 170, ringEvery: 1.1,
+      sweepTime: 4.4, sweepTurn: 1.3, capsuleEvery: 0.8, capsuleSpeed: 190,
+      doses: 3, doseGap: 1.15, doseDelay: 1.15, doseDamage: 12, // TAKE ONE DAILY
     },
   },
   // D29 — Pit Boss. Counters wind-up attacks Smash-style. Drops NO chips.
@@ -226,6 +231,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       diceWindup: 0.5, diceCount: 9, diceArc: 1.3, diceSpeed: 310, diceDamage: 10, diceBounces: 1,
       chargeWindup: 0.6, chargeSpeed: 520, chargeTime: 0.75, chargeDamage: 22, wallDaze: 1.3,
       rainWindup: 0.5, rainCount: 7, rainDelay: 0.95, rainRadius: 66, rainDamage: 16, rainSpread: 190,
+      crapsWindup: 0.55, crapsRows: 2, crapsGap: 0.75, crapsSpeed: 290, crapsHole: 150,
       counterTime: 1.2, counterCooldown: 4.5, counterSightRange: 620, randomCounterEvery: 9,
       reflectDamage: 14, reflectChargedDamage: 32, reflectSpeed: 640,
     },
@@ -235,10 +241,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
     id: 'clawdia', name: 'CLAWDIA', hp: 3000, speed: 46, radius: 30, scale: 1, chips: 0, jackpot: 40, boss: true, spawnWeight: 0,
     ai: {
       attackCooldown: 1.5, phase2Cooldown: 0.95, openTime: 5.5, reopen: 2.5,
-      clawTrack: 0.95, clawRadius: 62, clawDamage: 20, clawGap: 0.62,
-      ballWindup: 0.5, ballCount: 11, ballSpeed: 230, ballDamage: 10, ballBounces: 2,
+      clawTrack: 0.95, clawRadius: 62, clawDamage: 16, clawGap: 0.62,
+      ballWindup: 0.45, capsules: 4, ballSpeed: 210, ballDamage: 10,
       plushWindup: 0.6, plushCount: 2, plushMax: 4,
-      tiltWindup: 0.8, tiltTime: 3, tiltGap: 0.1, tiltTurn: 0.31, tiltSpeed: 210,
+      tiltWindup: 0.7, tiltRows: 4, tiltGap: 0.95, tiltSpeed: 270, tiltHole: 160, // every ball rolls across the room
     },
   },
   // A very large masseur. Steam armour until his charge carries him through a cold pool.
@@ -249,7 +255,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       shockStun: 2.2, openTime: 6.5,
       stoneWindup: 0.5, stones: 5, stoneDelay: 0.95, stoneRadius: 58, stoneDamage: 14, stoneTime: 4, stoneTick: 6,
       slamWindup: 0.65, slamSpeed: 330, slamReach: 480, slamDamage: 15,
-      towelWindup: 0.5, towelTime: 2.4, towelGap: 0.09, towelTurn: 0.24, towelSpeed: 240, towelDamage: 9,
+      towelWindup: 0.4, towelBeats: 4, towelGap: 0.8, towelThick: 88, towelSpace: 215, towelDelay: 0.95, towelDamage: 12, // stripes, down then across
     },
   },
   // Headliner. Dazzling (armoured) unless she is standing in the spotlight. She cannot bear anyone else in it.
@@ -260,7 +266,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       heelWindup: 0.45, heelCount: 5, heelArc: 0.8, heelSpeed: 340, heelDamage: 11,
       dropWindup: 0.7, dropSpeed: 340, dropReach: 460, dropDamage: 16,
       boaWindup: 0.5, boaCount: 12, boaGap: 0.06, boaSweep: 2.2, boaSpeed: 270, boaDamage: 9,
-      songWindup: 0.6, songRings: 3, songGap: 0.7, songCount: 13, songSpeed: 180, songDamage: 9,
+      songWindup: 0.45, beats: 5, beatGap: 0.8, beatDelay: 0.8, square: 132, songDamage: 11, // the dance floor
     },
   },
   // Three of him, one of them any good.
@@ -268,7 +274,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
     id: 'vanisho', name: 'THE GREAT VANISHO', hp: 3600, speed: 90, radius: 16, scale: 1.35, chips: 0, jackpot: 40, boss: true, spawnWeight: 0,
     ai: {
       attackCooldown: 1.3, phase2Cooldown: 0.85, shellEvery: 4, shellTime: 2.3, shellRadius: 165, guessTime: 4.2, foundStun: 3,
-      cardWindup: 0.45, cardCount: 14, cardSpeed: 220, cardDamage: 9, cardWaves: 2,
+      cardWindup: 0.4, cages: 2, cageGap: 1.1, cageCards: 30, cageHole: 4, cageRadius: 270, cageSpeed: 215, cageWait: 0.6, cardDamage: 10, // cards that close in on you
+      swordWindup: 0.4, swords: 9, swordSpace: 58, swordGap: 0.75, swordWait: 0.85, // a row of hanging swords
       doveWindup: 0.5, doves: 5, doveArc: 1.6, doveSpeed: 190, doveHoming: 1.5, doveDamage: 10, doveLife: 3.4,
       knifeWindup: 0.5, knives: 9, knifeGap: 0.07, knifeSpeed: 520, knifeDamage: 11,
       hatWindup: 0.5, hats: 4, hatRadius: 64, hatDelay: 1, hatDamage: 16,
@@ -284,9 +291,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
       caneWindup: 0.45, caneSpeed: 760, caneTime: 0.32, caneDamage: 20,
       stompWindup: 0.6, stompSpeed: 340, stompReach: 560, stompDamage: 16,
       callTime: 5.2, warnTime: 1.6, wrongDamage: 20, wrongStun: 3,
-      morphTime: 2.6, reelTime: 2.0, malfunction: 6, armSpin: 0.23,
+      morphTime: 2.6, reelTime: 2.0, malfunction: 5,
       bombs: 9, bombRadius: 62, bombDelay: 1.0, bombDamage: 16, laserTime: 3, laserTurn: 1.1, laserDamage: 20, laserWidth: 24, laserLength: 1100,
-      ringCount: 20, ringSpeed: 210, ringDamage: 11, coinTime: 2.4, coinGap: 0.06, coinSpeed: 260, coinDamage: 9,
+      ringDamage: 14, coinSpeed: 280, coinDamage: 11, fallRows: 5, fallGap: 0.75, fallHole: 145, lineBeats: 5, lineGap: 0.75, lineDelay: 0.9,
+      dealRows: 2, dealGap: 0.9, dealSpeed: 270, dealHole: 160,
     },
   },
   // SUPER BOSS. Only shows up if you pull the wrong lever.
@@ -297,7 +305,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       sprayWindup: 0.45, sprayTime: 1.5, sprayGap: 0.06, spraySweep: 1.1, spraySpeed: 330, sprayDamage: 10,
       stompWindup: 0.6, stompSpeed: 340, stompReach: 460, stompDamage: 17,
       reelWindup: 0.5, reels: 3, reelSpeed: 300, reelDamage: 14, reelBounces: 4,
-      jackpotRings: 3, jackpotGap: 0.4, jackpotCount: 22, jackpotSpeed: 220, jackpotDamage: 13,
+      payouts: 4, payGap: 0.95, payDelay: 0.9, jackpotSpeed: 240, jackpotDamage: 15,
     },
   },
 };

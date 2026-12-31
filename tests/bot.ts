@@ -9,13 +9,13 @@ import { gunPower } from '../src/sim/gear';
 import { machinePrice } from '../src/sim/machines';
 import { center, sideRoomAt, tileAt, tileHeight } from '../src/sim/map';
 import { clearLine } from '../src/sim/path';
-import { patchColor } from '../src/sim/rooms';
+import { canMake, patchColor } from '../src/sim/rooms';
 import { shielded } from '../src/sim/foes';
 import { createWorld, enterFloor, step } from '../src/sim/sim';
 import { Rng } from '../src/sim/rng';
 import { emptyInput, T_COLD, type Enemy, type InputCmd, type World } from '../src/sim/types';
 
-export interface BotOpts { skill: number; unkillable?: boolean; minutes?: number; classId?: string; until?: number; clearAll?: number; noSpins?: boolean; startFloor?: number; theme?: string; /** knows where he is going: fewer fights, skips the spins */ fast?: boolean }
+export interface BotOpts { skill: number; unkillable?: boolean; minutes?: number; classId?: string; until?: number; clearAll?: number; noSpins?: boolean; /** most spins on any one machine */ spins?: number; startFloor?: number; theme?: string; /** knows where he is going: fewer fights, skips the spins */ fast?: boolean }
 
 function flow(w: World, gx: number, gy: number): Int32Array {
   const f = w.floor, d = new Int32Array(f.w * f.h).fill(-1);
@@ -40,7 +40,7 @@ function flow(w: World, gx: number, gy: number): Int32Array {
 
 export class Bot {
   private field: Int32Array = new Int32Array(0); private key = ''; private wait = 0; private visits = new Map<number, number>(); private rng: Rng; private noise = 0; private noiseT = 0;
-  private seenThreat = new Map<number, boolean>(); private side = 1; private stuck = 0; private lx = 0; private ly = 0; private jig = 0; private dith = 0; private dx = 0; private dy = 0; private skipRooms = new Set<number>(); private packs = 0; private giveUp = 0;
+  private seenThreat = new Map<number, boolean>(); private side = 1; private stuck = 0; private lx = 0; private ly = 0; private jig = 0; private dith = 0; private dx = 0; private dy = 0; private skipRooms = new Set<number>(); private dodge = { x: 0, y: 0, t: 0 }; private packs = 0; private giveUp = 0;
   constructor(seed: number, private o: BotOpts) { this.rng = new Rng(seed * 77 + 5); }
 
   input(w: World): InputCmd {
@@ -87,6 +87,8 @@ export class Bot {
       if (!seesT && dd > 60) { const v = this.follow(w, tgt.x, tgt.y, 'foe' + tgt.id + ':' + Math.floor(tgt.x / 96) + ',' + Math.floor(tgt.y / 96)); mx = v.x; my = v.y; }
       else { const pull = dd > want + 50 ? 1 : dd < want - 40 ? -1 : 0; mx = ux * pull - uy * this.side * 0.9; my = uy * pull + ux * this.side * 0.9; }
       cmd.fire = (seesT && dd < 620) || dd < 90;
+      if (tgt.card && this.rank(w, tgt, dd) > 2500) cmd.fire = false;
+      if (room?.light && room.state === 'active' && d(room.light) > 60) { const v = this.follow(w, room.light.x, room.light.y, goal.key); mx = v.x; my = v.y; }
     }
     // --- boss tricks (a new player works them out about half the time)
     if (boss && fight) {
@@ -108,7 +110,30 @@ export class Bot {
       for (let y = r.ty; y < r.ty + r.th; y++) for (let x = r.tx; x < r.tx + r.tw; x++) { const c = { x: center(x), y: center(y) }; if (patchColor(r, c.x, c.y) === r.call && tileHeight(tileAt(f, x, y)) === 0 && d(c) < bd) { bd = d(c); mx = c.x - p.x; my = c.y - p.y; } }
     }
     // --- get out of the circles
-    for (const z of w.zones) { const dz = d(z); if (dz < z.r + 24 && !(z.look === 'steam' && dz > z.r + 10)) { mx = p.x - z.x || 0.1; my = p.y - z.y || 0.1; break; } }
+    const hot = (x: number, y: number) => w.zones.some((z) => (z.w && z.h ? Math.abs(x - z.x) < z.w / 2 + 18 && Math.abs(y - z.y) < z.h / 2 + 18 : Math.hypot(x - z.x, y - z.y) < z.r + 22) && z.delay < 1.2);
+    // where a shot will be when we could be there
+    const shots = w.projectiles.filter((q) => !q.fromPlayer && d(q) < 460);
+    const inWay = (x: number, y: number) => { const at = Math.hypot(x - p.x, y - p.y) / 205; let n = 0; for (const q of shots) for (const t of [at, at + 0.2, at + 0.4]) { const u = Math.max(0, t - q.wait); if (Math.hypot(q.x + q.vx * u - x, q.y + q.vy * u - y) < q.radius + 22) { n++; break; } } return n; };
+    this.dodge.t -= 1 / 60;
+    if (this.dodge.t <= 0) {
+      this.dodge = { x: 0, y: 0, t: 0.32 - 0.24 * s };
+      const bad = (x: number, y: number) => (hot(x, y) ? 3 : 0) + (shots.length ? inWay(x, y) : 0), now = bad(p.x, p.y);
+      if (now > 0 && rng.next() < 0.45 + 0.55 * s) {
+        let best = now * 10;
+        for (const r2 of [45, 95, 150, 210, 275]) for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * 6.283, x = p.x + Math.cos(a) * r2, y = p.y + Math.sin(a) * r2;
+          if (tileHeight(tileAt(f, Math.floor(x / TILE), Math.floor(y / TILE))) > 0) continue;
+          const c = bad(x, y) * 10 + r2 / 40;
+          if (c < best) { best = c; this.dodge.x = Math.cos(a); this.dodge.y = Math.sin(a); }
+        }
+      }
+    }
+    if (this.dodge.x || this.dodge.y) { mx = this.dodge.x; my = this.dodge.y; }
+    else if ((mx || my) && w.zones.length && rng.next() < 0.3 + 0.7 * s) {
+      // do not stroll back into a circle: go round it, or wait at the edge
+      const l0 = Math.hypot(mx, my), open = (a: number) => !hot(p.x + Math.cos(a) * 34, p.y + Math.sin(a) * 34) && !hot(p.x + Math.cos(a) * 16, p.y + Math.sin(a) * 16), a0 = Math.atan2(my / l0, mx / l0);
+      if (!open(a0)) { const a1 = [0.6, -0.6, 1.2, -1.2, 1.8, -1.8].map((q) => a0 + q * this.side).find(open); mx = a1 === undefined ? 0 : Math.cos(a1); my = a1 === undefined ? 0 : Math.sin(a1); }
+    }
 
     // --- lasers: keep moving away from the nearest beam, and dash if it is about to touch
     for (const b of w.beams) {
@@ -165,6 +190,11 @@ export class Bot {
     let r = d;
     if (e.type === 'dripbag') r -= 3000; // the boss bar says so
     if ((e.type === 'bachelor' && e.bossRoom) || (e.type === 'riot' && e.bossRoom)) r -= 700;
+    if (e.card) {
+      // the 21 Club: only beat somebody whose card still leaves a way to 21
+      const room = w.floor.sideRooms.find((q) => q.id === e.room)!, left = 21 - room.sum - e.card, others = w.enemies.filter((o) => o !== e && !o.dead && o.room === e.room && o.card).map((o) => o.card);
+      if (left !== 0 && !canMake(others, left)) r += 3000;
+    }
     if (e.type === 'rep') r -= 160;
     if (e.type === 'decoy') r += 900;
     if (ENEMIES[e.type].boss && w.enemies.some((o) => o !== e && !o.dead && o.bossRoom === e.bossRoom && d < 900 && !ENEMIES[o.type].prop && !ENEMIES[o.type].boss)) r += 200;
@@ -186,12 +216,12 @@ export class Bot {
     if (prize && !(f.bossAwake && !f.objectiveDone)) return at(prize, 'prize');
     if (f.bossAwake && !f.objectiveDone) { const b = f.bossRoom!; return { x: center(b.tx + b.tw / 2), y: center(b.ty + b.th / 2), key: 'arena' + idx }; }
     const side = sideRoomAt(f, p.x, p.y);
-    if (side?.state === 'active') return { x: center(side.tx + 7), y: center(side.ty + 5), key: 'side' + idx + side.id };
+    if (side?.state === 'active') return { x: side.light?.x ?? center(side.tx + side.tw / 2), y: side.light?.y ?? center(side.ty + side.th / 2), key: (side.light ? Math.floor(side.light.x / 48) + ',' + Math.floor(side.light.y / 48) : '') + 'side' + idx + side.id };
     const heart = w.pickups.filter((k) => k.kind !== 'gear' && k.kind !== 'prize' && k.age > 0.3 && d(k) < 330 && (k.kind !== 'health' || p.hp < p.maxHp - 5)).sort((a, b) => d(a) - d(b))[0];
     if (heart) return { x: heart.x, y: heart.y, key: 'pick' + heart.id };
     if (!this.o.noSpins) {
       const m = f.props.filter((q) => q.machine && this.wants(w, q.machine.kind, q.id) && (!sideRoomAt(f, q.x, q.y) || sideRoomAt(f, q.x, q.y)!.state === 'won')).sort((a, b) => d(a) - d(b))[0];
-      if (m && (d(m) < 1500 || f.def.kind !== 'fight')) return at(m, 'm');
+      if (m && (d(m) < (this.key.startsWith('m') ? 1800 : 1500) || f.def.kind !== 'fight')) return at(m, 'm');
     }
     const table = f.props.find((q) => q.kind === 'buffetTable' && !q.used);
     if (table && p.hp < p.maxHp * 0.7) return at(table, 'eat');
@@ -207,7 +237,7 @@ export class Bot {
       const keep = packs.find((e) => e.id === this.packs) ?? packs[0]; // stick with one target
       if (keep && frac < clear) { this.packs = keep.id; return { x: keep.x, y: keep.y, key: 'pack' + idx + ':' + keep.id }; }
       const r = f.sideRooms.find((q) => q.state === 'idle' && !this.skipRooms.has(q.id + idx * 10) && p.hp > p.maxHp * 0.5);
-      if (r) return { x: center(r.tx + 7), y: center(r.ty + 5), key: 'sr' + idx + ':' + r.id };
+      if (r) return { x: center(r.tx + r.tw / 2), y: center(r.ty + r.th / 2), key: 'sr' + idx + ':' + r.id };
     }
     if (f.bossRoom && !f.objectiveDone) { const b = f.bossRoom; return { x: center(b.tx + b.tw / 2), y: center(b.ty + b.th - 3), key: 'boss' + idx }; }
     const el = f.props.find((q) => q.kind === 'elevator')!;
@@ -218,9 +248,9 @@ export class Bot {
   private wants(w: World, kind: string, id: number): boolean {
     const p = w.players[0], prop = w.floor.props.find((q) => q.id === id)!, m = prop.machine!, n = this.visits.get(id) ?? 0;
     if (kind === 'bells' && (this.o.skill < 0.5 || n >= 2)) return false;
-    if (kind === 'wheel' && n >= 1) return false;
+    if (kind === 'wheel' && n >= 3) return false;
     if (kind === 'plinko' && n >= 3) return false;
-    if (n >= 14) return false;
+    if (n >= (this.o.spins ?? 45)) return false;
     return m.free > 0 || p.chips > machinePrice(w, p, m) * 1.15 + 20;
   }
 
@@ -250,7 +280,7 @@ export class Bot {
       if (bets > 1 && p.chips > machinePrice(w, p, m) * 9 && m.bet < bets - 1) { cmd.actions = [{ type: 'm', op: 'bet', n: 1 }]; return cmd; }
       if (bets > 1 && m.bet > 0 && p.chips < machinePrice(w, p, m) * 2) { cmd.actions = [{ type: 'm', op: 'bet', n: -1 }]; return cmd; }
       if (m.kind === 'plinko') { const low = p.weapon.parts.reduce((b, q, i) => ((q?.rarity ?? 9) < (p.weapon.parts[b]?.rarity ?? 9) ? i : b), 0); cmd.actions = [{ type: 'm', op: 'sel', n: low }, { type: 'm', op: 'risk', n: 1 }, { type: 'm', op: 'spin' }]; return cmd; }
-      cmd.actions = [{ type: 'm', op: 'spin' }];
+      cmd.actions = [{ type: 'm', op: 'spin', n: 1 }];
       return cmd;
     }
     this.visits.set(prop.id, Math.max(this.visits.get(prop.id) ?? 0, 1));
@@ -258,9 +288,16 @@ export class Bot {
     return cmd;
   }
 
+  private routes = new Map<string, { field: Int32Array; at: number }>();
   private follow(w: World, gx: number, gy: number, key: string): { x: number; y: number } {
     const f = w.floor, p = w.players[0];
-    if (key !== this.key || this.field.length !== f.w * f.h) { this.key = key; this.field = flow(w, Math.floor(gx / TILE), Math.floor(gy / TILE)); this.giveUp = 0; }
+    if (key !== this.key || this.field.length !== f.w * f.h) {
+      if (!this.key) this.routes.clear();
+      this.key = key; this.giveUp = 0;
+      const known = this.routes.get(key); // flipping between two goals should not mean planning both from scratch every frame
+      if (known && w.time - known.at < 1.5 && known.field.length === f.w * f.h) this.field = known.field;
+      else { this.field = flow(w, Math.floor(gx / TILE), Math.floor(gy / TILE)); if (this.routes.size > 8) this.routes.clear(); this.routes.set(key, { field: this.field, at: w.time }); }
+    }
     const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
     let best = this.field[tx + ty * f.w], bx = gx, by = gy;
     if (best === 0) return { x: gx - p.x, y: gy - p.y };

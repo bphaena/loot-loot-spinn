@@ -275,6 +275,19 @@ Also: mechanics clearly explained; the first few floors can be a sort of tutoria
 
 ---
 
+## 11. My notes after playing Crazy-OneShot (2026-12-30)
+
+**These override everything above.**
+
+1. It is kind of easy on the early floors.
+2. Multiple bosses have that spinning spiral bullet pattern. It is pretty lame.
+3. The machines are not ones you want to just spin and spin and spin. (I do not know how to fix that.)
+4. The art is a little weak.
+5. The maps and rooms are WAY too small. We need about 1.5 to 2 times the space.
+6. The "challenge" rooms were laughably easy and simple, and most bosses were too.
+
+---
+
 ## Appendix — my original idea, word for word
 
 > A game like risk of rain but with slot machines and plinko instead of barrels and you kill enemies to save up for jackpots or something and you're climbing a dungeon. I envision the floors and different sin industries like casinos, bars, strip clubs, meth labs, etc etc. Nothing too crazy to start though, just casino floors, a boss room/floor, a rest room/floor (plus bathrooms on main floors that are safe rooms, up to two of them, walking in one side and out the other pulls a pac man and puts you on the other side of the map. Special mobs called "security" are always outside a bathroom.

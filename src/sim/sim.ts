@@ -16,8 +16,9 @@ import { blocked, chipIdxForValue, completeObjective, dist, enemyRadius, explode
 import { afterDeaths, separateEnemies, stepEnemy } from './enemies';
 import { stepBeams, stepPets, stepPickups, stepProjectiles, stepShockwaves, stepZones } from './flying';
 import { effectiveStats, gearName, makeGear, refreshGear } from './gear';
-import { machineAction, spotNear, stepMachines } from './machines';
+import { machineAction, newPots, spotNear, stepMachines } from './machines';
 import { buildFloor, center, elevatorOf, isSafeTile, randomOpenSpot, sideRoomAt, tileAtWorld } from './map';
+import { Rng } from './rng';
 import { stepBossRoom, stepDirector, stepRoulette, stepSideRooms, stepSpots } from './rooms';
 import { T_COLD, type Action, type Gear, type InputCmd, type Player, type Projectile, type Prop, type World } from './types';
 
@@ -28,7 +29,7 @@ export function createWorld(seed: number, classIds: string[] = ['kenny']): World
     seed, time: 0, nextId: 1, floorIndex: 0, floor: null as never,
     players: [], enemies: [], projectiles: [], pickups: [], shockwaves: [], zones: [], beams: [],
     visited: [], side: null, beaten: 0, frozen: false,
-    jackpot: { value: 0, target: JACKPOT.startTarget, count: 0 },
+    jackpot: { value: 0, target: JACKPOT.startTarget, count: 0 }, pots: newPots(new Rng(seed * 31 + 7)),
     events: [], status: 'playing', endT: 0,
     stats: { kills: 0, chipsEarned: 0, jackpots: 0, spins: 0, features: 0, hands: 0, parries: 0, biggestWin: 0, losses: 0 },
   };
@@ -49,7 +50,7 @@ function makePlayer(w: World, id: number, classId: string): Player {
     count: 0, focusOn: false, focusMax: 0, focusGot: 0, focusUses: 0, parryCdMax: PARRY.window + PARRY.cooldown, abilityKind: '', abilityT: 0,
     buzz: 0, cravingT: JIMMY.cravingTime, withdrawal: false,
     dead: false, menu: null, kills: 0, shots: 0, inSafeRoom: false, scrounging: false, bjBetIdx: BLACKJACK.defaultBetIdx, bj: null,
-    charms: {}, charmVer: 0, bonusHp: 0, losses: 0, picks: [], shotN: 0, fresh: false, streak: 0, streakT: 0, pokerT: 0, moveT: 0,
+    charms: {}, charmVer: 0, bonusHp: 0, losses: 0, picks: [], shotN: 0, fresh: false, streak: 0, streakT: 0, pokerT: 0, calmT: 0, moveT: 0,
     orbitA: 0, petT: 0, botT: 0, regenT: 0, dashHit: [], kx: 0, ky: 0, sample: '', sampleT: 0, lit: false, hatT: 0, seenT: 0,
   };
 }
@@ -132,7 +133,7 @@ function populate(w: World): void {
       const n = rng.int(def.packMin, def.packMax);
       for (let i = 0; i < n; i++) {
         const type = rng.weighted(ids, (id) => pool[id]);
-        place(type, s.x, s.y, i, n, 46, level + (rng.chance(POPULATION.levelUpChance) ? 1 : 0), rng.chance(eliteOdds) ? rng.pick(Object.keys(ELITES)) : '');
+        place(type, s.x, s.y, i, n, 46, level + (rng.chance(POPULATION.levelUpChance) ? 1 : 0), rng.chance(eliteOdds) ? rng.pick(Object.keys(ELITES).filter((id) => id !== 'champ')) : '');
       }
       break;
     }
@@ -332,6 +333,8 @@ function movePlayer(w: World, p: Player, cmd: InputCmd, dt: number, boost: numbe
   const ml = Math.hypot(mx, my);
   p.moving = ml > 0.1 && free;
   if (ml > 0.1) { mx /= ml; my /= ml; }
+  const chased = (w.floor.bossAwake && !w.floor.objectiveDone) || w.enemies.some((e) => !e.dead && e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return' && !ENEMIES[e.type].prop && Math.abs(e.x - p.x) < 620 && Math.abs(e.y - p.y) < 480);
+  p.calmT = chased || w.floor.coaster ? 0 : p.calmT + dt;
   p.moveT = p.moving || p.dashT > 0 ? p.moveT + dt : 0;
   // being shoved or reeled in
   if (Math.abs(p.kx) + Math.abs(p.ky) > 4) {
@@ -358,7 +361,7 @@ function movePlayer(w: World, p: Player, cmd: InputCmd, dt: number, boost: numbe
     }
   } else if (p.moving) {
     const cold = tileAtWorld(f, p.x, p.y) === T_COLD;
-    const speed = PLAYER.speed * speedMult(p) * (1 + KILL_REWARD.speedBonus * boost) * (p.chargeT > 0 || p.gunCharge > 0 ? 0.75 : 1) * (p.slowT > 0 || cold ? DEBUFFS.slowMult : 1);
+    const speed = PLAYER.speed * speedMult(p) * (p.calmT > PLAYER.calmAfter ? PLAYER.calmSpeed : 1) * (1 + KILL_REWARD.speedBonus * boost) * (p.chargeT > 0 || p.gunCharge > 0 ? 0.75 : 1) * (p.slowT > 0 || cold ? DEBUFFS.slowMult : 1);
     moveBody(f, p, mx * speed * dt, my * speed * dt, PLAYER.radius, 0, false);
   }
 }
@@ -417,8 +420,6 @@ function fireGun(w: World, p: Player, st: EffectiveStats, mult: number, full = f
   const base = WEAPON_BASES[p.weapon.baseId], ride = !!w.floor.coaster;
   if (!ride) p.mag--;
   p.shots++; p.shotN++;
-  const room = sideRoomAt(w.floor, p.x, p.y);
-  if (room && room.state === 'active' && room.kind === 'club21') room.shots += base.shotCount;
   if (ride) w.floor.coaster!.shots++;
   // what the parts do to this one shot
   let big = 1;

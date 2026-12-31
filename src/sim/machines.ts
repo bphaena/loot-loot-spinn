@@ -4,7 +4,7 @@
 
 import { econ, price } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { BELLS, BUFFET, GREED, GUNSMITH, MACHINES, PLINKO, SEVENS, VAULT, WHEEL } from '../data/machines';
+import { BELLS, BONUS, BUFFET, DOUBLE, GUNSMITH, MACHINES, PLINKO, POTS, SEVENS, TURBO, VAULT, WHEEL, type PotId } from '../data/machines';
 import { CORE_PARTS, GEAR_TUNING, PARTS } from '../data/weapons';
 import { charmStats, charmTier, gunStats, refreshPlayer } from './charms';
 import { blocked, bossPick, charmPick, dist, healPlayer, hint, newId, rngOf, say } from './core';
@@ -20,7 +20,6 @@ export function machinePrice(w: World, p: Player, m: Machine): number {
   const def = MACHINES[m.kind];
   let base = def.bets[m.bet];
   if (m.kind === 'gunsmith') base *= Math.pow(GUNSMITH.lockCostMult, p.weapon.locks.filter(Boolean).length);
-  base *= m.kind === 'wheel' ? Math.pow(2, m.paidSpins) : Math.pow(1 + GREED, m.paidSpins);
   if (w.floor.rule === 'prices') base *= 1.6;
   return price(base * charmStats(p).price, w.floorIndex);
 }
@@ -29,17 +28,43 @@ export const holdPrice = (w: World, p: Player, m: Machine): number => price(MACH
 /** Better luck: clovers, and chips you have thrown into this machine (D19). */
 const luckOf = (w: World, p: Player, m: Machine): number => charmStats(p).luck + Math.min(1.5, m.fed / (200 * econ(w.floorIndex)));
 
+/** Every pot keeps its limit; the number it really drops at is drawn in secret when it refills. */
+export function newPots(rng: Rng): World['pots'] {
+  return Object.fromEntries((Object.keys(POTS) as PotId[]).map((id) => [id, { v: POTS[id].start, hit: rng.range(POTS[id].start + (POTS[id].cap - POTS[id].start) * 0.15, POTS[id].cap) }]));
+}
+/** Every chip you put in feeds the pots. The smallest one that is full drops when this spin ends. */
+function feedPots(w: World, m: Machine, cost: number): void {
+  const base = (cost / price(1000, w.floorIndex)) * 1000; // in floor-1 money
+  for (const id of Object.keys(POTS) as PotId[]) {
+    const pot = w.pots[id];
+    pot.v += base * POTS[id].feed;
+    if (pot.v >= pot.hit && !m.pot) m.pot = id;
+  }
+}
+function dropPot(w: World, p: Player, m: Machine): void {
+  const id = m.pot as PotId, rng = rngOf(w), chips = Math.round(Math.min(w.pots[id].v, POTS[id].cap) * econ(w.floorIndex));
+  m.pot = ''; w.pots[id] = newPots(rng)[id];
+  win(w, p, m, chips); m.stake = 0;
+  if (id === 'mini') healPlayer(p, p.maxHp * 0.25);
+  else if (id === 'major') p.picks.push(charmPick(w, 'MAJOR POT: PICK A CHARM', charmTier(rng, w.floorIndex, 1.2)));
+  else { feature(w, p); healPlayer(p, p.maxHp); p.picks.push(bossPick(w, 2.4, 'THE GRAND POT')); w.stats.jackpots++; }
+  m.good = 3; m.msg = `THE ${POTS[id].name} POT!  ${chips} CHIPS`;
+  w.events.push({ type: 'pot', id, chips });
+}
+
 function pay(w: World, p: Player, m: Machine, cost: number): boolean {
-  if (m.free > 0) { m.free--; m.paid = 0; return true; }
+  m.golden = false;
+  if (m.free > 0) { m.free--; m.paid = 0; if (m.hot > 0) { m.hot--; m.golden = true; } return true; }
   if (rngOf(w).chance(charmStats(p).free)) { m.paid = 0; w.events.push({ type: 'text', x: p.x, y: p.y - 60, text: 'ON THE HOUSE!', color: 0x9aff6a }); return true; }
   if (p.chips < cost) { w.events.push({ type: 'sound', name: 'deny' }); return false; }
-  p.chips -= cost; m.paid = cost; m.paidSpins++;
+  p.chips -= cost; m.paid = cost; m.paidSpins++; m.heat++;
+  feedPots(w, m, cost);
   return true;
 }
 
 function start(w: World, p: Player, prop: Prop, show: Show, seconds: number): void {
   const m = prop.machine!;
-  m.show = show; m.busy = m.busyMax = seconds; m.phase = 'spin'; m.by = p.id; m.spins++; m.won = 0; m.msg = ''; m.good = 0; m.canHold = false;
+  m.show = show; m.busy = m.busyMax = seconds; m.phase = 'spin'; m.by = p.id; m.spins++; m.won = 0; m.msg = ''; m.good = 0; m.canHold = false; m.stake = 0; m.doubled = 0;
   w.stats.spins++;
   w.events.push({ type: 'spinStart', propId: prop.id });
 }
@@ -81,16 +106,24 @@ export function machineAction(w: World, p: Player, prop: Prop, op: string, n = 0
     if (m.kind !== 'sevens' || !m.canHold || m.show?.kind !== 'sevens') return;
     const cost = holdPrice(w, p, m);
     if (p.chips < cost) return void deny();
-    p.chips -= cost;
-    const reels = m.show.reels.slice(), pair = reels[0] === reels[1] ? reels[0] : reels[1] === reels[2] ? reels[1] : reels[0];
-    const odd = reels.findIndex((r) => r !== pair);
-    const hit = rng.chance(SEVENS.holdHit + luckOf(w, p, m) * 0.05);
-    reels[odd] = hit ? pair : rng.pick(SEVENS.symbols.filter((s) => s !== pair));
-    start(w, p, prop, { kind: 'sevens', reels, win: hit ? pair : '', held: true }, SEVENS.spinTime * 0.8);
-    m.paid = cost;
+    p.chips -= cost; feedPots(w, m, cost);
+    const grid = m.show.grid.slice(), c = m.holdReel;
+    for (let r = 0; r < 3; r++) grid[c * 3 + r] = sevensCell(rng);
+    startSevens(w, p, prop, grid, c);
+    m.paid = cost; m.golden = false;
+    return;
+  }
+  if (op === 'double') {
+    // red or black: a fair card for twice what you just won
+    if (m.stake <= 0 || m.doubled >= DOUBLE.max) return;
+    const card = rng.chance(0.5) ? 1 : 0;
+    m.show = { kind: 'double', card, pick: n ? 1 : 0, stake: m.stake, won: card === (n ? 1 : 0) };
+    m.busy = m.busyMax = DOUBLE.time; m.phase = 'spin'; m.by = p.id; m.msg = ''; m.canHold = false; m.paid = 0; m.golden = false;
+    w.events.push({ type: 'spinStart', propId: prop.id });
     return;
   }
   if (op !== 'spin') return;
+  m.fast = n === 1;
   spin(w, p, prop, rng);
 }
 
@@ -100,24 +133,18 @@ function spin(w: World, p: Player, prop: Prop, rng: Rng): void {
   switch (m.kind) {
     case 'sevens': {
       if (!pay(w, p, m, cost)) return;
-      const mustWin = m.dry >= SEVENS.maxDry;
-      const total = SEVENS.wins.reduce((a, b) => a + b.w, 0);
-      let won = '';
-      if (mustWin || rng.chance(total / (total + SEVENS.lose * (1 - Math.min(0.4, luck * 0.12))))) won = rng.weighted(SEVENS.wins, (x) => x.w * (x.id === 'cherry' && p.hp < p.maxHp * 0.4 ? 2 : x.id === 'cherry' && p.hp >= p.maxHp ? 0.35 : 1)).id;
-      if (w.floorIndex === 0 && w.stats.spins === 0) won = 'clover'; // the very first spin of a run is always a charm: that is what the machines are for
-      let reels: string[];
-      if (won) reels = [won, won, won];
-      else {
-        const [a, b, c] = shuffle(rng, SEVENS.symbols.slice());
-        reels = rng.chance(SEVENS.pairOnLoss) ? shuffle(rng, [a, a, b]) : [a, b, c];
-      }
-      start(w, p, prop, { kind: 'sevens', reels, win: won, held: false }, SEVENS.spinTime);
+      let grid = sevensGrid(rng);
+      // clovers now and then deal you a second hand, and it never stays cold for long
+      if ((!sevensLines(grid).length && rng.chance(Math.min(0.5, luck * 0.12))) || m.golden) { const g2 = sevensGrid(rng); if (sevensLines(g2).length > sevensLines(grid).length) grid = g2; }
+      if (m.dry >= SEVENS.maxDry) while (!sevensLines(grid).length) grid = sevensGrid(rng);
+      if (w.floorIndex === 0 && w.stats.spins === 0) { do { grid = sevensGrid(rng); for (let c = 0; c < 3; c++) grid[c * 3 + 1] = 'clover'; } while (sevensLines(grid).length !== 1); } // the very first spin of a run is always a charm: that is what the machines are for
+      startSevens(w, p, prop, grid, -1);
       return;
     }
     case 'gunsmith': {
       if (!pay(w, p, m, cost)) return;
       const g = p.weapon, locks = g.locks.filter(Boolean).length;
-      const bonus = luck + (locks === 0 ? GUNSMITH.noLockBonus : 0);
+      const bonus = luck + (locks === 0 ? GUNSMITH.noLockBonus : 0) + (m.golden ? GUNSMITH.goldenBonus : 0);
       const feature = rng.chance((GUNSMITH.featureChance + (locks === 0 ? GUNSMITH.featureNoLock : 0)) * Math.pow(0.85, g.featureLevel));
       const parts: (Part | null)[] = g.parts.map((cur, s) => {
         if (g.locks[s] && cur) return { ...cur };
@@ -134,7 +161,7 @@ function spin(w: World, p: Player, prop: Prop, rng: Rng): void {
     }
     case 'buffet': {
       if (!pay(w, p, m, cost)) return;
-      const show = buffetSpin(rng, luck);
+      const show = buffetSpin(rng, luck, m.golden);
       const secs = show.spins.reduce((t, s) => t + BUFFET.firstTime + s.steps.length * BUFFET.stepTime + 0.35, 0.3);
       let at = 0;
       for (const s of show.spins) { s.at = at; at += BUFFET.firstTime + s.steps.length * BUFFET.stepTime + 0.35; }
@@ -153,7 +180,7 @@ function spin(w: World, p: Player, prop: Prop, rng: Rng): void {
         boost = 0.5 + p.stash.rarity * 0.35; // all or nothing: the better the gun, the better the odds
         p.stash = null; m.paid = 0;
       } else if (!pay(w, p, m, cost)) return;
-      const outcome = rng.weighted(BELLS.outcomes, (o) => (o.id === 'lose' ? o.w / (1 + boost + luck * 0.3) : o.id === 'halo' ? o.w * (1 + boost) : o.id === 'six' && (m.spins === 0 || w.floor.coaster || banditAbout(w)) ? 0 : o.w)).id;
+      const outcome = rng.weighted(BELLS.outcomes, (o) => (o.id === 'lose' ? (m.golden ? 0 : o.w / (1 + boost + luck * 0.3)) : o.id === 'halo' ? o.w * (1 + boost) : o.id === 'six' && (m.spins === 0 || m.golden || w.floor.coaster || banditAbout(w)) ? 0 : o.w)).id;
       const sym = ['horns', 'halo', 'soul', 'fire', 'six'];
       const reels = outcome === 'lose' ? shuffle(rng, sym).slice(0, 3) : [outcome, outcome, outcome];
       if (outcome === 'lose' && rng.chance(0.5)) reels.splice(0, 3, 'six', 'six', rng.pick(['horns', 'soul', 'fire'])); // he likes to scare you
@@ -166,7 +193,7 @@ function spin(w: World, p: Player, prop: Prop, rng: Rng): void {
       if (!pay(w, p, m, cost)) return;
       const path: number[] = Array.from({ length: PLINKO.rows }, () => (rng.chance(0.5) ? 1 : 0));
       const slot = path.reduce((a, b) => a + b, 0);
-      const delta = PLINKO.risks[m.risk].slots[slot];
+      const delta = m.golden ? Math.max(0, PLINKO.risks[m.risk].slots[slot]) + 1 : PLINKO.risks[m.risk].slots[slot];
       const after: Part = { id: cur.id, rarity: Math.max(0, Math.min(8, cur.rarity + delta)) };
       if ((PARTS[after.id].minRarity ?? 0) > after.rarity) after.id = rollPart(rng, m.sel, after.rarity).id;
       start(w, p, prop, { kind: 'plinko', path, slot, delta, before: { ...cur }, after, partSlot: m.sel, risk: m.risk }, PLINKO.dropTime);
@@ -177,17 +204,47 @@ function spin(w: World, p: Player, prop: Prop, rng: Rng): void {
       let slice = rng.int(0, WHEEL.slices.length - 1);
       // the free spin never lands on the skull, and luck gives the bad slices a second chance
       const bad = (s: number) => ['tax', 'mob', 'skull'].includes(WHEEL.slices[s]);
-      if ((WHEEL.slices[slice] === 'skull' && (m.spins === 0 || banditAbout(w))) || (bad(slice) && rng.chance(luck * 0.25))) slice = rng.pick([0, 1, 4, 7, 8, 11]);
+      if ((WHEEL.slices[slice] === 'skull' && (m.spins === 0 || banditAbout(w))) || (bad(slice) && (m.golden || rng.chance(luck * 0.25)))) slice = rng.pick([0, 1, 4, 7, 8, 11]);
       start(w, p, prop, { kind: 'wheel', slice, id: WHEEL.slices[slice] }, WHEEL.spinTime);
       return;
     }
     case 'vault': {
       if (!pay(w, p, m, cost)) return;
-      const show = vaultSpin(rng, luck);
+      const show = vaultSpin(rng, luck, m.golden);
       start(w, p, prop, show, 0.8 + show.spins.length * VAULT.spinTime + (show.grand ? 1.5 : 0.4));
       return;
     }
   }
+}
+
+const sevensCell = (rng: Rng): string => SEVENS.symbols[rng.weighted(SEVENS.symbols.map((_, i) => i), (i) => SEVENS.weights[i])];
+const sevensGrid = (rng: Rng): string[] => Array.from({ length: 9 }, () => sevensCell(rng));
+/** Which of the five lines pay, and with what. */
+export function sevensLines(grid: string[]): { line: number; sym: string }[] {
+  const out: { line: number; sym: string }[] = [];
+  SEVENS.lines.forEach((rows, line) => {
+    const on = rows.map((r, c) => grid[c * 3 + r]), real = on.filter((s) => s !== 'wild');
+    if (real.every((s) => s === real[0])) out.push({ line, sym: real[0] ?? 'seven' });
+  });
+  return out;
+}
+/** The reel worth respinning: the one with the most lines waiting on it (-1 = none). */
+export function bestHold(grid: string[]): number {
+  let best = -1, top = 0;
+  for (let c = 0; c < 3; c++) {
+    let n = 0;
+    for (const rows of SEVENS.lines) {
+      const other = [0, 1, 2].filter((q) => q !== c).map((q) => grid[q * 3 + rows[q]]), real = other.filter((s) => s !== 'wild');
+      if (real.length < 2 || real[0] === real[1]) n += ({ seven: 4, clover: 3, shoe: 2 } as Record<string, number>)[real[0]] ?? 1.5;
+    }
+    if (n > top) { top = n; best = c; }
+  }
+  return best;
+}
+function startSevens(w: World, p: Player, prop: Prop, grid: string[], held: number): void {
+  const lines = sevensLines(grid), rank = ['cherry', 'bullet', 'bell', 'shoe', 'clover', 'seven'];
+  const win = lines.map((l) => l.sym).sort((a, b) => rank.indexOf(b) - rank.indexOf(a))[0] ?? '';
+  start(w, p, prop, { kind: 'sevens', grid, lines, win, held }, SEVENS.spinTime * (held >= 0 ? 0.8 : 1));
 }
 
 function shuffle<T>(rng: Rng, a: T[]): T[] {
@@ -198,11 +255,11 @@ const banditAbout = (w: World) => w.enemies.some((e) => e.type === 'bandit' && !
 
 // ------------------------------------------------------------------ BUFFET BONANZA
 
-export function buffetSpin(rng: Rng, luck = 0): Extract<Show, { kind: 'buffet' }> {
+export function buffetSpin(rng: Rng, luck = 0, golden = false): Extract<Show, { kind: 'buffet' }> {
   const B = BUFFET, n = B.cols * B.rows;
   const food = (bells: boolean) => (bells && rng.chance(B.bell) ? 'dinner' : B.foods[rng.weighted(B.foods.map((_, i) => i), (i) => B.weights[i])]);
   const spins: Extract<Show, { kind: 'buffet' }>['spins'] = [];
-  let pay = 0, chains = 0, todo = 1, freeLeft = 0, charm = false, gun = false;
+  let pay = 0, chains = 0, todo = golden ? 0 : 1, freeLeft = golden ? B.bonusSpins : 0, charm = false, gun = false;
   while (todo > 0 || freeLeft > 0) {
     const free = todo === 0;
     if (free) freeLeft--; else todo--;
@@ -212,7 +269,7 @@ export function buffetSpin(rng: Rng, luck = 0): Extract<Show, { kind: 'buffet' }
     if (rng.chance(Math.min(0.15, luck * 0.05))) { const f = rng.pick(B.foods); for (let k = 0; k < 8; k++) grid[rng.int(0, n - 1)] = f; }
     const first = cols(grid), steps: (typeof spins)[number]['steps'] = [];
     const bells = grid.filter((s) => s === 'dinner').length;
-    let mult = free ? 2 : 1;
+    let mult = golden ? B.bonusMult : free ? 2 : 1;
     for (let chain = 0; chain < 12; chain++) {
       const win: number[] = [], foods: string[] = [];
       let got = 0;
@@ -246,7 +303,7 @@ const cols = (g: string[]): string[][] => Array.from({ length: BUFFET.cols }, (_
 
 // ------------------------------------------------------------------ VAULT CRACKER
 
-export function vaultSpin(rng: Rng, luck = 0): Extract<Show, { kind: 'vault' }> {
+export function vaultSpin(rng: Rng, luck = 0, golden = false): Extract<Show, { kind: 'vault' }> {
   const V = VAULT;
   const cells: (VaultCell | null)[] = Array.from({ length: V.cells }, () => null);
   const coin = (): VaultCell => {
@@ -257,7 +314,7 @@ export function vaultSpin(rng: Rng, luck = 0): Extract<Show, { kind: 'vault' }> 
     return { k: 'coin', v: rng.weighted(V.values, (q) => q.w).v };
   };
   const order = shuffle(rng, cells.map((_, i) => i));
-  const first = order.slice(0, V.start);
+  const first = order.slice(0, golden ? V.bonusStart : V.start);
   for (const i of first) cells[i] = coin();
   const spins: Extract<Show, { kind: 'vault' }>['spins'] = [{ cells: cells.slice(), fresh: first, left: V.respins }];
   let left = V.respins;
@@ -280,11 +337,19 @@ export function stepMachines(w: World, dt: number): void {
   for (const prop of w.floor.props) {
     const m = prop.machine;
     if (!m || m.phase !== 'spin') continue;
-    m.busy -= dt;
+    m.busy -= dt * (m.fast ? TURBO : 1);
     if (m.busy > 0) continue;
     m.busy = 0; m.phase = 'result';
     const p = w.players.find((q) => q.id === m.by);
-    if (p) finish(w, p, m);
+    if (p) {
+      const wasDouble = m.show?.kind === 'double';
+      finish(w, p, m);
+      // chips you just won can be doubled, unless you walk away
+      if (!wasDouble) { m.stake = m.won > 0 && m.phase === 'result' && !m.golden && m.free === 0 ? m.won : 0; m.doubled = 0; }
+      if (m.pot) dropPot(w, p, m);
+      const b = BONUS[m.kind];
+      if (!wasDouble && m.heat >= b.need && m.hot === 0) { m.heat = 0; m.hot = b.spins; m.free += b.spins; w.events.push({ type: 'bonusReady', propId: prop.id }); }
+    }
     w.events.push({ type: 'spinEnd', propId: prop.id, good: m.good });
   }
 }
@@ -304,23 +369,29 @@ function finish(w: World, p: Player, m: Machine): void {
   // wins are a multiple of what you actually put in, so discounts can never turn a machine into a cash printer
   const bet = m.paid > 0 ? Math.min(m.paid, full) : full;
   switch (show.kind) {
+    case 'double': {
+      if (show.won) { win(w, p, m, show.stake); m.stake = show.stake * 2; m.doubled++; m.won = m.stake; m.good = m.doubled >= 3 ? 3 : m.doubled >= 2 ? 2 : 1; m.msg = m.doubled >= DOUBLE.max ? `${m.stake} CHIPS. The dealer has gone home.` : `DOUBLED! ${m.stake} CHIPS`; if (m.doubled >= DOUBLE.max) m.stake = 0; }
+      else { p.chips -= Math.min(p.chips, show.stake); m.stake = 0; m.won = 0; m.msg = 'NOTHING. It was fair, though.'; m.good = 0; }
+      break;
+    }
     case 'sevens': {
-      if (!show.win) {
-        lost(w, p, m);
-        const [a, b, c] = show.reels;
-        m.canHold = a === b || b === c || a === c;
-        m.msg = m.canHold ? 'SO CLOSE. Hold the pair?' : 'Nothing. The machine feels bad about it.'; m.good = 0;
+      if (!show.lines.length) {
+        if (show.held < 0) lost(w, p, m);
+        m.holdReel = m.golden || m.free > 0 ? -1 : bestHold(show.grid); m.canHold = m.holdReel >= 0;
+        m.msg = m.canHold ? 'SO CLOSE. Hold two and respin one?' : 'Nothing. The machine feels bad about it.'; m.good = 0;
         break;
       }
       m.dry = 0; m.good = 1;
-      const deal = SEVENS.wins.find((x) => x.id === show.win)!;
-      m.msg = deal.label;
-      if (show.win === 'cherry') healPlayer(p, p.maxHp * 0.35);
-      else if (show.win === 'bell') win(w, p, m, bet * SEVENS.bellPays);
-      else if (show.win === 'bullet') fillUp(p);
-      else if (show.win === 'clover') { giveCharms(w, p, 'LUCKY 7s: PICK A CHARM', m.bet * 0.9); m.good = 2; }
-      else if (show.win === 'shoe') { m.free += 3; m.good = 2; }
-      else { win(w, p, m, bet * SEVENS.sevenPays); giveCharms(w, p, '777: PICK A CHARM', 1.6 + m.bet); giveGun(w, p, '777: PICK A GUN', 1.2 + m.bet * 0.4); m.good = 3; w.stats.jackpots++; }
+      const n = (id: string) => show.lines.filter((l) => l.sym === id).length, x = m.golden ? 2 : 1;
+      const chips = bet * x * (n('bell') * SEVENS.bellPays + n('bullet') * SEVENS.bulletPays + n('seven') * SEVENS.sevenPays);
+      if (chips > 0) win(w, p, m, chips);
+      if (n('cherry')) healPlayer(p, p.maxHp * SEVENS.cherryHeal * n('cherry') * x);
+      if (n('bullet')) fillUp(p);
+      if (n('clover')) { giveCharms(w, p, 'LUCKY 7s: PICK A CHARM', m.bet * 0.9 + (n('clover') - 1) * 0.8 + (x - 1) * 0.6); m.good = 2; }
+      if (n('shoe')) { m.free += 3 * n('shoe'); m.good = 2; }
+      if (n('seven')) { giveCharms(w, p, '777: PICK A CHARM', 1.6 + m.bet); giveGun(w, p, '777: PICK A GUN', 1.2 + m.bet * 0.4); m.good = 3; w.stats.jackpots++; }
+      if (show.lines.length >= 3) m.good = Math.max(m.good, 2);
+      m.msg = (show.lines.length > 1 ? `${show.lines.length} LINES!  ` : '') + SEVENS.wins.filter((q) => n(q.id)).reverse().map((q) => (q.id === 'bell' || q.id === 'bullet' ? '' : q.label)).filter(Boolean).concat(chips > 0 ? [`${Math.round(chips)} CHIPS`] : []).join(' + ');
       break;
     }
     case 'gunsmith':

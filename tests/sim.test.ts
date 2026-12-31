@@ -646,7 +646,7 @@ describe('finite enemies and boss rooms', () => {
     expect(f.gateClosed).toBe(true);
     expect(f.gate.every((i) => f.tiles[i] === T_SOLID)).toBe(true);
     expect(room.every((e) => e.state !== 'idle')).toBe(true);
-    hurtEnemy(w, groom, 99999, p);
+    groom.hp = 1; hurtEnemy(w, groom, 99999, p);
     // beat the boss and the fight is over: whoever is left loses heart
     expect(room.every((e) => e.dead || !e.bossRoom)).toBe(true);
     expect(el.open).toBe(true);
@@ -700,7 +700,7 @@ describe('Speed Dealer (D28)', () => {
   it('is the bane of the Gambler: Kenny gets extra loot, and some of the chips back', () => {
     const { w, boss, p } = bossFight(3, 'speeddealer');
     boss.pot = 400;
-    hurtEnemy(w, boss, 1e6, p);
+    boss.hp = 1; hurtEnemy(w, boss, 1e6, p);
     expect(w.pickups.filter((k) => k.kind === 'prize').length).toBe(2); // his own crate and the bane bonus
     expect(w.pickups.filter((k) => k.kind === 'chips').reduce((n, k) => n + k.value, 0)).toBeGreaterThanOrEqual(200);
     expect(w.floor.objectiveDone).toBe(true);
@@ -769,7 +769,7 @@ describe('Pit Boss (D29)', () => {
   });
   it('drops no chips; beating him clears the boss room', () => {
     const { w, boss, p } = pitFight(9);
-    hurtEnemy(w, boss, 1e6, p);
+    boss.hp = 1; hurtEnemy(w, boss, 1e6, p);
     expect(w.pickups.filter((k) => k.kind === 'chips').length).toBe(0);
     expect(w.floor.objectiveDone).toBe(true);
     expect(w.status).toBe('playing');

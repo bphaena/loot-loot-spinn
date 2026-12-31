@@ -7,6 +7,7 @@ import { CHARMS } from '../data/charms';
 import { COASTER } from '../data/coaster';
 import { ENEMIES } from '../data/enemies';
 import { rarityInk } from '../data/rarities';
+import { SIDE_GAMES } from '../data/rooms';
 import { ruleById } from '../data/rules';
 import { sampleById } from '../data/samples';
 import { PARTS } from '../data/weapons';
@@ -129,7 +130,15 @@ export class Hud {
 
     // side room games
     const room = sideRoomAt(f, p.x, p.y);
-    if (room?.state === 'active' && room.kind === 'club21') { const n = Math.ceil(room.shots - 0.001); u.loud(640, 118, `${n} / 21`, 54, n > 21 ? '#ff3b3b' : n > 16 ? '#ffd23e' : '#ffffff'); u.text(640, 152, n > 21 ? 'BUST. Well, finish them off anyway.' : 'beat them all in 21 shots or fewer', 13, '#ffffff', 0.5, 0.5); }
+    if (room?.state === 'active') {
+      const G = SIDE_GAMES, crew = w.enemies.some((e) => e.room === room.id && !e.dead && !e.card);
+      if (room.kind === 'club21') {
+        u.loud(640, 112, `${room.sum}`, 60, room.sum > 15 ? '#ffd23e' : '#ffffff'); u.text(640, 150, crew ? 'THE PIT CREW IS HERE' : `you need exactly 21. That is ${21 - room.sum} more`, 14, crew ? '#ff8a8a' : '#ffffff', 0.5, 0.5);
+        u.text(640, 170, `HAND ${Math.min(G.club21.hands, room.stage + 1)} OF ${G.club21.hands}     BUSTS ${room.busts} / ${G.club21.maxBusts}`, 12, '#c8b8e0', 0.5, 0.5);
+      } else if (room.kind === 'vip') u.loud(640, 100, `ROUND ${Math.min(G.vip.rounds.length, room.stage + 1)} OF ${G.vip.rounds.length}`, 32, '#ffd23e');
+      else if (room.kind === 'hotseat') { u.bar(440, 92, 400, 22, room.fill, room.light && Math.hypot(p.x - room.light.x, p.y - room.light.y) < G.hotseat.radius ? 0xffe14a : 0x8a7aa0); u.text(640, 103, 'STAY IN THE LIGHT', 14, '#ffffff', 0.5, 0.5); }
+      else u.text(640, 190, `${Math.max(0, room.wave)} balls left`, 14, '#ffd23e', 0.5, 0.5);
+    }
     const r = f.roulette;
     if (r) {
       const col = r.call === 0 ? '#ff4a5a' : '#ffffff', y = boss ? 146 : 128;

@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import { assetImage, playSound } from '../assets/loader';
 import { econ } from '../data/balance';
-import { BELLS, BUFFET, GUNSMITH, MACHINES, PLINKO, SEVENS, VAULT, WHEEL, type MachineKind } from '../data/machines';
+import { BELLS, BONUS, BUFFET, DOUBLE, GUNSMITH, MACHINES, PLINKO, POTS, SEVENS, VAULT, WHEEL, type MachineKind, type PotId } from '../data/machines';
 import { RARITIES, rarityInk } from '../data/rarities';
 import { CORE_PARTS, partPower, PARTS, PARTS_BY_KIND, PART_SLOTS, SLOT_NAMES, WEAPON_BASES } from '../data/weapons';
 import { effectiveStats, gearName, gunPower, gunRarity } from '../sim/gear';
@@ -21,6 +21,8 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const easeOut = (t: number, p = 3) => 1 - Math.pow(1 - clamp(t), p);
 const bounce = (t: number) => { t = clamp(t); return t < 0.6 ? (t / 0.6) ** 2 : t < 0.85 ? 1 - 0.1 * (1 - ((t - 0.725) / 0.125) ** 2) : 1; };
+const IDLE_GRID = ['cherry', 'seven', 'bell', 'clover', 'seven', 'bullet', 'shoe', 'seven', 'cherry'];
+const LINE_INK = [0xffffff, 0x5af0ff, 0x9aff6a, 0xff8ad8, 0xffa02e];
 const FOOD_INK: Record<string, number> = { shrimp: 0xff9a2e, steak: 0xff5a5a, cake: 0xff8ad8, egg: 0xffe14a, lobster: 0xff3b3b, pie: 0xe0a868, grape: 0xa35cff, dinner: 0x5af0ff };
 const DELTA_INK = (d: number) => (d >= 5 ? 0xffd23e : d >= 3 ? 0xff5ad1 : d === 2 ? 0x5af0ff : d === 1 ? 0x35d455 : d === 0 ? 0x6a7a8a : 0xff3b3b);
 
@@ -37,17 +39,26 @@ export class MachineView {
   private lastStep = -1; private lastPhase = ''; private lastReels: string[] = []; private prevReels: string[] = [];
   private stops = 0; private lever = 0; private shake = 0; private openT = 0; private wheelRot = 0; private wheelTick = 0;
   private party = { t: 0, max: 1, good: 0, msg: '', won: 0 };
-  private doom = 0; private roll = 0; private sad = 0;
+  private doom = 0; private roll = 0; private sad = 0; private restT = 0; private bonusT = 0; private potRoll: Record<string, number> = {};
 
   constructor(private scene: Phaser.Scene, depth: number) {
     this.under = new Ui(scene, depth + 1, 0); this.reel = new Ui(scene, depth + 3, 0); this.top = new Ui(scene, depth + 7, 0); this.fx = new Ui(scene, depth + 9, 0);
     this.depth = depth;
   }
   private depth: number;
+  private w!: World; private p!: Player;
 
   get isOpen(): boolean { return this.propId !== null; }
   /** Still celebrating (prizes wait their turn). */
   get partying(): boolean { return this.party.t > 0 && this.party.good >= 1; }
+  /** Holding the key down: spin again as soon as the last one has had its moment. */
+  again(m: Machine, w: World, p: Player): Action | null {
+    if ((m.phase !== 'idle' && m.phase !== 'result') || (this.partying && this.party.good >= 2) || this.bonusT > 0 || this.restT < 0.22 || p.picks.length) return null;
+    if (m.free <= 0 && (p.chips < machinePrice(w, p, m) || (m.kind === 'bells' && m.wager !== 'chips'))) return null;
+    return { type: 'm', op: 'spin', n: 1 };
+  }
+  /** The last bulb lit up. */
+  bonusReady(): void { this.bonusT = 1.7; playSound(this.scene, 'winBig'); this.shake = 0.4; for (let i = 0; i < 70; i++) this.spark(640, 330, [0xffd23e, 0xfff2a0, 0xffffff][i % 3], 760); }
   hurry(): void { this.party.t = Math.min(this.party.t, 0.12); }
 
   open(prop: Prop): void {
@@ -71,7 +82,7 @@ export class MachineView {
       this.wheelRot = prop.id;
     }
     this.openT = 0; this.bits = []; this.pops = []; this.party.t = 0; this.doom = 0; this.roll = 0; this.lastPhase = prop.machine!.phase; this.lastStep = -1;
-    this.prevReels = []; this.lastReels = prop.machine!.show?.kind === 'sevens' ? prop.machine!.show.reels : ['seven', 'seven', 'seven'];
+    this.prevReels = []; this.restT = 0; this.bonusT = 0; this.lastReels = prop.machine!.show?.kind === 'sevens' ? prop.machine!.show.grid : IDLE_GRID;
   }
 
   close(): void {
@@ -88,7 +99,8 @@ export class MachineView {
     const good = m.good, quiet = m.kind === 'gunsmith' && good < 3;
     this.sad = 0;
     if (good >= 1 && !quiet) {
-      this.party = { t: good >= 3 ? 2.6 : good === 2 ? 1.5 : 0.8, max: good >= 3 ? 2.6 : good === 2 ? 1.5 : 0.8, good, msg: m.msg, won: m.won };
+      const pot = /POT!/.test(m.msg), long = pot ? 3.4 : good >= 3 ? 2.6 : good === 2 ? 1.4 : 0.7;
+      this.party = { t: long, max: long, good, msg: m.msg, won: m.won };
       playSound(this.scene, good >= 3 ? 'winHuge' : good === 2 ? 'winBig' : 'winSmall');
       this.shake = good >= 3 ? 0.8 : good === 2 ? 0.35 : 0.1;
       const n = good >= 3 ? 90 : good === 2 ? 40 : 14;
@@ -119,6 +131,7 @@ export class MachineView {
     const m = prop.machine!, def = MACHINES[m.kind], out: Action[] = [];
     this.openT += dt; this.shake = Math.max(0, this.shake - dt); this.doom = Math.max(0, this.doom - dt); this.sad = Math.max(0, this.sad - dt);
     if (this.party.t > 0) this.party.t -= dt;
+    this.w = w; this.p = p;
     const { under, reel, top, fx } = this;
     for (const u of [under, reel, top, fx]) { u.begin(); u.mouse(mouse); }
     // slides up from the floor when you walk up to it
@@ -128,7 +141,8 @@ export class MachineView {
 
     const spinning = m.phase === 'spin', t = spinning ? m.busyMax - m.busy : m.busyMax;
     if (spinning && this.lastPhase !== 'spin') { this.stops = 0; this.lastStep = -1; this.lever = 1; this.prevReels = this.lastReels; this.party.t = 0; this.snd('lever'); if (m.paid > 0) this.pop(200, 640, `-${m.paid}`, 26, '#ff8a8a'); }
-    if (m.show?.kind === 'sevens') this.lastReels = m.show.reels;
+    if (m.show?.kind === 'sevens') this.lastReels = m.show.grid;
+    this.restT = spinning || this.party.t > 0 && this.party.good >= 2 ? 0 : this.restT + dt; this.bonusT = Math.max(0, this.bonusT - dt);
     this.lastPhase = m.phase;
     this.lever = Math.max(0, this.lever - dt * 1.6);
 
@@ -142,11 +156,15 @@ export class MachineView {
       case 'wheel': this.wheel(time, dt, m, t, spinning); break;
       case 'vault': this.vault(time, w, m, t, spinning); break;
     }
-    if (m.kind === 'wheel') { top.loud(640, 40, def.name, 46, css(def.color)); top.rect(400, 72, 480, 3, def.color2); } else top.loud(640, 44, def.name, 50, css(def.color));
+    if (m.kind === 'wheel') { top.loud(640, 40, def.name, 46, css(def.color)); top.rect(400, 72, 480, 3, def.color2); } else top.loud(640, 38, def.name, 44, css(def.color));
+    if (m.golden && spinning || m.hot > 0) this.gilded(time);
+    this.bonusBar(time, m); this.pots(time, dt, w, m);
     this.bulbs(time, spinning, m.kind, def.color, def.color2);
     this.deck(time, dt, w, p, m, spinning, act);
+    if (m.show?.kind === 'double' && (spinning || this.party.t > 0 || m.phase === 'result')) this.card(time, m, t, spinning);
     this.particles(dt);
     this.celebrate(time);
+    if (this.bonusT > 0) this.bonusBanner(time, m);
     if (this.sad > 0) this.front!.setTint(Phaser.Display.Color.GetColor(255 - this.sad * 110, 255 - this.sad * 110, 255 - this.sad * 80)); else this.front!.clearTint();
     if (this.doom > 0) {
       const k = 1 - this.doom / 1.25;
@@ -166,8 +184,62 @@ export class MachineView {
     }
     for (let i = 0; i < n; i++) {
       const on = (i + tick) % 3 === 0, x = 346 + i * 23.5;
-      for (const y of [14, 74]) { if (on) g.fillStyle(a, 0.35).fillCircle(x, y, 9); g.fillStyle(on ? 0xffffff : b, on ? 1 : 0.55).fillCircle(x, y, on ? 5 : 3.5); }
+      for (const y of [10]) { if (on) g.fillStyle(a, 0.35).fillCircle(x, y, 9); g.fillStyle(on ? 0xffffff : b, on ? 1 : 0.55).fillCircle(x, y, on ? 5 : 3.5); }
     }
+  }
+
+  /** One bulb per spin you pay for. When they are all lit, the golden spins start. */
+  private bonusBar(time: number, m: Machine): void {
+    const b = BONUS[m.kind], u = this.top, x0 = 348, wide = 584, y = m.kind === 'wheel' ? 78 : 74, hot = m.hot > 0 || m.golden || m.heat >= b.need, left = b.need - m.heat;
+    u.g.fillStyle(0x0a0610, 0.92).fillRoundedRect(x0 - 8, y - 12, wide + 16, 24, 12); u.g.lineStyle(2, hot || left === 1 ? 0xffd23e : 0x6a5a7a, 1).strokeRoundedRect(x0 - 8, y - 12, wide + 16, 24, 12);
+    const say = hot ? `${b.name}!  ${b.what}` : left === 1 ? `NEXT SPIN LIGHTS IT UP:  ${b.name}` : `${b.name} in ${left}:  ${b.what}`;
+    const bulbs = Math.min(230, b.need * 24), step = bulbs / b.need;
+    for (let i = 0; i < b.need; i++) {
+      const on = hot || i < m.heat, next = !hot && i === m.heat, cx = x0 + 10 + i * step, glow = on ? 0.4 + Math.sin(time / 120 + i) * 0.2 : next ? 0.15 + Math.sin(time / 160) * 0.15 : 0;
+      if (glow > 0) u.g.fillStyle(0xffd23e, glow).fillCircle(cx, y, 11);
+      u.g.fillStyle(on ? 0xffe88a : 0x3a2a4a, 1).fillCircle(cx, y, 7); if (on) u.g.fillStyle(0xffffff, 0.9).fillCircle(cx - 2, y - 2, 2.4);
+    }
+    u.text(x0 + bulbs + 8, y, say, say.length * 7.85 > wide - bulbs - 8 ? Math.floor((wide - bulbs - 8) / (say.length * 0.604)) : 13, hot ? (Math.floor(time / 160) % 2 ? '#ffffff' : '#ffd23e') : left <= 2 ? '#ffd23e' : '#d8c8f0', 0, 0.5);
+  }
+
+  /** The three pots, always climbing, always about to drop. */
+  private pots(time: number, dt: number, w: World, m: Machine): void {
+    const u = this.top, spot: Record<PotId, [number, number, number]> = { mini: [14, 8, 148], major: [172, 8, 160], grand: [950, 8, 316] };
+    for (const id of Object.keys(POTS) as PotId[]) {
+      const q = POTS[id], [x, y, bw] = spot[id], real = w.pots[id].v * econ(w.floorIndex), was = this.potRoll[id] ?? real, v = (this.potRoll[id] = Math.abs(real - was) < 1 ? real : was + (real - was) * Math.min(1, dt * 5));
+      const k = clamp((w.pots[id].v - q.start) / (q.cap - q.start)), close = k > 0.6, big = id === 'grand', ink = css(q.color), dropping = m.pot === id;
+      u.rect(x, y, bw, 76, 0x0a0610, 0.92); u.frame(x, y, bw, 76, q.color, close ? 3 + Math.sin(time / 110) : 2);
+      if (close) u.glow(x + bw / 2, y + 38, 70 + bw * 0.2, q.color, 0.18 + Math.sin(time / 140) * 0.12);
+      u.text(x + bw / 2, y + 12, q.name, big ? 16 : 13, ink, 0.5, 0.5);
+      u.loud(x + bw / 2, y + 36, Math.floor(v).toLocaleString('en-US'), big ? 38 : 28, real > was + 1 || dropping ? '#ffffff' : ink);
+      u.rect(x + 8, y + 55, bw - 16, 5, 0x2a1a3a); u.rect(x + 8, y + 55, (bw - 16) * k, 5, q.color);
+      u.text(x + bw / 2, y + 67, `MUST DROP BY ${Math.round(q.cap * econ(w.floorIndex)).toLocaleString('en-US')}`, big ? 12 : 9, close ? '#ffffff' : '#a898c0', 0.5, 0.5);
+    }
+  }
+
+  /** Golden spins: the whole machine turns to gold. */
+  private gilded(time: number): void {
+    const u = this.top;
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283 + time / 1700; this.under.g.fillStyle(0xffd23e, 0.12).fillTriangle(640, 340, 640 + Math.cos(a) * 1100, 340 + Math.sin(a) * 1100, 640 + Math.cos(a + 0.2) * 1100, 340 + Math.sin(a + 0.2) * 1100); }
+    u.frame(4, 4, W - 8, DECK_Y - 8, 0xffd23e, 6, 0.5 + Math.sin(time / 120) * 0.35);
+    if (Math.random() < 0.3) this.spark(Math.random() * W, DECK_Y, 0xffd23e, 240, -160, 1.4);
+  }
+  private bonusBanner(time: number, m: Machine): void {
+    const b = BONUS[m.kind], u = this.fx, k = 1 - this.bonusT / 1.7, pop = k < 0.12 ? 0.3 + (k / 0.12) * 0.9 : 1.2 - Math.min(0.2, (k - 0.12) * 2), a = Math.min(1, this.bonusT * 5);
+    u.rect(0, 210, W, 236, 0x0a0610, 0.82 * a); u.rect(0, 210, W, 6, 0xffd23e, a); u.rect(0, 440, W, 6, 0xffd23e, a);
+    u.loud(640, 302, b.name, 104, Math.floor(time / 90) % 2 ? '#ffffff' : '#ffd23e', 0.5, 0.5, a).setScale(pop);
+    u.text(640, 398, b.what, 26, '#ffffff', 0.5, 0.5, a);
+  }
+
+  /** DOUBLE OR NOTHING: one big card, face down, then not. */
+  private card(time: number, m: Machine, t: number, spinning: boolean): void {
+    const s = m.show?.kind === 'double' ? m.show : null; if (!s) return;
+    const u = this.fx, k = spinning ? clamp(t / (m.busyMax * 0.8)) : 1, wide = Math.abs(Math.cos(Math.min(1, k) * Math.PI * 3)), face = k > 0.84, cw = 190 * Math.max(0.05, wide), x = 640, y = 330;
+    u.rect(0, 84, W, DECK_Y - 84, 0x05030a, 0.72); u.glow(x, y, 260, face ? (s.won ? 0xffd23e : 0x6a3a8a) : 0xffffff, 0.35);
+    u.g.fillStyle(0x000000, 0.5).fillRoundedRect(x - cw / 2 + 8, y - 124, cw, 266, 12); u.g.fillStyle(face ? 0xfffaf0 : 0x8a1428, 1).fillRoundedRect(x - cw / 2, y - 133, cw, 266, 12); u.g.lineStyle(5, 0xffd23e, 1).strokeRoundedRect(x - cw / 2, y - 133, cw, 266, 12);
+    if (wide > 0.5) { if (face) u.loud(x, y, s.card ? 'BLACK' : 'RED', 54, s.card ? '#15101c' : '#d81c34').setScale(wide, 1); else u.image(x, y, 'icon_coin', 6).setScale(6 * wide, 6); }
+    u.text(x, y + 162, `you said ${s.pick ? 'BLACK' : 'RED'}, for ${(s.stake * 2).toLocaleString('en-US')}`, 20, '#ffffff', 0.5, 0.5);
+    if (!spinning) u.loud(x, y - 172, s.won ? 'DOUBLED!' : 'NOTHING.', 60, s.won ? (Math.floor(time / 90) % 2 ? '#ffffff' : '#ffd23e') : '#a898c0');
   }
 
   /** The buttons along the bottom: money, bet, SPIN, and what this machine is all about. */
@@ -205,19 +277,30 @@ export class MachineView {
       g.fillStyle(spinning ? 0x5a4a6a : can ? 0xc81020 : 0x4a3a44, 1).fillRoundedRect(x, y + 6, bw, bh, 18);
       g.fillStyle(spinning ? 0x7a6a8a : can ? (over ? 0xff6a5a : 0xff3b3b) : 0x6a5a64, 1).fillRoundedRect(x, y, bw, bh - 4, 18);
       g.fillStyle(0xffffff, can ? 0.28 : 0.1).fillRoundedRect(x + 10, y + 6, bw - 20, 18, 9);
-      const label = spinning ? 'SKIP' : free ? 'FREE SPIN' : m.kind === 'plinko' ? 'DROP' : m.kind === 'vault' ? 'CRACK IT' : 'SPIN';
+      const label = spinning ? 'SKIP' : m.hot > 0 ? 'GOLDEN SPIN' : free ? 'FREE SPIN' : m.kind === 'plinko' ? 'DROP' : m.kind === 'vault' ? 'CRACK IT' : 'SPIN';
       u.loud(x + bw / 2, y + 27, label, 36, can || spinning ? '#ffffff' : '#b0a0aa');
       const cost = spinning ? 'press again to skip' : free ? `${m.free} on the house` : m.kind === 'bells' && m.wager === 'blood' ? `${price} of your health` : m.kind === 'bells' && m.wager === 'gun' ? 'your spare gun' : `${price} chips`;
       u.text(x + bw / 2, y + 56, `[F] ${cost}`, 14, can || spinning ? '#fff2c0' : '#ff8a8a', 0.5, 0.5);
       if (over && u.click) { if (spinning) act('skip'); else act('spin'); }
       if (!spinning && !can && !free) u.text(640, Y + 103, m.kind === 'bells' && m.wager === 'gun' ? 'You need a second gun to bet' : `Not enough. Go and beat up some guests.`, 12, '#ffb0b0', 0.5, 0.5);
-      else if (m.paidSpins > 0 && !spinning) u.text(640, Y + 103, m.kind === 'wheel' ? 'the price doubles every time' : 'every spin here makes this machine greedier', 12, '#f0e0ff', 0.5, 0.5, 0.8);
+      else if (m.kind !== 'gunsmith') u.text(640, Y + 103, 'hold F to keep spinning', 12, '#f0e0ff', 0.5, 0.5, 0.8);
       // LUCKY 7s: hold the pair
       if (m.kind === 'sevens' && m.canHold && !spinning) {
         const cost = holdPrice(w, p, m), ok = p.chips >= cost;
         u.g.fillStyle(0xffd23e, 0.25 + Math.abs(Math.sin(time / 120)) * 0.4).fillRoundedRect(782, Y + 8, 216, 84, 20);
         if (u.button(788, Y + 14, 204, 72, '', ok, 0xffd23e)) act('hold');
-        u.loud(890, Y + 38, 'HOLD THE PAIR', 26, ok ? '#ffd23e' : '#8a7a8a'); u.text(890, Y + 66, `[H] respin one reel: ${cost}`, 12, '#ffffff', 0.5, 0.5);
+        u.loud(890, Y + 38, 'HOLD TWO', 28, ok ? '#ffd23e' : '#8a7a8a'); u.text(890, Y + 66, `[H] respin reel ${m.holdReel + 1}: ${cost}`, 12, '#ffffff', 0.5, 0.5);
+      }
+      // DOUBLE OR NOTHING
+      if (m.stake > 0 && !spinning) {
+        u.text(890, Y + 12, `DOUBLE ${m.stake.toLocaleString('en-US')} OR NOTHING?`, 13, '#ffffff', 0.5, 0.5);
+        for (let i = 0; i < 2; i++) {
+          const x = 788 + i * 106, over2 = u.over(x, Y + 24, 98, 62);
+          u.g.fillStyle(i ? 0x15101c : 0xb8101e, 1).fillRoundedRect(x, Y + 24, 98, 62, 12); u.g.lineStyle(over2 ? 5 : 3, 0xffd23e, 1).strokeRoundedRect(x, Y + 24, 98, 62, 12);
+          u.loud(x + 49, Y + 46, i ? 'BLACK' : 'RED', 24, '#ffffff'); u.text(x + 49, Y + 72, i ? '[B]' : '[R]', 13, '#ffd23e', 0.5, 0.5);
+          if (over2 && u.click) act('double', i);
+        }
+        u.text(890, Y + 98, m.doubled ? `doubled ${m.doubled} of ${DOUBLE.max}. Or just walk away.` : 'a fair card. Or just walk away.', 11, '#f0e0ff', 0.5, 0.5);
       }
     } else {
       const s = m.show;
@@ -244,7 +327,7 @@ export class MachineView {
   // ------------------------------------------------------------------ a spinning drum
 
   /** Draws one drum. T = when it stops, `final` = what it lands on. Returns true once stopped. */
-  private drum(x: number, y: number, w: number, h: number, t: number, T: number, final: string, pool: string[], seed: number, scale: number, rows = 3): boolean {
+  private drum(x: number, y: number, w: number, h: number, t: number, T: number, final: string | string[], pool: string[], seed: number, scale: number, rows = 3, before?: string[]): boolean {
     const cell = h / rows, dist = Math.round(10 + T * 13);
     const k = clamp(t / T);
     let pos = dist * (k >= 1 ? 1 : k < 0.12 ? (k * k * 3.4) : 1 - Math.pow(1 - k, 1.7) * (1 - 0.12 * 0.12 * 3.4) / Math.pow(0.88, 1.7));
@@ -253,7 +336,9 @@ export class MachineView {
     const base = Math.floor(pos), frac = pos - base, blur = k < 0.75 && k > 0.05;
     for (let r = -1; r <= rows; r++) {
       const n = base + 1 - r + Math.floor(rows / 2); // which stop of the strip is in this row
-      const sym = n === dist + 1 ? final : pool[Math.floor(hash(n * 3.7 + seed * 17.3) * pool.length)];
+      // the strip starts on what was showing before and ends on the result
+      const at = Array.isArray(final) ? dist + 2 - n : 9, was = 2 - n;
+      const sym = Array.isArray(final) ? (at >= 0 && at < 3 ? final[at] : before && was >= 0 && was < 3 ? before[was] : pool[Math.floor(hash(n * 3.7 + seed * 17.3) * pool.length)]) : n === dist + 1 ? final : pool[Math.floor(hash(n * 3.7 + seed * 17.3) * pool.length)];
       const cy = y + (r + 0.5 + frac) * cell;
       if (cy < y - cell * 0.6 || cy > y + h + cell * 0.6) continue;
       const near = 1 - Math.abs(cy - (y + h / 2)) / (h * 0.75);
@@ -269,43 +354,62 @@ export class MachineView {
   // ------------------------------------------------------------------ LUCKY 7s
 
   private sevens(time: number, m: Machine, t: number, spinning: boolean): void {
-    const g = GLASS.sevens, show = m.show?.kind === 'sevens' ? m.show : null, reels = show?.reels ?? ['seven', 'seven', 'seven'];
-    const match = reels[0] === reels[1], cx = (i: number) => g.x + i * (g.w + g.gap);
-    const T = show?.held ? m.busyMax * 0.9 : 0;
+    const g = GLASS.sevens, u = this.top, show = m.show?.kind === 'sevens' ? m.show : null, grid = show?.grid ?? this.lastReels, cell = g.h / 3;
+    const cx = (i: number) => g.x + i * (g.w + g.gap) + g.w / 2, cy = (r: number) => g.y + (r + 0.5) * cell, col = (q: string[], c: number) => q.slice(c * 3, c * 3 + 3);
+    const same = (a: string, b: string) => a === b || a === 'wild' || b === 'wild';
+    // lines that only need the last reel: they stay lit while it takes its time
+    const held = show && show.held >= 0 ? show.held : -1, last = held >= 0 ? held : 2, others = [0, 1, 2].filter((c) => c !== last);
+    const near = SEVENS.lines.map((rows, i) => ({ rows, i })).filter(({ rows }) => same(grid[others[0] * 3 + rows[others[0]]], grid[others[1] * 3 + rows[others[1]]]));
     let stopped = 0;
     for (let i = 0; i < 3; i++) {
-      const still = show?.held && this.prevReels[i] === reels[i] && this.prevReels.filter((r) => r === reels[i]).length >= 2;
-      const stop = show?.held ? (still ? 0.001 : T) : m.busyMax * [0.36, 0.58, match ? 0.95 : 0.78][i];
-      const done = this.drum(cx(i), g.y, g.w, g.h, show ? t : 99, stop, reels[i], SEVENS.symbols, i + m.spins * 5, 6.8);
-      if (done) stopped++;
-      if (still || (!spinning && m.canHold && reels.filter((r) => r === reels[i]).length === 2)) { this.top.frame(cx(i) + 4, g.y + g.h / 2 - 62, g.w - 8, 124, 0xffd23e, 5, 0.6 + Math.sin(time / 90) * 0.4); this.top.text(cx(i) + g.w / 2, g.y + g.h - 24, still ? 'HELD' : '', 18, '#ffd23e', 0.5, 0.5); }
+      const stop = held >= 0 ? (i === held ? m.busyMax * 0.92 : 0.001) : m.busyMax * [0.3, 0.52, near.length ? 0.95 : 0.74][i];
+      if (this.drum(g.x + i * (g.w + g.gap), g.y, g.w, g.h, show && spinning ? t : 99, stop, col(grid, i), SEVENS.symbols, i + m.spins * 5, 6.2, 3, col(this.prevReels.length ? this.prevReels : IDLE_GRID, i))) stopped++;
+      if (held >= 0 && i !== held && spinning) { u.frame(g.x + i * (g.w + g.gap) + 3, g.y + 3, g.w - 6, g.h - 6, 0xffd23e, 5, 0.6 + Math.sin(time / 90) * 0.4); u.loud(cx(i), g.y + g.h - 20, 'HELD', 22, '#ffd23e'); }
+      if (!spinning && m.canHold && i === m.holdReel) { u.frame(g.x + i * (g.w + g.gap) + 3, g.y + 3, g.w - 6, g.h - 6, 0xff5ad1, 5, 0.5 + Math.sin(time / 110) * 0.5); u.loud(cx(i), g.y + g.h - 20, 'AGAIN?', 22, '#ff8ad8'); }
     }
-    if (spinning) {
+    const trace = (rows: number[], i: number, alpha: number, thick: number, only?: number[]) => {
+      const pts = (only ?? [0, 1, 2]).map((c) => [cx(c), cy(rows[c])]);
+      u.g.lineStyle(thick + 6, 0x12060c, alpha * 0.7); for (let k = 1; k < pts.length; k++) u.g.lineBetween(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
+      u.g.lineStyle(thick, LINE_INK[i], alpha); for (let k = 1; k < pts.length; k++) u.g.lineBetween(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
+    };
+    if (spinning && show) {
       this.ticks(stopped);
-      // two the same and one to go
-      if (match && stopped === 2 && !show?.held) { this.top.glow(cx(2) + g.w / 2, g.y + g.h / 2, 210, 0xffd23e, 0.35 + Math.sin(time / 40) * 0.2); this.top.frame(cx(2), g.y, g.w, g.h, 0xffd23e, 6, 0.6 + Math.sin(time / 50) * 0.4); }
+      if (stopped === 2 && near.length) {
+        for (const q of near) { trace(q.rows, q.i, 0.4 + Math.sin(time / 60 + q.i) * 0.3, 5, others); u.glow(cx(last), cy(q.rows[last]), 95 + Math.sin(time / 50) * 14, LINE_INK[q.i], 0.45); }
+        u.frame(g.x + last * (g.w + g.gap), g.y, g.w, g.h, 0xffd23e, 6, 0.6 + Math.sin(time / 50) * 0.4);
+        const best = near.some((q) => grid[others[0] * 3 + q.rows[others[0]]] === 'seven');
+        u.loud(cx(last), g.y - 22, best ? 'COME ON, SEVEN!' : near.length > 1 ? `${near.length} WAYS TO WIN` : 'COME ON...', 24, best ? '#ff5a5a' : '#fff2a0');
+      }
     }
-    const won = !spinning && show?.win;
-    const y = g.y + g.h / 2;
-    this.top.g.lineStyle(3, won ? 0xffffff : 0xff3b3b, won ? 0.9 : 0.4).lineBetween(g.x - 14, y, g.x + 3 * g.w + 2 * g.gap + 14, y);
-    if (won) for (let i = 0; i < 3; i++) this.top.glow(cx(i) + g.w / 2, y, 90 + Math.sin(time / 90 + i) * 14, 0xffd23e, 0.5);
-    // the paytable
-    const u = this.top;
-    u.rect(24, 108, 268, 446, 0x1c0208, 0.86); u.frame(24, 108, 268, 446, 0xffd23e, 3);
-    u.loud(158, 132, 'THREE OF A KIND', 24, '#ffd23e');
-    SEVENS.wins.slice().reverse().forEach((s, i) => {
-      const ry = 180 + i * 62, hit = won === s.id;
-      if (hit) u.rect(30, ry - 28, 256, 56, 0xffd23e, 0.35 + Math.sin(time / 70) * 0.2);
-      u.image(64, ry, `icon_${s.id}`, 2.9);
-      u.text(100, ry, s.label, s.label.length > 13 ? 13 : 17, hit ? '#ffffff' : '#ffe8c0', 0, 0.5);
+    // the winning lines light up one after another
+    const lines = !spinning && show ? show.lines : [];
+    lines.forEach((l, k) => {
+      const rows = SEVENS.lines[l.line], on = lines.length === 1 || Math.floor(time / 420) % lines.length === k;
+      trace(rows, l.line, on ? 0.95 : 0.25, on ? 8 : 4);
+      if (on) for (let c = 0; c < 3; c++) { const s = grid[c * 3 + rows[c]]; u.glow(cx(c), cy(rows[c]), 74 + Math.sin(time / 80 + c) * 10, LINE_INK[l.line], 0.6); u.image(cx(c), cy(rows[c]), `icon_${s}`, 6.6 + Math.sin(time / 90 + c) * 0.7, 0xffffff, Math.sin(time / 130 + c) * 0.08); }
     });
+    // little numbers for the five lines
+    [[1, 0], [0, 1], [2, 2]].forEach(([r, i]) => { for (const x of [g.x - 22, g.x + 3 * g.w + 2 * g.gap + 22]) { const hit = lines.some((l) => l.line === i); u.g.fillStyle(hit ? 0xffffff : LINE_INK[i], hit ? 1 : 0.85).fillCircle(x, cy(r), hit ? 12 : 9); } });
+    // the paytable
+    u.rect(24, 108, 268, 446, 0x1c0208, 0.88); u.frame(24, 108, 268, 446, 0xffd23e, 3);
+    u.loud(158, 130, 'THREE ON A LINE', 24, '#ffd23e');
+    const bet = machinePrice(this.w, this.p, { ...m, free: 0 }) * (m.hot > 0 || m.golden ? 2 : 1);
+    SEVENS.wins.slice().reverse().forEach((s, i) => {
+      const ry = 172 + i * 55, hit = lines.some((l) => l.sym === s.id), pays = { bell: SEVENS.bellPays, bullet: SEVENS.bulletPays, seven: SEVENS.sevenPays }[s.id as 'bell'];
+      if (hit) u.rect(30, ry - 25, 256, 50, 0xffd23e, 0.35 + Math.sin(time / 70) * 0.2);
+      u.image(62, ry, `icon_${s.id}`, 2.7);
+      const label = s.id === 'bell' ? `${Math.round(bet * pays)} CHIPS` : s.id === 'bullet' ? `AMMO + ${Math.round(bet * pays)}` : s.id === 'seven' ? 'JACKPOT!' : s.label;
+      u.text(98, ry - (s.id === 'seven' ? 8 : 0), label, 17, hit ? '#ffffff' : '#ffe8c0', 0, 0.5);
+      if (s.id === 'seven') u.text(98, ry + 12, `${Math.round(bet * pays)} + charm + gun`, 12, '#ffd23e', 0, 0.5);
+    });
+    u.image(62, 172 + 6 * 55 - 6, 'icon_wild', 2.7, 0xffffff, Math.sin(time / 300) * 0.1); u.text(98, 172 + 6 * 55 - 6, 'IS ANYTHING', 17, '#9af0ff', 0, 0.5);
     // the lever
-    const lx = g.x + 3 * g.w + 2 * g.gap + 95, pull = this.lever > 0 ? Math.sin((1 - this.lever) * Math.PI) : 0, ly = y - 118 + pull * 176;
+    const y = g.y + g.h / 2, lx = g.x + 3 * g.w + 2 * g.gap + 95, pull = this.lever > 0 ? Math.sin((1 - this.lever) * Math.PI) : 0, ly = y - 118 + pull * 176;
     u.g.lineStyle(15, 0x6a6a7c, 1).lineBetween(lx, y + 40, lx, ly); u.g.lineStyle(7, 0xf4f4ff, 1).lineBetween(lx - 2, y + 40, lx - 2, ly);
     u.g.fillStyle(0xa00a1c, 1).fillCircle(lx, ly, 25); u.g.fillStyle(0xff3b3b, 1).fillCircle(lx - 2, ly - 3, 21); u.g.fillStyle(0xffffff, 0.8).fillCircle(lx - 9, ly - 11, 6);
-    u.wrap(1106, 150, 160, m.dry >= SEVENS.maxDry ? 'THE NEXT SPIN CANNOT LOSE' : 'It never loses three times in a row.', 14, m.dry >= SEVENS.maxDry ? '#9aff6a' : '#ffe8c0', 0);
-    for (let i = 0; i < SEVENS.maxDry; i++) { u.g.fillStyle(i < m.dry ? 0xff3b3b : 0x3a0a14, 1).fillCircle(1118 + i * 30, 236, 10); }
-    u.text(1106, 254, 'losses in a row', 11, '#ffb0b0');
+    const cold = m.dry >= SEVENS.maxDry;
+    u.wrap(1112, 150, 150, cold ? 'THE NEXT SPIN CANNOT LOSE' : `Never more than ${SEVENS.maxDry} losses in a row.`, 14, cold ? '#9aff6a' : '#ffe8c0', 0);
+    for (let i = 0; i < SEVENS.maxDry; i++) { u.g.fillStyle(i < m.dry ? 0xff3b3b : 0x3a0a14, 1).fillCircle(1122 + i * 28, 226, 10); }
   }
 
   private ticks(stopped: number): void {
@@ -413,7 +517,7 @@ export class MachineView {
           for (const i of cur.win) { const [x, y] = at(i); for (let k = 0; k < 3; k++) this.spark(x, y, FOOD_INK[before[i]], 330, 700, 0.6); }
           const [x, y] = at(cur.win[Math.floor(cur.win.length / 2)]);
           this.pop(clamp(x, 480, 800), y, `+${Math.round(cur.pay * bet)}`, 38 + stepNo * 7, ['#ffffff', '#ffe14a', '#ff9a2e', '#ff5ad1', '#5af0ff'][Math.min(4, stepNo)]);
-          if (stepNo >= 1) this.pop(640, 130, `CHAIN ${stepNo + 1}!`, 40 + stepNo * 8, '#ffe14a', 0.8);
+          if (stepNo >= 1) this.pop(640, 176, `CHAIN ${stepNo + 1}!`, 40 + stepNo * 8, '#ffe14a', 0.8);
           if (stepNo + 1 === BUFFET.charmAt) this.pop(640, 380, 'CHARM!', 84, '#9aff6a', 1);
           if (stepNo + 1 === BUFFET.gunAt) this.pop(640, 380, 'GUN!', 96, '#5af0ff', 1);
         }
@@ -602,7 +706,7 @@ export class MachineView {
       if (spinning && si * 2 + (land ? 1 : 0) !== this.lastStep) {
         this.lastStep = si * 2 + (land ? 1 : 0);
         if (land) {
-          if (s.fresh.length) { this.snd('vaultCoin'); this.shake = 0.12 + s.fresh.length * 0.05; if (si > 0) this.pop(640, 96, 'RESET TO 3!', 34, '#9aff6a', 0.6); for (const i of s.fresh) { const x = g.x + (i % 5 + 0.5) * g.cw, y = g.y + (Math.floor(i / 5) + 0.5) * g.ch; for (let k = 0; k < 10; k++) this.spark(x, y, 0xffd23e, 340, 600, 0.6); if (s.cells[i]!.k !== 'coin') this.pop(x, y - 40, { charm: 'CHARM!', gun: 'GUN!', double: 'x2 ALL!', coin: '' }[s.cells[i]!.k], 34, '#ffffff'); } }
+          if (s.fresh.length) { this.snd('vaultCoin'); this.shake = 0.12 + s.fresh.length * 0.05; if (si > 0) this.pop(640, 140, 'RESET TO 3!', 34, '#9aff6a', 0.6); for (const i of s.fresh) { const x = g.x + (i % 5 + 0.5) * g.cw, y = g.y + (Math.floor(i / 5) + 0.5) * g.ch; for (let k = 0; k < 10; k++) this.spark(x, y, 0xffd23e, 340, 600, 0.6); if (s.cells[i]!.k !== 'coin') this.pop(x, y - 40, { charm: 'CHARM!', gun: 'GUN!', double: 'x2 ALL!', coin: '' }[s.cells[i]!.k], 34, '#ffffff'); } }
           else { this.snd('reelStop'); if (s.left === 1) this.snd('tension'); }
         } else this.snd('reelTick');
       }
@@ -664,7 +768,7 @@ export class MachineView {
       for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283 + time / 1400; u.g.fillStyle([0xffd23e, 0xff5ad1, 0x5af0ff][i % 3], (big ? 0.3 : 0.16) * Math.min(1, q.t * 4)).fillTriangle(640, 330, 640 + Math.cos(a) * 1100, 330 + Math.sin(a) * 1100, 640 + Math.cos(a + 0.17) * 1100, 330 + Math.sin(a + 0.17) * 1100); }
       if (big && Math.random() < 0.8) { this.coin(100 + Math.random() * 1080, 760); this.coin(100 + Math.random() * 1080, 760); }
     }
-    const word = big ? (q.won > 3000 ? 'STUPID MONEY' : 'MEGA WIN') : q.good === 2 ? 'BIG WIN' : 'WINNER', pop = k < 0.14 ? 0.3 + (k / 0.14) * 0.95 : 1.25 - Math.min(0.25, (k - 0.14) * 2);
+    const pot = /THE (\w+) POT!/.exec(q.msg)?.[1], word = pot ? `${pot} POT` : big ? (q.won > 3000 ? 'STUPID MONEY' : 'MEGA WIN') : q.good === 2 ? 'BIG WIN' : 'WINNER', pop = k < 0.14 ? 0.3 + (k / 0.14) * 0.95 : 1.25 - Math.min(0.25, (k - 0.14) * 2);
     u.loud(640, q.good >= 2 ? 262 : 316, word, big ? 128 : q.good === 2 ? 92 : 56, big ? ['#ffd23e', '#ffffff', '#ff5ad1'][Math.floor(time / 80) % 3] : '#ffd23e', 0.5, 0.5, Math.min(1, q.t * 5)).setScale(pop).setRotation(big ? Math.sin(time / 130) * 0.04 : 0);
     const count = Math.round(q.won * Math.min(1, k / 0.6));
     u.loud(640, q.good >= 2 ? 382 : 368, q.won > 0 ? `+${count.toLocaleString('en-US')} CHIPS` : q.msg, q.good >= 2 ? 50 : 32, '#ffffff', 0.5, 0.5, Math.min(1, q.t * 5));
@@ -680,6 +784,7 @@ export class MachineView {
     if (m.phase === 'offer') return num === 0 ? a('keep') : num === 1 ? a('leave') : num === 2 ? a('spin') : null;
     if (k === 'F' || k === 'SPACE') { if (this.partying) { this.hurry(); return null; } return a('spin'); }
     if (k === 'H' && m.canHold) return a('hold');
+    if ((k === 'R' || k === 'B') && m.stake > 0) return a('double', k === 'B' ? 1 : 0);
     if (k === 'A' || k === 'D') { const d = k === 'A' ? -1 : 1; return m.kind === 'plinko' ? a('risk', clamp(m.risk + d, 0, 2)) : MACHINES[m.kind].bets.length > 1 ? a('bet', d) : null; }
     if (num >= 0) return m.kind === 'gunsmith' ? a('lock', num) : m.kind === 'plinko' ? a('sel', num) : m.kind === 'bells' && num < 3 ? a('wager', num) : null;
     return null;

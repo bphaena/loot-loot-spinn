@@ -2,11 +2,9 @@
 // It only looks at the world. It never changes it.
 
 import Phaser from 'phaser';
-import { assetImage } from '../assets/loader';
 import { CHIP_DENOMS, CHIP_THROW, ELITES, PARRY, SLICK, TILE } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { THEMES } from '../data/floors';
-import { MACHINES } from '../data/machines';
+import { BONUS, MACHINES } from '../data/machines';
 import { RARITIES, rarityInk } from '../data/rarities';
 import { SIDE_GAMES } from '../data/rooms';
 import { WEAPON_BASES } from '../data/weapons';
@@ -15,8 +13,10 @@ import { armour, chipIdxForValue, parryRadius } from '../sim/core';
 import { gearName } from '../sim/gear';
 import { machinePrice } from '../sim/machines';
 import { railY } from '../sim/map';
-import { patchColor, PATCH } from '../sim/rooms';
-import { T_BATH, T_BOSS, T_COLD, T_SIDE, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Enemy, type Player, type Prop, type World } from '../sim/types';
+import { patchColor } from '../sim/rooms';
+import { type Enemy, type Player, type Prop, type World, type Zone } from '../sim/types';
+import { type Lamp, paintFloor } from './floorPaint';
+import { Lighting } from './lighting';
 import { gunKey, gunTint } from './overlays';
 import { css, Ui } from './ui';
 
@@ -25,6 +25,7 @@ const W = 1280, H = 720, A = TILE / S;
 type Img = Phaser.GameObjects.Image;
 interface View { spr: Img; shadow?: Img; glow?: Img; gun?: Img; aura?: Img }
 const ADD = Phaser.BlendModes.ADD;
+const INK: Record<string, number> = { blast: 0xff3b3b, puddle: 0xff5ad1, cloud: 0x9aff6a, fire: 0xff7a2e, stone: 0xff7a2e, claw: 0xff3b3b, steam: 0xc8f0ff, bomb: 0xffd23e, hat: 0xc08cff };
 const GLOWING: Record<string, number> = { reflect: 0xffd23e, curse: 0xb04dff, rail: 0x2ee6d6, shell: 0x35d455, seven: 0xff3b3b, note: 0xff5ad1, sound: 0xff5ad1, glitter: 0xffb0f0, dove: 0xffffff };
 /** Pictures that point the way they fly. The rest tumble. */
 const POINTS = new Set(['bullet', 'rail', 'pill', 'shell', 'knife', 'spray', 'sound', 'dove', 'feather', 'zap', 'towel']);
@@ -45,12 +46,15 @@ export class WorldView {
   private floorImg?: Img;
   private under: Phaser.GameObjects.Graphics; // drawn on the floor
   readonly ui: Ui; // drawn over everybody
-  private lights: Img[] = [];
+  private lights: Img[] = []; private lamps: Lamp[] = []; readonly light: Lighting;
+  private seenZones = new Map<number, Zone>(); // warnings on the floor: when one runs out, it goes BANG
+  private bangs: { z: Zone; t: number }[] = [];
   private trails: { x1: number; y1: number; x2: number; y2: number; t: number; max: number; color: number; wide: number }[] = [];
 
   constructor(private scene: Phaser.Scene) {
     this.under = scene.add.graphics().setDepth(0.8);
     this.ui = new Ui(scene, 90000, 1);
+    this.light = new Lighting(scene);
   }
 
   /** A line that fades: lightning, whips. */
@@ -59,35 +63,20 @@ export class WorldView {
   // ------------------------------------------------------------------ floor
 
   build(w: World): void {
-    const f = w.floor, theme = THEMES[f.def.theme], scene = this.scene;
+    const f = w.floor, scene = this.scene;
     for (const m of [this.enemyV, this.projV, this.pickV, this.propV]) { for (const v of m.values()) this.kill(v); m.clear(); }
     for (const l of this.lights) l.destroy(); this.lights = [];
     this.floorImg?.destroy();
     if (scene.textures.exists('floor_bg')) scene.textures.remove('floor_bg');
-    // painted at art size (16 pixels a tile) and shown at 3x, so even huge floors are one small picture
-    const canvas = document.createElement('canvas');
-    canvas.width = f.w * A; canvas.height = f.h * A;
+    // one big picture, 32 dots a tile (the rollercoaster is far too long for that and gets 16)
+    const B = f.coaster ? A : A * 2, canvas = document.createElement('canvas');
+    canvas.width = f.w * B; canvas.height = f.h * B;
     const c = canvas.getContext('2d')!;
-    c.imageSmoothingEnabled = false;
-    const put = (key: string, tx: number, ty: number) => c.drawImage(assetImage(scene, key), tx * A, ty * A, A, A);
-    const kind = (tx: number, ty: number) => (tx < 0 || ty < 0 || tx >= f.w || ty >= f.h ? T_WALL : f.tiles[ty * f.w + tx]);
-    for (let ty = 0; ty < f.h; ty++) for (let tx = 0; tx < f.w; tx++) {
-      let t = kind(tx, ty);
-      if (t === T_SOLID) t = [T_SIDE, T_BOSS, T_BATH].find((q) => kind(tx, ty + 1) === q || kind(tx + 1, ty) === q || kind(tx - 1, ty) === q) ?? t; // the floor under a big thing
-      if (t === T_WALL) put(kind(tx, ty + 1) === T_WALL ? theme.wallTile : theme.wallFace, tx, ty);
-      else if (t === T_BATH) put('tile_bath', tx, ty);
-      else if (t === T_WRAP) put('tile_wrap', tx, ty);
-      else if (t === T_BOSS) put('tile_boss_floor', tx, ty);
-      else if (t === T_SIDE) put('tile_side_floor', tx, ty);
-      else if (t === T_COLD) put('tile_cold_floor', tx, ty);
-      else { put(theme.floorTile, tx, ty); if (t === T_TABLE) put(theme.tableTile, tx, ty); }
-    }
-    // walls throw a shadow on the floor below them
-    c.fillStyle = 'rgba(8,3,14,.34)';
-    if (!f.coaster) for (let ty = 1; ty < f.h; ty++) for (let tx = 0; tx < f.w; tx++) if (kind(tx, ty) !== T_WALL && kind(tx, ty - 1) === T_WALL) c.fillRect(tx * A, ty * A, A, 5);
+    this.lamps = paintFloor(w, scene, c, B);
     if (f.coaster) this.track(c, f.w * A);
-    scene.textures.addCanvas('floor_bg', canvas);
-    this.floorImg = scene.add.image(0, 0, 'floor_bg').setOrigin(0).setScale(S).setDepth(0);
+    const tex = scene.textures.addCanvas('floor_bg', canvas)!;
+    if (!f.coaster) tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    this.floorImg = scene.add.image(0, 0, 'floor_bg').setOrigin(0).setScale(TILE / B).setDepth(0);
     for (const p of f.props) this.propV.set(p.id, this.makeProp(p));
   }
 
@@ -138,6 +127,7 @@ export class WorldView {
   // ------------------------------------------------------------------ one frame
 
   draw(time: number, dt: number, w: World, me: Player): void {
+    for (const b of this.bangs) b.t += dt; this.bangs = this.bangs.filter((b) => b.t < 0.28);
     this.ui.begin(); this.under.clear();
     this.spots(time, w); this.hazards(time, w); this.players(time, w); this.enemies(time, w); this.shots(time, w); this.pickups(time, w, me); this.props(time, w, me);
     for (const s of w.shockwaves) {
@@ -147,7 +137,35 @@ export class WorldView {
     this.trails = this.trails.filter((q) => (q.t += dt) < q.max);
     for (const q of this.trails) { const a = 1 - q.t / q.max; this.ui.g.lineStyle(q.wide, q.color, a * 0.7).lineBetween(q.x1, q.y1, q.x2, q.y2); this.ui.g.lineStyle(Math.max(1, q.wide * 0.35), 0xffffff, a).lineBetween(q.x1, q.y1, q.x2, q.y2); }
     this.ui.end();
+    this.shine(time, w);
   }
+
+  /** Everything that gives off light. */
+  private shine(time: number, w: World): void {
+    const L = this.light, f = w.floor;
+    L.begin(this.scene.cameras.main, f.def.theme);
+    L.lamps(time, this.lamps);
+    for (const p of w.players) { L.add(p.x, p.y - 14, 330, 0xffe8c8, 0.5); if (p.jackpotT > 0) L.add(p.x, p.y, 380, 0xffd23e, 0.6); }
+    for (const e of w.enemies) if (!e.dead) { const boss = ENEMIES[e.type].boss; L.add(e.x, e.y - 20, boss ? 300 : 95, e.elite ? ELITES[e.elite].color : 0xffe4d8, boss ? 0.6 : 0.4); }
+    for (const p of f.props) {
+      if (p.machine) { const d = MACHINES[p.machine.kind], free = p.machine.free > 0; L.add(p.x, p.y - 10, free ? 300 : 230, free && Math.floor(time / 180) % 2 ? 0xffffff : d.color, 0.7 + Math.sin(time / 220 + p.id) * 0.12); }
+      else if (p.kind === 'elevator') L.add(p.x, p.y + 20, 200, p.open ? 0x35ff70 : 0xff4040, 0.6); else if (p.kind === 'cashier') L.add(p.x, p.y, 260, 0xffe0a0, 0.6);
+      else if (p.kind === 'bossSign') L.add(p.x, p.y + 20, 220, 0xff3b3b, 0.7); else if (p.kind === 'sideSign' || p.kind === 'gold' || p.kind === 'coaster') L.add(p.x, p.y + 20, 180, p.kind === 'gold' ? 0xffd23e : 0xff5ad1, 0.6);
+    }
+    for (const q of w.projectiles) L.add(q.x, q.y - 18, q.fromPlayer ? 62 : 88, q.parried ? 0x5af0ff : GLOWING[q.kind] ?? (q.fromPlayer ? 0xffd890 : 0xff9070), 0.5);
+    for (const z of w.zones) L.add(z.x, z.y, z.w && z.h ? Math.max(z.w, z.h) * 0.6 : z.r * 1.7, INK[z.look] ?? 0xff3b3b, z.delay > 0 ? 0.3 : 0.55);
+    for (const k of w.pickups) if (k.kind === 'prize' || k.kind === 'gear') L.add(k.x, k.y, 170, k.kind === 'prize' ? 0xff5ad1 : rarityInk(k.gear!.rarity), 0.7);
+    for (const s of f.spots) if (s.kind === 'light') L.add(s.x, s.y, s.r * 1.6, 0xfff0c0, 0.9); else if (s.kind === 'tub' && s.left > 0) L.add(s.x, s.y, s.r * 2, 0x5ae0ff, 0.5);
+    for (const r of f.sideRooms) if (r.light) L.add(r.light.x, r.light.y, 240, 0xfff2c0, 1);
+    for (const s of w.shockwaves) L.add(s.x, s.y, s.r * 1.4, 0xffa040, 0.4 * (1 - s.r / s.maxR) + 0.15);
+    for (const b of w.beams) if (b.delay <= 0) { const o = w.enemies.find((e) => e.id === b.ownerId); if (o) for (let i = 1; i < 6; i++) L.add(o.x + Math.cos(b.angle) * b.reach * (i / 6), o.y + Math.sin(b.angle) * b.reach * (i / 6), 170, 0xff5a4a, 0.6); }
+    this.booms = this.booms.filter((b) => time - b.t < 260);
+    for (const b of this.booms) L.add(b.x, b.y, b.r * 2.4, b.color, 1 - (time - b.t) / 260);
+    L.end();
+  }
+  private booms: { x: number; y: number; r: number; color: number; t: number }[] = [];
+  /** A flash of light. */
+  boom(time: number, x: number, y: number, r: number, color: number): void { this.booms.push({ x, y, r, color, t: time }); }
 
   // ------------------------------------------------------------------ people
 
@@ -158,10 +176,10 @@ export class WorldView {
       spr: add.image(0, 0, 'char_kenny_0').setOrigin(0.5, 1).setScale(S), gun: add.image(0, 0, 'gun_pistol').setScale(S), glow: add.image(0, 0, 'fx_glow').setBlendMode(ADD),
     }), (p, v) => {
       const duck = !!ride && ride.duckT > 0, frame = p.dashT > 0 ? 1 : p.moving ? 1 + (Math.floor(time / 120) % 2) : 0, left = Math.cos(p.aim) < 0;
-      const blink = p.invuln > 0 && p.dashT <= 0 && !ride && Math.floor(time / 70) % 2 === 0, py = p.y + (ride ? (duck ? 14 : -8) : 8);
-      v.spr.setTexture(`char_${p.classId}_${frame}`).setPosition(p.x, py).setDepth(p.y).setFlipX(left).setVisible(!p.dead).setAlpha(blink ? 0.45 : 1).setScale(S, duck ? S * 0.6 : S);
+      const blink = p.invuln > 0 && p.dashT <= 0 && !ride && Math.floor(time / 70) % 2 === 0, step = p.moving && p.dashT <= 0 ? Math.abs(Math.sin(time / 75)) : 0, puff = p.moving ? 0 : Math.sin(time / 330) * 0.02, py = p.y + (ride ? (duck ? 14 : -8) : 8) - step * 4;
+      v.spr.setTexture(`char_${p.classId}_${frame}`).setPosition(p.x, py).setDepth(p.y).setFlipX(left).setVisible(!p.dead).setAlpha(blink ? 0.45 : 1).setScale(S * (1 - puff), duck ? S * 0.6 : S * (1 + puff + step * 0.05));
       this.flash(v.spr, p.hurtT > 0.12, p.withdrawal ? 0x9a9aa8 : p.slowT > 0 ? 0x9ab4ff : p.weakT > 0 ? 0xd0a0ff : 0xffffff);
-      v.spr.setRotation(p.dashT > 0 ? (p.dashX >= 0 ? 0.35 : -0.35) : 0);
+      v.spr.setRotation(p.dashT > 0 ? (p.dashX >= 0 ? 0.35 : -0.35) : p.moving ? Math.sin(time / 75) * 0.05 : 0);
       if (p.dashT > 0 && !p.dead) this.ghost(p.x, p.y + 8, `char_${p.classId}_1`, left, S, 0x5af0ff, p.y - 1);
       v.shadow!.setPosition(p.x, p.y + 7).setScale(S).setVisible(!p.dead && !ride);
       v.aura!.setPosition(p.x, p.y - 14).setScale(1.3 + Math.sin(time / 80) * 0.15).setVisible(!p.dead && p.jackpotT > 0).setAlpha(0.55);
@@ -219,10 +237,10 @@ export class WorldView {
     const add = this.scene.add, u = this.ui, g = u.g, fg = this.under;
     this.sync(this.enemyV, w.enemies, () => ({ shadow: add.image(0, 0, 'fx_shadow').setDepth(1), spr: add.image(0, 0, 'char_old_0').setOrigin(0.5, 1) }), (e, v) => {
       const def = ENEMIES[e.type], ai = def.ai;
-      const stun = e.stunT > 0 || e.frozenT > 0, winding = !stun && (e.state === 'windup' || e.state.endsWith('Wind')), cantParry = !stun && (e.state === 'chargeWind' || e.state === 'charge');
+      const stun = e.stunT > 0 || e.frozenT > 0, winding = !stun && (e.state === 'windup' || e.state.endsWith('Wind')), cantParry = !stun && ['chargeWind', 'charge', 'rocketWind', 'rocket'].includes(e.state);
       const machine = e.type === 'bigcasino' && e.phase === 3;
       const giant = e.type === 'bigpharma' ? (e.phase === 2 ? ai.giantScale : e.state === 'morph' ? 1 + (ai.giantScale - 1) * Math.min(1, e.stateT / ai.morphTime) : 1) : 1;
-      const sc = S * (machine ? 1 : def.scale) * giant, shake = winding || e.state === 'morph' ? Math.sin(time / 18) * 2 : 0;
+      const sc = S * (machine ? 1 : def.scale) * giant * (e.elite === 'champ' ? 1.6 : 1), shake = winding || e.state === 'morph' ? Math.sin(time / 18) * 2 : 0;
       let key = `char_${e.type}_${e.moving ? 1 + (Math.floor(time / 140 + e.id) % 2) : 0}`, flip = e.facing < 0, rot = 0, lift = 0, hidden = false;
       if (machine) { key = `char_bigcasinoM_${e.state === 'reels' ? 0 : 1}`; flip = false; }
       else if (e.type === 'target') { key = `char_target_${['thug', 'gunman', 'gold', 'barrel', 'grandma'][e.count] ?? 'thug'}_0`; flip = false; }
@@ -236,9 +254,14 @@ export class WorldView {
       if (e.type === 'bather' && e.state === 'roll') rot = (time / 45) * e.facing;
       else if (e.state === 'dazed' || stun) rot = Math.sin(time / 120) * 0.2;
       else if (['lunge', 'charge', 'slash', 'dart', 'bash', 'cane'].includes(e.state)) rot = e.facing * 0.3;
+      else if (e.state === 'rocket') rot = time / 60;
+      else if (e.state === 'deal' || e.state === 'dealWind') rot = e.facing * 0.25;
       else if (e.state === 'spin' || e.state === 'tilt') rot = Math.sin(time / 40) * 0.35;
       else if (e.type === 'dancer' && e.state === 'windup') rot = e.facing * 0.15;
-      if (e.type === 'target') { const k = Math.min(1, e.stateT / 0.16); v.spr.setScale(sc, sc * k); } else v.spr.setScale(sc);
+      // breathing, bouncing along, and squashing before a swing
+      const step = e.moving && !stun ? Math.abs(Math.sin(time / 90 + e.id)) : 0, puff = Math.sin(time / 330 + e.id * 1.7) * 0.022, wind = winding ? Math.min(0.13, e.stateT * 0.3) : 0;
+      if (e.type === 'target') { const k = Math.min(1, e.stateT / 0.16); v.spr.setScale(sc, sc * k); } else v.spr.setScale(sc * (1 - puff + wind * 0.8), sc * (1 + puff + step * 0.05 - wind));
+      if (!def.fly && !rot) { lift += step * 5; rot = e.moving && !stun ? Math.sin(time / 90 + e.id) * 0.055 : 0; }
       v.spr.setTexture(key).setPosition(e.x + shake, e.y + 8 - lift).setDepth(def.fly ? e.y + 40 : e.y).setFlipX(flip).setRotation(rot).setVisible(!hidden);
       if (e.type === 'target') v.spr.setScale(sc, sc * Math.min(1, e.stateT / 0.16));
       const counter = e.state === 'counter', arm = def.boss && w.floor.bossAwake ? armour(w, e) : def.boss && !e.bossRoom ? armour(w, e) : 1;
@@ -246,7 +269,8 @@ export class WorldView {
       else {
         v.spr.setAlpha(e.state === 'blink' ? 0.15 + Math.abs(Math.sin(time / 30)) * 0.3 : e.bossRoom && !w.floor.bossAwake ? 0.85 : 1);
         const rest = e.frozenT > 0 ? 0x8ae0ff : e.stunT > 0 ? 0x8ad8ff : cantParry ? 0xd08aff : winding ? 0xff8a8a : e.type === 'statue' && e.count ? 0xb8b8c8 : e.elite ? ELITES[e.elite].color : e.chill > 0 ? 0xb8e8ff : arm < 0.9 ? 0xa8a8c0 : e.buffT > 0 && !def.boss ? 0xffd0a0 : 0xffffff;
-        this.flash(v.spr, e.hurtT > 0 || (e.state === 'morph' && Math.floor(time / 60) % 2 === 0), rest);
+        // a short wink of white when hit, never a solid white blob under fast fire
+        this.flash(v.spr, (e.hurtT > 0.07 && time % 190 < 65) || (e.state === 'morph' && Math.floor(time / 60) % 2 === 0), rest);
       }
       v.shadow!.setPosition(e.x, e.y + 7).setScale(S * def.scale * giant * (machine ? 2 : 1) * (lift ? 0.8 : 1)).setVisible(!hidden && e.type !== 'target' && e.type !== 'decoy');
       if ((e.state === 'dart' || e.state === 'slash' || e.state === 'charge' || e.state === 'cane') && Math.floor(time / 16) % 2 === 0) this.ghost(e.x, e.y + 8, key, flip, sc, 0xff5a5a, e.y - 1);
@@ -261,7 +285,7 @@ export class WorldView {
       if (winding && e.type === 'loanshark') fg.lineStyle(30, 0xff5a5a, 0.25).lineBetween(e.x, e.y, e.x + e.dirX * 230, e.y + e.dirY * 230);
       if (winding && e.type === 'bachelorette') { fg.fillStyle(0xff8ad8, 0.2).fillCircle(e.x, e.y, ai.reach); fg.lineStyle(3, 0xff8ad8, 0.8).strokeCircle(e.x, e.y, ai.reach); }
       if (e.state === 'hipWind') { fg.fillStyle(0xffe14a, 0.2).fillCircle(e.x, e.y, ai.hipReach); fg.lineStyle(3, 0xffe14a, 0.8).strokeCircle(e.x, e.y, ai.hipReach); }
-      if (cantParry && e.state === 'chargeWind') { fg.lineStyle(def.radius * 2, 0xb04dff, 0.28).lineBetween(e.x, e.y, e.x + e.dirX * 520, e.y + e.dirY * 520); }
+      if (cantParry && e.state.endsWith('Wind')) { fg.lineStyle(def.radius * 2, 0xb04dff, 0.28).lineBetween(e.x, e.y, e.x + e.dirX * 520, e.y + e.dirY * 520); }
       if (winding && e.state === 'caneWind') fg.lineStyle(def.radius * 2, 0xff5a5a, 0.25).lineBetween(e.x, e.y, e.x + e.dirX * 400, e.y + e.dirY * 400);
       if (e.type === 'plushling' && Math.floor(time / 120) % 2) v.spr.setTint(0xff5a5a);
 
@@ -281,6 +305,13 @@ export class WorldView {
       else if (e.state === 'dazed') u.text(e.x, top + 2, '@_@', 14, '#9a9aff', 0.5, 1);
       if (machine) this.reels(time, e, v);
       if (e.type === 'target') return;
+      if (e.card) {
+        // the 21 Club: what this guest is worth
+        const room = w.floor.sideRooms.find((q) => q.id === e.room), sum = (room?.sum ?? 0) + e.card, y = top - 24 + Math.sin(time / 200 + e.id) * 3, ink = sum === 21 ? 0xffd23e : sum > 21 ? 0xff5a5a : 0xffffff;
+        if (sum === 21) u.glow(e.x, y, 44, 0xffd23e, 0.7);
+        g.fillStyle(0x0a0610, 1).fillRoundedRect(e.x - 17, y - 22, 34, 44, 6); g.fillStyle(ink, 1).fillRoundedRect(e.x - 14, y - 19, 28, 38, 4);
+        u.loud(e.x, y, String(e.card), 25, '#16101c').setStroke('#ffffff', 0); 
+      }
       if (def.boss) { if (!e.bossRoom || w.floor.bossAwake) { const t = bossTrick(w, e); if (t && !counter) u.text(e.x, e.y + 26, t.open ? '▼ NOW! ▼' : t.text, t.open ? 20 : 12, t.open ? (Math.floor(time / 90) % 2 ? '#ffe14a' : '#ffffff') : '#b8b8d8', 0.5, 0); } return; }
       if (e.elite) u.text(e.x, top - (winding ? 30 : 4), ELITES[e.elite].name.toUpperCase(), 12, css(ELITES[e.elite].color), 0.5, 1);
       if (e.type === 'dripbag') u.text(e.x, top - 4, 'SMASH ME', 12, '#9aff6a', 0.5, 1);
@@ -302,14 +333,28 @@ export class WorldView {
 
   private hazards(time: number, w: World) {
     const g = this.under, f = w.floor, u = this.ui;
-    const INK: Record<string, number> = { blast: 0xff3b3b, puddle: 0xff5ad1, cloud: 0x9aff6a, fire: 0xff7a2e, stone: 0xff7a2e, claw: 0xff3b3b, steam: 0xc8f0ff, bomb: 0xffd23e, hat: 0xc08cff };
+    const area = (z: Zone, k: number) => (z.w && z.h ? g.fillRect(z.x - (z.w * k) / 2, z.y - (z.h * k) / 2, z.w * k, z.h * k) : g.fillCircle(z.x, z.y, z.r * k));
+    const edge = (z: Zone) => (z.w && z.h ? g.strokeRect(z.x - z.w / 2 + 2, z.y - z.h / 2 + 2, z.w - 4, z.h - 4) : g.strokeCircle(z.x, z.y, z.r));
+    const now = new Map(w.zones.map((z) => [z.id, z]));
+    for (const [id, z] of this.seenZones) if (!now.has(id) || now.get(id)!.delay <= 0) this.bangs.push({ z: { ...z }, t: 0 });
+    this.seenZones = new Map(w.zones.filter((z) => z.delay > 0).map((z) => [z.id, z]));
+    for (const b of this.bangs) { const a = 1 - b.t / 0.28; g.fillStyle(INK[b.z.look] ?? 0xff3b3b, a * 0.75); area(b.z, 1); g.fillStyle(0xffffff, a * a * 0.8); area(b.z, 0.55 + a * 0.4); }
     for (const z of w.zones) {
       const col = INK[z.look] ?? 0xff3b3b;
+      if (z.w && z.h && !this.onScreen(z.x, z.y, Math.max(z.w, z.h))) continue;
+      if (z.delay > 0 && z.w && z.h) {
+        // a whole strip of floor: fills up, then goes off
+        const k = 1 - z.delay / Math.max(0.01, z.from), late = k > 0.7 && Math.floor(time / 45) % 2 === 0;
+        g.fillStyle(col, 0.14 + k * 0.16); area(z, 1); g.fillStyle(late ? 0xffffff : col, 0.3); if (z.w > z.h) g.fillRect(z.x - z.w / 2, z.y - (z.h * k) / 2, z.w, z.h * k); else g.fillRect(z.x - (z.w * k) / 2, z.y - z.h / 2, z.w * k, z.h);
+        g.lineStyle(4, col, 0.55 + k * 0.45); edge(z);
+        continue;
+      }
       if (z.delay > 0) {
-        const k = Math.max(0, 1 - z.delay / 0.9);
+        const k = 1 - Math.min(1, z.delay / Math.max(0.01, z.from));
         g.fillStyle(col, 0.12 + k * 0.2).fillCircle(z.x, z.y, z.r); g.fillStyle(col, 0.3).fillCircle(z.x, z.y, z.r * k); g.lineStyle(3, col, 0.6 + Math.sin(time / 50) * 0.3).strokeCircle(z.x, z.y, z.r);
         if (z.look === 'claw') { const y = z.y - 30 - z.delay * 380; u.g.lineStyle(6, 0x8a8a9a, 1).lineBetween(z.x, y - 700, z.x, y); u.g.lineStyle(9, 0xffd23e, 1).lineBetween(z.x, y, z.x - 34, y + 22).lineBetween(z.x, y, z.x + 34, y + 22).lineBetween(z.x - 34, y + 22, z.x - 16, y + 44).lineBetween(z.x + 34, y + 22, z.x + 16, y + 44); }
-        if (z.look === 'bomb') u.image(z.x, z.y - 8, 'icon_bomb', 2.4 + Math.sin(time / 40) * 0.3);
+        if (z.burst) u.image(z.x, z.y - 10 - z.delay * 420, `proj_${z.burst.kind}`, 6 - z.delay, 0xffffff, time / 90);
+        else if (z.look === 'bomb') u.image(z.x, z.y - 8, 'icon_bomb', 2.4 + Math.sin(time / 40) * 0.3);
         if (z.look === 'hat') u.image(z.x, z.y, 'prop_hat', 2);
         if (z.look === 'stone') u.image(z.x, z.y - z.delay * 300, 'icon_bomb', 2.4, 0x7a5a4a);
       } else {
@@ -321,8 +366,8 @@ export class WorldView {
     // roulette floor
     const r = f.roulette;
     if (r) {
-      const px = PATCH * TILE, soon = r.t < 1.1;
-      for (let x = 0; x < r.tw; x += PATCH) for (let y = 0; y < r.th; y += PATCH) {
+      const px = r.patch * TILE, soon = r.t < 1.1;
+      for (let x = 0; x < r.tw; x += r.patch) for (let y = 0; y < r.th; y += r.patch) {
         const wx = (r.tx + x) * TILE, wy = (r.ty + y) * TILE, c = patchColor(r, wx + 4, wy + 4), safe = c === r.call;
         const pw = Math.min(px, (r.tx + r.tw) * TILE - wx), ph = Math.min(px, (r.ty + r.th) * TILE - wy);
         g.fillStyle(c === 0 ? 0xc81428 : 0x120a18, 0.5 + (soon && !safe ? Math.abs(Math.sin(time / 60)) * 0.35 : 0)).fillRect(wx + 2, wy + 2, pw - 4, ph - 4);
@@ -376,6 +421,14 @@ export class WorldView {
         g.fillStyle(col, 0.18 + Math.sin(time / 300) * 0.04).fillCircle(s.x, s.y, s.r); g.lineStyle(3, col, 0.7).strokeCircle(s.x, s.y, s.r);
       } else { g.fillStyle(0x4a5a62, 1).fillRoundedRect(s.x - 22, s.y - 16, 44, 32, 4); for (let i = 0; i < 4; i++) g.fillStyle(0x12181c, 1).fillRect(s.x - 17, s.y - 11 + i * 7, 34, 3); if (s.left < 1.2) this.ui.g.fillStyle(0xffffff, 0.25).fillCircle(s.x, s.y - 10 - ((time / 8) % 20), 10); }
     }
+    for (const room of w.floor.sideRooms) if (room.light) {
+      // THE HOT SEAT
+      const l = room.light, R = SIDE_GAMES.hotseat.radius, im = this.lights[n] ?? (this.lights[n] = this.scene.add.image(0, 0, 'fx_glow').setBlendMode(ADD).setDepth(0.9)); n++;
+      im.setPosition(l.x, l.y).setScale(R / 18).setTint(0xfff2a0).setAlpha(0.95).setVisible(true);
+      g.fillStyle(0xfff2a0, 0.22 + Math.sin(time / 200) * 0.05).fillCircle(l.x, l.y, R); g.lineStyle(5, 0xffd23e, 0.9).strokeCircle(l.x, l.y, R);
+      g.lineStyle(10, 0x9aff6a, 0.9).beginPath().arc(l.x, l.y, R + 10, -Math.PI / 2, -Math.PI / 2 + 6.283 * room.fill).strokePath();
+      if (l.vx) g.lineStyle(3, 0xffd23e, 0.35).strokeCircle(l.vx, l.vy, R * 0.6);
+    }
     for (let i = n; i < this.lights.length; i++) this.lights[i].setVisible(false);
   }
 
@@ -391,6 +444,11 @@ export class WorldView {
       return v;
     }, (p, v) => {
       v.spr.setPosition(p.x, p.y - 18).setDepth(p.y + 2).setRotation(POINTS.has(p.look === 'zap' ? 'zap' : p.kind) ? Math.atan2(p.vy, p.vx) : time / 60);
+      if (p.wait > 0) {
+        // hanging in the air, about to go: show which way
+        const s = Math.hypot(p.vx, p.vy) || 1; this.under.lineStyle(3, 0xff5a5a, 0.35).lineBetween(p.x, p.y - 18, p.x + (p.vx / s) * 90, p.y - 18 + (p.vy / s) * 90);
+        v.spr.setAlpha(0.65 + Math.sin(time / 40) * 0.3).setScale(S * 1.25);
+      } else if (v.spr.alpha < 1) v.spr.setAlpha(1).setScale(S);
       if (p.grow > 0) v.spr.setScale(S * Math.max(1, p.radius / 9));
       if (p.parried) { v.spr.setTint(0x5af0ff); if (!v.glow) v.glow = this.scene.add.image(p.x, p.y, 'fx_glow').setTint(0x5af0ff).setBlendMode(ADD); }
       v.glow?.setPosition(p.x, p.y - 18).setDepth(p.y + 1);
@@ -433,6 +491,8 @@ export class WorldView {
         u.text(p.x, p.y - 106, def.name, 13, css(def.color), 0.5, 1);
         if (near < 320) u.text(p.x, p.y - 92, free ? `FREE SPIN${m.free > 1 ? 'S x' + m.free : ''}!` : `${machinePrice(w, me, m)} chips`, 12, free ? (Math.floor(time / 200) % 2 ? '#9aff6a' : '#ffffff') : me.chips >= machinePrice(w, me, m) ? '#ffd23e' : '#ff8a8a', 0.5, 1);
         else if (free) u.text(p.x, p.y - 92, 'FREE SPIN!', 12, '#9aff6a', 0.5, 1, 0.8);
+        const left = BONUS[m.kind].need - m.heat;
+        if (m.heat > 0 && !m.hot && near < 500) u.text(p.x, p.y - 119, left === 1 ? 'BONUS NEXT SPIN!' : `bonus in ${left}`, left <= 2 ? 14 : 11, left <= 2 ? (Math.floor(time / 200) % 2 ? '#ffffff' : '#ffd23e') : '#ffe8a0', 0.5, 1);
       } else if (p.kind === 'sideSign') {
         const r = f.sideRooms.find((q) => q.id === p.room);
         if (r) u.text(p.x, p.y + 24, r.state === 'won' ? 'done' : r.state === 'lost' ? 'closed' : SIDE_GAMES[r.kind].title, 12, r.state === 'idle' ? '#ff9ae0' : '#8a7aa0', 0.5, 0);

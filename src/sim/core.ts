@@ -1,7 +1,7 @@
 // Shared game-rule helpers: movement against the map, damage, kills, drops, the jackpot meter.
 
-import { CHIP_DENOMS, DEBUFFS, DIFFICULTY, DROPS, ECON, econ, ELITES, JACKPOT, JIMMY, KENNY, KILL_REWARD, LAP, PARRY, PLAYER, SLICK, TILE } from '../data/balance';
-import { ARMOUR, BOSS_GRIT, BOSS_GRIT_WALL, ENEMIES, hpScale, LEVEL_SCALING } from '../data/enemies';
+import { BOSS_TUNE, CHIP_DENOMS, DEBUFFS, DIFFICULTY, DROPS, ECON, econ, ELITES, GUEST_TUNE, JACKPOT, JIMMY, KENNY, KILL_REWARD, LAP, PARRY, PLAYER, SLICK, TILE } from '../data/balance';
+import { ARMOUR, BOSS_GRIT, BOSS_GRIT_FREE, BOSS_GRIT_WALL, BOSS_HIT_CAP, ENEMIES, hpScale, LEVEL_SCALING } from '../data/enemies';
 import type { EffectiveStats } from '../data/weapons';
 import { charmStats, charmTier, classBane, damageMult, gunStats, has, offerCharms } from './charms';
 import { rollGear, rollPart, rollTier } from './gear';
@@ -155,7 +155,7 @@ export function spawnProjectile(w: World, o: Partial<Projectile> & { kind: Proje
   const p: Projectile = {
     id: newId(w), fromPlayer: false, ownerId: -1, z: 12, radius: 5, life: 1.6, pierce: 0, bounces: 0, look: o.kind,
     chipValue: 0, chipIdx: 0, charged: false, homing: 0, explode: 0, knockback: 0, effect: '', unblockable: false, parried: false, hit: [], dead: false,
-    age: 0, wave: 0, rehit: 0, rehitT: 0, grow: 0, boomerang: false, back: false, maxLife: 0, bounced: false, proc: false, ...o,
+    age: 0, wave: 0, rehit: 0, rehitT: 0, grow: 0, boomerang: false, back: false, maxLife: 0, bounced: false, proc: false, wait: 0, ...o,
   };
   p.maxLife = p.life;
   w.projectiles.push(p);
@@ -228,7 +228,7 @@ export function damagePlayer(w: World, p: Player, amount: number, hazard = false
 }
 
 export function enemyDamageMult(w: World, e: Enemy): number {
-  return (1 + (e.level - 1) * LEVEL_SCALING.damagePerLevel) * w.floor.def.damageMult * DIFFICULTY.enemyDamage;
+  return (1 + (e.level - 1) * LEVEL_SCALING.damagePerLevel + Math.max(0, e.level - 4) ** 2 * LEVEL_SCALING.lateDamage) * w.floor.def.damageMult * DIFFICULTY.enemyDamage * (ENEMIES[e.type].boss ? BOSS_TUNE.damage : GUEST_TUNE.damage * (GUEST_TUNE.early[w.floorIndex] ?? 1));
 }
 
 /** Things a shot passes straight over (a shark under the carpet, a ride cutout that already fell). */
@@ -277,7 +277,7 @@ export function hurtEnemy(w: World, e: Enemy, baseDamage: number, by: Player | n
   const jackpot = !!by && !quiet && by.classId === 'kenny' && by.jackpotT > 0; // D14
   const crit = jackpot || (!quiet && rng.chance(PLAYER.baseCritChance + critBonus));
   if (crit) baseDamage *= PLAYER.critMult + critDamage;
-  if (ENEMIES[e.type].boss) { const x = e.recent / (e.maxHp * BOSS_GRIT); baseDamage /= (1 + x) * (1 + (x / BOSS_GRIT_WALL) ** 2); }
+  if (ENEMIES[e.type].boss) { const x = e.recent / (e.maxHp * BOSS_GRIT); if (x > BOSS_GRIT_FREE) baseDamage /= Math.exp((x - BOSS_GRIT_FREE) * BOSS_GRIT_WALL); baseDamage = Math.min(baseDamage, e.maxHp * BOSS_HIT_CAP); }
   const amount = Math.max(1, Math.round(baseDamage * arm));
   e.recent += amount;
   e.hp -= amount;
@@ -378,6 +378,7 @@ export function killEnemy(w: World, e: Enemy, by: Player | null, blow = 0): void
     dropChips(w, e.x, e.y, def.chips * ECON.dropScale * econ(w.floorIndex) * bonus * (elite?.chips ?? 1) * rng.range(0.75, 1.25));
   }
   if (e.pot > 0 && e.type === 'loanshark') { dropChips(w, e.x, e.y, e.pot * 2, 220); w.events.push({ type: 'text', x: e.x, y: e.y - 60, text: 'PAID BACK DOUBLE', color: 0xffd23e }); }
+  if (e.card) { const r = w.floor.sideRooms.find((q) => q.id === e.room); if (r?.state === 'active') { r.sum += e.card; w.events.push({ type: 'text', x: e.x, y: e.y - 60, text: `+${e.card}  =  ${r.sum}`, color: r.sum > 21 ? 0xff5a5a : 0xffd23e }); } }
   if (elite && e.elite === 'explosive') zoneAt(w, e.x, e.y, 82, 0.6, 16 * enemyDamageMult(w, e), { look: 'bomb', hitsEnemies: true });
   if (e.type === 'capsule') for (let i = 0; i < def.ai.burst; i++) { const a = (i / def.ai.burst) * Math.PI * 2; spawnProjectile(w, { kind: 'pill', x: e.x, y: e.y, vx: Math.cos(a) * def.ai.burstSpeed, vy: Math.sin(a) * def.ai.burstSpeed, damage: def.ai.burstDamage * enemyDamageMult(w, e), radius: 6, life: 2.4 }); }
 
@@ -465,7 +466,7 @@ export function spawnPrize(w: World, x: number, y: number, pick: Pick): void {
 }
 
 export function zoneAt(w: World, x: number, y: number, r: number, delay: number, damage: number, o: Partial<Zone> = {}): Zone {
-  const z: Zone = { id: newId(w), x, y, r, delay, damage, life: 0, tick: 0, effect: '', effectTime: 0, look: 'blast', dead: false, ...o };
+  const z: Zone = { id: newId(w), x, y, r, delay, damage, life: 0, tick: 0, effect: '', effectTime: 0, look: 'blast', dead: false, from: delay, ...o };
   w.zones.push(z);
   return z;
 }

@@ -38,6 +38,7 @@ export function stepProjectiles(w: World, dt: number): void {
     const pr = w.projectiles[i];
     if (pr.dead) continue;
     pr.age += dt;
+    if (pr.wait > 0) { pr.wait -= dt; continue; }
     const owner = pr.fromPlayer ? w.players.find((p) => p.id === pr.ownerId) ?? null : null;
     if (pr.homing > 0) {
       if (!pr.fromPlayer) {
@@ -192,7 +193,8 @@ export function stepShockwaves(w: World, dt: number): void {
 /** Warning circles on the floor that go off, and the puddles / clouds they leave behind. */
 export function stepZones(w: World, dt: number): void {
   for (const z of w.zones) {
-    const inside = (p: Player) => !p.dead && !p.inSafeRoom && dist(z.x, z.y, p.x, p.y) < z.r + PLAYER.radius - 4;
+    const touches = (x: number, y: number, r: number) => (z.w && z.h ? Math.abs(x - z.x) < z.w / 2 + r && Math.abs(y - z.y) < z.h / 2 + r : dist(z.x, z.y, x, y) < z.r + r);
+    const inside = (p: Player) => !p.dead && !p.inSafeRoom && touches(p.x, p.y, z.w ? PLAYER.radius - 8 : PLAYER.radius - 4);
     const debuff = (p: Player) => {
       if (z.effect === 'slow') p.slowT = Math.max(p.slowT, z.effectTime);
       if (z.effect === 'weak') p.weakT = Math.max(p.weakT, z.effectTime);
@@ -202,7 +204,8 @@ export function stepZones(w: World, dt: number): void {
       if (z.delay > 0) continue;
       w.events.push({ type: 'zone', x: z.x, y: z.y, look: z.look });
       for (const p of w.players) if (inside(p) && damagePlayer(w, p, z.damage)) debuff(p);
-      if (z.hitsEnemies) for (const e of w.enemies) if (!e.dead && dist(z.x, z.y, e.x, e.y) < z.r + enemyRadius(e)) hurtEnemy(w, e, z.damage * 1.6, null, 0, 0, true);
+      if (z.hitsEnemies) for (const e of w.enemies) if (!e.dead && touches(e.x, e.y, enemyRadius(e))) hurtEnemy(w, e, z.damage * 1.6, null, 0, 0, true);
+      if (z.burst) for (let i = 0; i < z.burst.n; i++) { const a = (i / z.burst.n) * Math.PI * 2 + z.id; spawnProjectile(w, { kind: z.burst.kind, x: z.x, y: z.y, vx: Math.cos(a) * z.burst.speed, vy: Math.sin(a) * z.burst.speed, damage: z.burst.damage, radius: 7, life: 2.2 }); }
       if (z.life <= 0) z.dead = true;
       continue;
     }

@@ -21,16 +21,17 @@ You won ten million chips. **Big Casino** called it a "machine malfunction" and 
 - The elevator lets you **pick which themed floor is next** while there is a choice.
 - On a fight floor: fight, collect chips, play machines, find the boss room. Its door seals until the fight is over. Beating the boss opens the elevator.
 - **Enemies never respawn**, so the chips on a floor are limited. You do not have to clear a floor.
-- Floors 1 to 4 deal less damage than the rest (70%, 55%, 62% and 75% of full).
+- Bosses deal less damage on floors 1 to 3 (56%, 70% and 85% of full) so a new player gets far enough to learn. Ordinary guests do not go easy on you.
+- **Floors are big**: 96 x 64 squares on floor 1 up to 122 x 80 (the screen shows about 27 x 15). Boss rooms are 34 x 22 to 42 x 28. When nobody is after you, you walk 65% faster.
 - **Big Casino heckles you** over the speakers as you arrive.
 - The world **freezes while you play a machine**, so you can enjoy the spin.
 - The full intro plays once. After that a run starts with one key press.
 
 ### How long it takes
-Measured with a playing bot, not with people, in small samples (the last 40 or so runs):
-- **Strong play** wins about 8 runs in 10, in 26 to 38 minutes. The fastest win seen in any batch was 22 minutes.
-- **Clumsy play** varies by character. Kenny and Slick win about half their runs in 32 to 40 minutes and otherwise mostly die between minutes 6 and 32. Jimmy is the hard one: most clumsy runs end between minutes 5 and 12.
-- The 90-minute slow crawl has not been measured.
+Measured with a playing bot, not with people, in small samples:
+- **Strong play** wins about half its runs, in 36 to 50 minutes. Losses are spread over floors 1 to 8.
+- **Going straight for the bosses with few spins** wins less often and still takes about 40 minutes. The 20-30 minute perfect run the owner asked for was reached before the maps were made twice as big; it is not reached now.
+- **Slow, thorough play** takes 62 to 74 minutes.
 
 ### Endless mode
 Past the roof, enemy health multiplies by 1.24 **every floor** (damage by 1.045), prices and chips grow too, and every fight floor has a **House Rule** against you: Happy Hour (everyone 30% faster), Surge Pricing (machines cost 60% more), No Free Lunch (kills and hearts do not heal), Mind the Glass (you take 40% more damage), Full House (half again as many guests), VIP Night (three times the elites), Resort Fee (lose 1% of your chips every 5 seconds), Thick Skin (35% more health). The question is how far your build can go.
@@ -93,17 +94,24 @@ Slick has **Focus** instead of the normal parry.
 
 ## 3. The slot machines
 
-Machines are how you get stronger. Every fight floor has at least one LUCKY 7s and one GUNSMITH plus others, marked gold on the map. Prices below are for floor 1; they climb a little faster than chip drops do. **Each paid spin makes that machine 20% dearer**, so you move on to find another.
+Machines are how you get stronger. Every fight floor has at least one LUCKY 7s and one GUNSMITH plus others, marked gold on the map. Prices below are for floor 1; they climb a little faster than chip drops do. **A machine never gets dearer the more you play it**: sit there as long as your chips last.
 
 | Machine | Bets | What it does |
 |---|---|---|
-| **LUCKY 7s** (low risk) | 80 / 200 / 480 | Three reels. Wins charms, chips, health, ammo, free spins or a jackpot. A losing pair can be **held** and the third reel spun again for 75% of the bet. Never loses three times in a row. Bigger bets win better charms |
-| **THE GUNSMITH** (you decide) | 90 | Each reel is a **part of your gun**. Lock the ones you like (each lock: price x1.5). Take the new parts or keep the old ones. Locking nothing gives better rolls. A FEATURE (9%, or 14% with nothing locked) lifts every part and opens an extra slot |
-| **BUFFET BONANZA** (swingy) | 90 / 220 / 550 | Eight or more of a dish gets eaten, new food falls, chains build a multiplier. 4 chains: a charm. 6 chains: a gun. 4 dinner bells: 5 free spins |
-| **CHIP DROP** (you pick) | 90 | Plinko with one of your gun's parts. Tourist risk cannot lose; Degenerate risk swings from 2 rarities down to 7 up |
-| **WHEEL OF MISFORTUNE** | first free, then 120 and doubling | 16 slices: mostly good. Tax, ambush and skull are not |
-| **HELL'S BELLS** (terrible idea) | 160 chips, 35% of your health, or your spare gun | Cursed charms, guns far above your floor, +15 max health, an ambush, or **three 6s: THE ONE-ARMED BANDIT**, a super boss |
-| **VAULT CRACKER** (high roller, floor 3 up) | 220 / 550 | Hold and spin. Coins stick, each new one resets you to 3 spins. Filling the vault pays 25 times the bet |
+| **LUCKY 7s** (low risk) | 35 / 100 / 300 | Three reels of three, five winning lines, WILDs. Wins charms, chips, health, ammo, free spins or a jackpot. Two of a kind on a line can be **held** and the third reel spun again for half the bet. Never more than 5 losses in a row. Bigger bets win better charms |
+| **THE GUNSMITH** (you decide) | 80 | Each reel is a **part of your gun**. Lock the ones you like (each lock: price x1.5). Take the new parts or keep the old ones. Locking nothing gives better rolls. A FEATURE (9%, or 14% with nothing locked) lifts every part and opens an extra slot |
+| **BUFFET BONANZA** (swingy) | 40 / 120 / 360 | Eight or more of a dish gets eaten, new food falls, chains build a multiplier. 4 chains: a charm. 6 chains: a gun. 4 dinner bells: 5 free spins |
+| **CHIP DROP** (you pick) | 75 | Plinko with one of your gun's parts. Tourist risk cannot lose; Degenerate risk swings from 2 rarities down to 7 up |
+| **WHEEL OF MISFORTUNE** | first free, then 100 | 16 slices: mostly good. Tax, ambush and skull are not |
+| **HELL'S BELLS** (terrible idea) | 120 chips, 35% of your health, or your spare gun | Cursed charms, guns far above your floor, +15 max health, an ambush, or **three 6s: THE ONE-ARMED BANDIT**, a super boss |
+| **VAULT CRACKER** (high roller, floor 3 up) | 90 / 270 / 700 | Hold and spin. Coins stick, each new one resets you to 3 spins. Filling the vault pays 25 times the bet |
+
+**What keeps you spinning**
+- **The bonus bar.** Every paid spin lights a bulb on that machine (4 to 10 bulbs). A full row sets off its golden spins, which are free and cannot go badly: 7 HEAVEN (5 free spins, wins doubled), MASTERWORK (parts far above the floor), ALL YOU CAN EAT, GOLDEN BALL, GOLDEN WHEEL (no bad slices), THE DEVIL OWES YOU (cannot lose), INSIDE JOB (the vault starts half full). The count also shows above the machine on the floor.
+- **Three pots** (MINI, MAJOR, GRAND) grow with every spin on every machine for the whole run. Each has a "must drop by" number and always drops before it.
+- **DOUBLE OR NOTHING.** After a chip win, press R (red) or B (black). It is a fair coin, up to 5 times.
+- **Hold F** and it keeps spinning, about two and a half times faster.
+- LUCKY 7s, BUFFET and VAULT pay back roughly 75% of the chips you put in, plus charms and guns on top. The others mostly pay in gun parts and power.
 
 Press F to hurry any animation. The **house jackpot** meter at the top fills with kills and pays chips and a prize.
 
@@ -144,28 +152,31 @@ About 25 kinds of guest and staff, and each floor has its own mix. Examples: tou
 
 ## 7. Bosses
 
-Every boss has a trick, and shooting alone is slow. The boss bar always says what to do.
+Every boss has a trick, and shooting alone is slow. The boss bar always says what to do. **No two bosses share a big attack**, and every attack that fills the room leaves a way out you can reach in time. A very strong gun cannot end a boss in seconds: the faster a boss is already losing health, the less each extra hit does, and no hit takes more than 3% of its health.
 
-| Boss | The trick |
-|---|---|
-| The Groom | His bachelors take hits for him. Thin out the party |
-| Clawdia (claw machine) | Armoured. Throw a chip at her to open the hatch |
-| Deep Tissue (masseur) | Steam protects him. Bait his charge through a cold pool |
-| Anita Jackpot (drag star) | Armoured outside her spotlight. Stand in it and she comes to take it back |
-| The Speed Dealer | Takes your chips every second. He crashes after a big shuffle |
-| Big Pharma | Smash the drip bags that heal and shield him. Hide from lasers behind pillars |
-| The Great Vanisho | After the shuffle only the real one has a shadow |
-| The Pit Boss | Bait his charge into a wall. Do not hit him while he glows gold |
-| **Big Casino** | Bodyguards first, then he plays by casino rules |
-| The One-Armed Bandit | Armoured until he pulls his own arm. Unload then to jam him |
+| Boss | The trick | Attacks to learn |
+|---|---|---|
+| The Groom | His bachelors take hits for him. Thin out the party | A marching wall of toasts with one gap; rides a champagne bottle off the walls |
+| Clawdia (claw machine) | Armoured. Throw a chip at her to open the hatch | A claw that hunts you, falling prize capsules, TILT |
+| Deep Tissue (masseur) | Steam protects him. Bait his charge through a cold pool | Strips of hot towels across the floor |
+| Anita Jackpot (drag star) | Armoured outside her spotlight. Stand in it and she comes to take it back | The dance floor lights up square by square, on the beat |
+| The Speed Dealer | Takes your chips every second. He crashes after a big shuffle | Deals walls of cards you slip through; rolls curtains of dice |
+| Big Pharma | Smash the drip bags that heal and shield him. Hide from lasers behind pillars | TAKE ONE DAILY: the room in columns, only some are safe |
+| The Great Vanisho | After the shuffle only the real one has a shadow | A cage of cards with one gap; swords that hang, then fall on you |
+| The Pit Boss | Bait his charge into a wall. Do not hit him while he glows gold | Ground stomps, dice, chip rain |
+| **Big Casino** | Bodyguards first, then he plays by casino rules | A waterfall of coins, paylines across the floor, a shoe of chips |
+| The One-Armed Bandit | Armoured until he pulls his own arm. Unload then to jam him | Payout columns |
 
 ---
 
 ## 8. Special rooms
 
-- **The 21 Club:** beat the room in 21 shots or fewer. Exactly 21 pays double.
-- **Live Roulette:** stand on the colour that is called.
-- **VIP Room:** beat the elites for a gift bag and free spins.
+Walk in, the door locks, beat the game, take the prize.
+
+- **The 21 Club:** every guest wears a card. Beat cards that add up to **exactly 21**. Go over and it is a bust: the pit crew comes in. Three hands, three busts and you are out. No busts pays double.
+- **Live Roulette:** be on the colour that is called when the ball lands. Ten balls, faster and faster, and the squares shrink.
+- **VIP Room:** three rounds of elites, and THE BOUNCER in the last one.
+- **The Hot Seat:** stand in the moving spotlight until the bar is full. Step out and it drains, and guests keep coming.
 - **Floor features:** hot tubs heal but slow you, disco lights, gift bags, free samples that are mostly good for you, magic hats.
 - **Bathrooms:** safe, guarded, and the doors wrap around like Pac-Man.
 - **Blackjack** on the rest floor and the roof. Naturals pay 3 to 2, the dealer stands on 17.
@@ -185,7 +196,7 @@ WASD move, mouse aims, left click shoots, right click throws a chip (hold for a 
 
 ## 12. Art and sound
 
-All pictures, sounds and music are generated by the code; no bought art. Everything goes through `src/assets/manifest.ts`, so bought art can replace it later. The one outside item is the free lettering **Anton** (open licence, in `src/assets/fonts/`). Adding `?fast` to the web address draws at half sharpness for slow computers.
+All pictures, sounds and music are generated by the code; no bought art. Characters and objects are drawn small, then smoothed and shaded to four times the detail (`src/assets/finish.ts`). Rooms are painted with rugs, lamps, signs and pictures (`src/game/floorPaint.ts`) and lit by machines, lamps, shots and explosions (`src/game/lighting.ts`). Everything goes through `src/assets/manifest.ts`, so bought art can replace it later. The one outside item is the free lettering **Anton** (open licence, in `src/assets/fonts/`). Adding `?fast` to the web address draws at half sharpness for slow computers.
 
 ---
 
@@ -221,7 +232,7 @@ Firing a gun does not shake the screen (the owner found it tiring); only being h
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 92 automated rule checks (about 15 seconds): the machines and their odds, every floor and boss trick, the ride, endless mode, the characters, and three complete runs up the tower played by a bot.
+- `npm test` — 114 automated rule checks (about 15 seconds): the machines and their odds, every floor and boss trick, the ride, endless mode, the characters, and three complete runs up the tower played by a bot.
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — opens the real game in an invisible browser: the story, the menus, the feedback box, every machine, every floor and boss, the ride and both endings. Fails on any error and saves screenshots.
 

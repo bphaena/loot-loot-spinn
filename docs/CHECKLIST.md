@@ -123,5 +123,17 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | 9 | Run lengths | tuned with bots: about 26-38 min for strong play; clumsy runs often end sooner than the 20-30 min asked for, above all with Jimmy. The 90-minute slow crawl was not measured. Needs people |
 | 10 | Luck decides how, not how well | done by design; needs the owner's read |
 
+## The owner's notes after playing Crazy-OneShot (section 11 of the brief)
+
+| # | Asked for | Status |
+|---|---|---|
+| 1 | Early floors harder | done: bigger packs that call their neighbours, guests hit harder and faster. A bot loses about 5 times the health it did on floor 1 |
+| 2 | No more shared spiral bullet pattern | done: every spiral and ring is gone, each boss has its own attacks |
+| 3 | Machines you want to spin and spin | done: no price climb, bonus bars, three pots, double or nothing, hold to spin, cheaper bets. Whether it feels right needs the owner's read |
+| 4 | Better art | done: 4x finer characters, lighting, painted rooms. Still all made by code |
+| 5 | 1.5 to 2 times the space | done: floors, boss rooms, side rooms and rest floors |
+| 6 | Harder challenge rooms and bosses | done: rebuilt with real rules; bosses have more health, hit more often and cannot be melted |
+| - | Side effect | runs got longer: 36-50 min for strong play in bot runs, against the 20-30 asked for a perfect run |
+
 ## The brief's original milestones 2–9
 Milestone 2 is now Update A (its two bosses are already done). The rest are not started; see section 4 of `GAME_BRIEF.md` and the "Later" list in `docs/ROADMAP.md`.

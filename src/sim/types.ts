@@ -113,6 +113,7 @@ export interface Player {
   fresh: boolean; // the next shot is the first since a reload
   streak: number; streakT: number;
   pokerT: number;
+  calmT: number; // seconds since anybody was after you (you walk faster when nobody is)
   moveT: number; // seconds spent moving without a stop
   orbitA: number; petT: number; botT: number; regenT: number;
   dashHit: number[]; // enemies already cut by this dash
@@ -157,6 +158,7 @@ export interface Enemy {
   count: number; // spare counter
   recent: number; // bosses: damage taken over about the last second
   list: number[]; // spare list (reels, order of the shells...)
+  card: number; // the 21 Club: the card this guest is wearing
   hunt?: boolean; // security called on Slick: never gives up the chase
   angry: boolean;
   seed: number;
@@ -197,6 +199,7 @@ export interface Projectile {
   grow: number;
   boomerang: boolean; back: boolean; maxLife: number;
   bounced: boolean;
+  wait: number; // hangs in the air this long before it flies
   proc: boolean; // made by an effect, so it does not set off more effects
   dead: boolean;
 }
@@ -234,6 +237,9 @@ export interface Zone {
   effectTime: number;
   look: 'blast' | 'puddle' | 'cloud' | 'fire' | 'stone' | 'claw' | 'steam' | 'bomb' | 'hat';
   hitsEnemies?: boolean; // hurts everybody, not just players
+  w?: number; h?: number; // set = a rectangle this big around (x, y) instead of a circle
+  burst?: { kind: Projectile['kind']; n: number; speed: number; damage: number }; // shots that fly out when it goes off
+  from: number; // the warning time it started with
   dead: boolean;
 }
 
@@ -251,7 +257,8 @@ export interface Beam {
 // ---------------------------------------------------------------- slot machines
 // The rules work out the whole result the moment you pull the lever; `show` is the script the screen acts out.
 export type Show =
-  | { kind: 'sevens'; reels: string[]; win: string; held: boolean }
+  | { kind: 'sevens'; grid: string[]; lines: { line: number; sym: string }[]; win: string; held: number } // grid: reel by reel, top to bottom. held: the reel that respun (-1 = all)
+  | { kind: 'double'; card: number; pick: number; stake: number; won: boolean }
   | { kind: 'gunsmith'; parts: (Part | null)[]; feature: boolean; before: (Part | null)[]; rarity: number }
   | { kind: 'buffet'; spins: { grid: string[][]; steps: { win: number[]; foods: string[]; mult: number; pay: number; next: string[] }[]; bells: number; free: boolean; at: number }[]; pay: number; chains: number; charm: boolean; gun: boolean }
   | { kind: 'bells'; reels: string[]; outcome: string }
@@ -267,6 +274,13 @@ export interface Machine {
   spins: number; // times played
   paidSpins: number; // times paid for: the price goes up with each one
   dry: number; // losses in a row
+  heat: number; // bulbs lit on the bonus bar
+  hot: number; // golden spins waiting
+  golden: boolean; // the spin on screen is a golden one
+  fast: boolean; // spinning with F held down
+  stake: number; // DOUBLE OR NOTHING: what you could double right now (0 = nothing)
+  doubled: number; // times doubled so far
+  pot: string; // a pot that dropped on this spin
   busy: number; busyMax: number; // seconds left of the current spin
   by: number; // player id
   phase: 'idle' | 'spin' | 'result' | 'offer'; // offer = Gunsmith asking keep it or leave it
@@ -275,7 +289,8 @@ export interface Machine {
   won: number; // chips it paid
   msg: string; // what happened, in words
   good: number; // how good it was: -1 bad, 0 nothing, 1 nice, 2 big, 3 huge
-  canHold: boolean; // LUCKY 7s: a pair is showing
+  canHold: boolean; // LUCKY 7s: one reel away from a win
+  holdReel: number; // ...and which reel that is
   wager: 'chips' | 'blood' | 'gun'; // HELL'S BELLS
   sel: number; risk: number; // CHIP DROP
   fed: number; // chips thrown into it (better luck)
@@ -308,13 +323,18 @@ export interface Spot {
 /** A side room: walk in, the door locks, beat its game, take the prize. */
 export interface SideRoom {
   id: number;
-  kind: 'club21' | 'roulette' | 'vip';
+  kind: 'club21' | 'roulette' | 'vip' | 'hotseat';
   tx: number; ty: number; tw: number; th: number;
   doorX: number; doorY: number;
   gate: number[];
   state: 'idle' | 'active' | 'won' | 'lost';
-  shots: number; // the 21 Club: shots counted so far
-  wave: number; // enemies left to spawn
+  sum: number; // the 21 Club: cards added up so far
+  stage: number; // which round it is on
+  busts: number; // the 21 Club: times over 21
+  fill: number; // THE HOT SEAT: 0 to 1
+  wave: number; // roulette: balls still to come
+  spawnT: number;
+  light: { x: number; y: number; vx: number; vy: number } | null; // THE HOT SEAT
   t: number;
 }
 
@@ -326,6 +346,7 @@ export interface Roulette {
   call: 0 | 1; // 0 = red is safe, 1 = black is safe
   damage: number;
   flash: number;
+  patch: number; // tiles per square
 }
 
 export interface CoasterState {
@@ -378,6 +399,8 @@ export type SimEvent =
   | { type: 'jackpot'; x: number; y: number; chips: number }
   | { type: 'spinStart'; propId: number }
   | { type: 'spinEnd'; propId: number; good: number }
+  | { type: 'bonusReady'; propId: number }
+  | { type: 'pot'; id: string; chips: number }
   | { type: 'say'; who: string; text: string }
   | { type: 'hint'; id: string }
   | { type: 'prizeTaken'; option: PickOption | null }
@@ -410,7 +433,7 @@ export type SimEvent =
   | { type: 'bossRoomEntered'; boss: string };
 
 export type Action =
-  | { type: 'm'; op: 'spin' | 'hold' | 'skip' | 'keep' | 'leave' | 'bet' | 'lock' | 'wager' | 'sel' | 'risk'; n?: number }
+  | { type: 'm'; op: 'spin' | 'double' | 'hold' | 'skip' | 'keep' | 'leave' | 'bet' | 'lock' | 'wager' | 'sel' | 'risk'; n?: number }
   | { type: 'pick'; index: number } // 0-2 take one, 3 = take the chips instead
   | { type: 'buy'; item: 'health' | 'ammo' | 'repair' }
   | { type: 'swapPart'; slot: number }
@@ -458,6 +481,7 @@ export interface World {
   beaten: number; // times Big Casino has been beaten
   frozen: boolean; // everyone is busy at a machine or choosing a prize: the fight waits
   jackpot: { value: number; target: number; count: number };
+  pots: Record<string, { v: number; hit: number }>; // MINI, MAJOR, GRAND: what is in it, and the secret number it drops at
   events: SimEvent[];
   status: 'playing' | 'won' | 'lost';
   endT: number; // countdown before the win/death screen shows

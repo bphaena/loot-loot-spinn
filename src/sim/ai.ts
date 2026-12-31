@@ -1,16 +1,16 @@
 // The moves every enemy and boss shares: walking, aiming, swinging, and shot patterns.
 
-import { DIFFICULTY, ELITES, PARRY, TILE } from '../data/balance';
+import { BOSS_TUNE, DIFFICULTY, GUEST_TUNE, ELITES, PARRY, TILE } from '../data/balance';
 import { ENEMIES, hpScale } from '../data/enemies';
 import { gunStats } from './charms';
 import { blocked, damagePlayer, dist, hurtEnemy, moveBody, newId, parrySuccess, rngOf, spawnProjectile, zoneAt } from './core';
-import { inBossRoom } from './map';
+import { inBossRoom, tileAtWorld, tileHeight } from './map';
 import { clearLine, dirToPlayer } from './path';
-import type { Enemy, Player, Projectile, World } from './types';
+import type { Enemy, Player, Projectile, World, Zone } from './types';
 
 export function spawnEnemy(w: World, type: string, x: number, y: number, level: number, elite = ''): Enemy {
   const def = ENEMIES[type], rng = rngOf(w), fd = w.floor.def;
-  const hp = Math.max(1, Math.round(def.hp * hpScale(level, def.boss) * fd.hpMult * DIFFICULTY.enemyHp
+  const hp = Math.max(1, Math.round(def.hp * hpScale(level, def.boss) * fd.hpMult * DIFFICULTY.enemyHp * (def.boss ? BOSS_TUNE.hp : def.prop ? 1 : GUEST_TUNE.hp)
     * (elite ? ELITES[elite].hp : 1) * (w.floor.rule === 'tough' ? 1.35 : 1)));
   const e: Enemy = {
     id: newId(w), type, level, x, y, hp, maxHp: hp,
@@ -21,7 +21,7 @@ export function spawnEnemy(w: World, type: string, x: number, y: number, level: 
     stunT: 0, kx: 0, ky: 0, n: 0, a: rng.range(0, 6.28), atk: 0, t2: 0, pot: 0,
     elite, shield: type === 'bather' ? def.ai.ring : elite === 'insured' ? 5 : 0,
     burnT: 0, burnDps: 0, burnBy: -1, chill: 0, frozenT: 0, markT: 0, markAmt: 0, zapT: 0,
-    open: 0, room: -1, count: 0, recent: 0, list: [],
+    open: 0, room: -1, card: 0, count: 0, recent: 0, list: [],
     angry: false, seed: rng.next(), targetId: -1, phase: 1, bossRoom: false, dead: false,
   };
   w.enemies.push(e);
@@ -115,6 +115,64 @@ export function ring(w: World, e: Enemy, kind: Projectile['kind'], count: number
   for (let i = 0; i < count; i++) shoot(w, e, kind, offset + (i / count) * Math.PI * 2, speed, damage, o);
 }
 export const zone = zoneAt;
+
+// Patterns that use the whole boss room. Every one shows a warning first and always leaves a way through.
+
+/** The boss room in pixels (or a box around the boss, if he was let out on the open floor). */
+export function arena(w: World, e: Enemy): { x0: number; y0: number; x1: number; y1: number } {
+  const b = e.bossRoom ? w.floor.bossRoom : undefined;
+  return b ? { x0: b.tx * TILE, y0: b.ty * TILE, x1: (b.tx + b.tw) * TILE, y1: (b.ty + b.th) * TILE } : { x0: e.x - 620, y0: e.y - 460, x1: e.x + 620, y1: e.y + 460 };
+}
+const box = (w: World, x0: number, y0: number, x1: number, y1: number, delay: number, damage: number, look: Zone['look']) => {
+  if (x1 - x0 > 16 && y1 - y0 > 16) zoneAt(w, (x0 + x1) / 2, (y0 + y1) / 2, 0, delay, damage, { w: x1 - x0, h: y1 - y0, look });
+};
+/** A row of shots along one whole wall that rolls across the room, with holes in it near the player. */
+export function curtain(w: World, e: Enemy, from: 'left' | 'right' | 'top' | 'bottom', kind: Projectile['kind'], speed: number, damage: number, t: { x: number; y: number }, hole: number, o: Shot = {}): void {
+  const a = arena(w, e), rng = rngOf(w), flat = from === 'top' || from === 'bottom', step = 46;
+  const lo = (flat ? a.x0 : a.y0) + 24, hi = (flat ? a.x1 : a.y1) - 24, me = flat ? t.x : t.y;
+  const holes = [me + rng.range(90, 230) * (rng.chance(0.5) ? 1 : -1), me + rng.range(330, 520), me - rng.range(330, 520)].map((h) => Math.max(lo + hole / 2, Math.min(hi - hole / 2, h)));
+  for (let q = lo; q <= hi; q += step) {
+    if (holes.some((h) => Math.abs(q - h) < hole / 2)) continue;
+    const x = flat ? q : from === 'left' ? a.x0 + 20 : a.x1 - 20, y = flat ? (from === 'top' ? a.y0 + 20 : a.y1 - 20) : q;
+    if (tileHeight(tileAtWorld(w.floor, x, y)) > 20) continue;
+    spawnProjectile(w, { kind, x, y, vx: from === 'left' ? speed : from === 'right' ? -speed : 0, vy: from === 'top' ? speed : from === 'bottom' ? -speed : 0, damage, radius: 9, life: 2200 / speed, wait: 0.35, ...o });
+  }
+}
+/** Stripes across the room, one of them right under the player. */
+export function lanes(w: World, e: Enemy, upright: boolean, thick: number, space: number, delay: number, damage: number, t: { x: number; y: number }, look: Zone['look']): void {
+  const a = arena(w, e), lo = upright ? a.x0 : a.y0, hi = upright ? a.x1 : a.y1, me = (upright ? t.x : t.y) + rngOf(w).range(-thick * 0.3, thick * 0.3);
+  for (let q = me - Math.ceil((me - lo) / space) * space; q < hi + thick; q += space) {
+    const u = Math.max(lo, q - thick / 2), v = Math.min(hi, q + thick / 2);
+    if (upright) box(w, u, a.y0, v, a.y1, delay, damage, look); else box(w, a.x0, u, a.x1, v, delay, damage, look);
+  }
+}
+/** The room in equal columns: all of them go off except `safe` of them. */
+export function columns(w: World, e: Enemy, n: number, safe: number, delay: number, damage: number, t: { x: number; y: number }, look: Zone['look']): void {
+  const a = arena(w, e), rng = rngOf(w), wide = (a.x1 - a.x0) / n, mine = Math.floor((t.x - a.x0) / wide);
+  // one way out is always next door, on whichever side is nearer
+  const near = (t.x - a.x0) / wide - mine > 0.5 ? 1 : -1, ok = new Set<number>([Math.max(0, Math.min(n - 1, mine + (mine <= 0 ? 1 : mine >= n - 1 ? -1 : near)))]);
+  while (ok.size < safe) { const k = rng.int(0, n - 1); if (k !== mine) ok.add(k); }
+  for (let i = 0; i < n; i++) if (!ok.has(i)) box(w, a.x0 + i * wide + 5, a.y0, a.x0 + (i + 1) * wide - 5, a.y1, delay, damage, look);
+}
+/** A dance floor: every other square goes off. `odd` picks which half. */
+export function checker(w: World, e: Enemy, cell: number, odd: number, delay: number, damage: number, t: { x: number; y: number }, look: Zone['look']): void {
+  const a = arena(w, e), ci = Math.floor((t.x - a.x0) / cell), cj = Math.floor((t.y - a.y0) / cell);
+  for (let j = cj - 3; j <= cj + 3; j++) for (let i = ci - 5; i <= ci + 5; i++) {
+    if (((i + j) & 1) !== odd) continue;
+    box(w, Math.max(a.x0, a.x0 + i * cell + 4), Math.max(a.y0, a.y0 + j * cell + 4), Math.min(a.x1, a.x0 + (i + 1) * cell - 4), Math.min(a.y1, a.y0 + (j + 1) * cell - 4), delay, damage, look);
+  }
+}
+/** A wall of blasts that sweeps through the room in steps, with one gap to run for. */
+export function march(w: World, e: Enemy, down: boolean, steps: number, gap: number, delay: number, beat: number, damage: number, t: { x: number; y: number }, look: Zone['look']): void {
+  const a = arena(w, e), rng = rngOf(w), tall = (a.y1 - a.y0) / steps;
+  let g = t.x + rng.range(100, 260) * (rng.chance(0.5) ? 1 : -1);
+  for (let i = 0; i < steps; i++) {
+    g = Math.max(a.x0 + gap / 2 + 20, Math.min(a.x1 - gap / 2 - 20, g));
+    const row = down ? i : steps - 1 - i, y0 = a.y0 + row * tall + 3, y1 = y0 + tall - 6;
+    box(w, a.x0, y0, g - gap / 2, y1, delay + i * beat, damage, look); box(w, g + gap / 2, y0, a.x1, y1, delay + i * beat, damage, look);
+    g += rng.range(-90, 90);
+  }
+}
 /** A random clear spot in the boss room, between min and max pixels from (x, y). */
 export function roomSpot(w: World, e: Enemy, x: number, y: number, min: number, max: number, needLine: boolean): { x: number; y: number } | null {
   const rng = rngOf(w), f = w.floor, r = ENEMIES[e.type].radius + 6;

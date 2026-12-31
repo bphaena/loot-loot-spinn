@@ -1,9 +1,10 @@
 // What enemies do each step, and the first few guests. The themed guests are in foes.ts, the bosses in bosses.ts.
 // Every type acts visibly differently (D12). All the numbers come from src/data/enemies.ts.
 
-import { POPULATION } from '../data/balance';
+import { BOSS_TUNE, GUEST_TUNE, POPULATION } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { aimAngle, aimAt, chase, fan, go, goDir, ring, sees, setState, shoot, spawnEnemy, strike, zone } from './ai';
+import { SIDE_GAMES } from '../data/rooms';
+import { aimAngle, aimAt, chase, fan, go, goDir, ring, sees, setState, shoot, sound, spawnEnemy, strike, wave, zone } from './ai';
 import { stepBoss, stunnedBoss } from './bosses';
 import { damageMult } from './charms';
 import { blocked, dist, enemyDamageMult, enemyRadius, hurtEnemy, moveBody, nearestPlayer } from './core';
@@ -19,7 +20,7 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
   const def = ENEMIES[e.type];
   const ai = def.ai;
   if (def.prop) { e.hurtT -= dt; e.stateT += dt; return; }
-  const cdRate = e.elite === 'wired' ? 1.4 : 1;
+  const cdRate = def.boss ? BOSS_TUNE.haste : GUEST_TUNE.haste * (e.elite === 'wired' ? 1.4 : 1);
   e.hurtT -= dt; e.cd -= dt * cdRate; e.cd2 -= dt; e.buffT -= dt; e.zapT -= dt; e.markT -= dt; e.open -= dt;
   if (e.recent > 0) e.recent *= Math.exp(-dt);
   if (e.chill > 0) e.chill = Math.max(0, e.chill - 0.12 * dt);
@@ -65,6 +66,12 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
     }
   }
 
+  if (e.elite === 'champ' && t && e.open <= 0 && d < 700) {
+    // the bouncer: a stomp, then a fistful of 7s, on top of whatever this guest normally does
+    const G = SIDE_GAMES; e.open = G.champEvery;
+    if (Math.floor(w.time / G.champEvery) % 2) wave(w, e, G.champSpeed, G.champReach, G.champDamage * dmg);
+    else { aimAt(e, t); fan(w, e, 'seven', 7, 1.2, 250, G.champDamage * 0.7 * dmg, aimAngle(e), { radius: 9, life: 3 }); sound(w, 'dice'); }
+  }
   if (def.boss) { stepBoss(w, e, t, d, dmg, dt); return; }
   switch (e.type) {
     case 'old': {

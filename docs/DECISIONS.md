@@ -161,3 +161,14 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - Main / beta / old versions (owner asked 2026-12-17): the main link serves the released version named by `"main"` in `versions.json`; `/beta/` serves the newest code on every push; every release keeps a frozen link (`/v1/`, `/v2/`...); `/versions/` lists them. All work still goes to the one git branch `main`; "beta" and "main game" are published folders, not git branches (simpler, and nothing can drift apart). A release happens only when the owner says so. v1 = Milestone 1, v2 = ten floors, v3 = dash/parry/four bosses, v4 = mirrors (the main game when this was set up, since that was already what the main link showed).
 - Phaser 4.3, Vite 8, TypeScript 7. Art is 16-pixel-scale pixel art drawn in code and shown at 3x; sound effects are synthesized. No music yet.
 - Game rules run at a fixed 60 steps per second, separately from drawing, with a seeded random generator.
+
+## After the owner played Crazy-OneShot (section 11 of the brief, 2026-12-30)
+- Machines: playing one no longer makes it dearer. A price that climbs tells you to leave, which is the opposite of what was asked. Bets were cut to about half so you spin more often.
+- Every machine got a visible promise (the bonus bar) and the run got three pots that must drop before a printed number, so the next spin always matters.
+- DOUBLE OR NOTHING is a truly fair coin.
+- LUCKY 7s may now lose up to 5 times in a row (was 2): with five lines it wins more often, and the promise is printed on the machine.
+- Bosses and ordinary guests have their own difficulty dials (`BOSS_TUNE`, `GUEST_TUNE` in `src/data/balance.ts`) on top of `DIFFICULTY`.
+- Damage to a boss is worth sharply less past about 2% of its health per second, and one hit takes at most 3%. This keeps late boss fights at 20 seconds or more whatever gun you find.
+- Bigger maps made walking dull, so you move 65% faster when nobody is after you.
+- Run length: twice the space and more spinning pushed a strong run to 36-50 minutes. Space and spinning were asked for later than the 20-30 minutes, so they won. Fewer floors would bring it back; ask the owner.
+

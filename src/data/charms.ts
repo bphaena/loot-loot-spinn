@@ -38,12 +38,12 @@ const list: CharmDef[] = [
   c('shoes', 'Getaway Shoes', 'shoe', 2, 'Dash recharges 22% faster', 'Fell off a truck. You were in the truck.'),
   c('pokerface', 'Poker Face', 'mask', 2, 'After a parry: +35% damage for 5s', 'What parry? I didn\'t parry.'),
   c('ace', 'Ace Up Your Sleeve', 'ace', 2, 'First shot after a reload hits for +120%', 'There are now six aces in this deck.'),
-  c('sunk', 'Sunk Cost', 'anchor', 2, 'Every LOSING spin: +1.5% damage forever', 'I\'m due. I\'m so due.'),
+  c('sunk', 'Sunk Cost', 'anchor', 2, 'Every LOSING spin: +0.5% damage, up to +75%', 'I\'m due. I\'m so due.'),
   c('ring', 'High Roller Ring', 'ring', 2, 'Up to +30% damage the more chips you hold', 'Turns your finger green. Money green.'),
   c('loaded', 'Loaded Dice', 'dice', 2, '+35% crit damage', 'They only ever roll sevens.'),
   c('bobble', 'Bobblehead', 'bobble', 2, 'Thrown chips do double damage and explode', 'He nods. He understands.'),
   c('tips', 'Tip Jar', 'tips', 2, 'Hits have a 6% chance to knock out chips', 'It just makes everyone nicer.'),
-  c('loose', 'Loose Lever', 'lever', 2, '10% of spins are FREE', 'Don\'t tell maintenance.'),
+  c('loose', 'Loose Lever', 'lever', 2, '6% of spins are FREE', 'Don\'t tell maintenance.'),
   c('ice', 'Ice Bucket', 'ice', 2, 'Hits have a 12% chance to chill people', 'For charity.'),
   c('clover', 'Four-Leaf Clover', 'clover', 2, 'Machines roll better loot', 'A regular clover with a leaf taped on.'),
   // ---- tier 3
@@ -65,7 +65,7 @@ const list: CharmDef[] = [
   c('photo', 'On-Ride Photo', 'camera', 3, '+25% damage while moving', 'Your face. My god. Your FACE.', { pool: 'ride' }),
   c('finger', 'Foam Finger', 'finger', 3, '+30% knockback, +20% damage, +10% crit', 'WE\'RE NUMBER ONE', { pool: 'ride' }),
   c('churro', 'Forbidden Churro', 'churro', 3, 'Slowly heal all the time (1 HP a second)', '$19.99', { pool: 'ride' }),
-  c('pass', 'Season Pass', 'ticket', 3, '20% of spins are FREE, +10% damage', 'Blackout dates apply.', { pool: 'ride' }),
+  c('pass', 'Season Pass', 'ticket', 3, '12% of spins are FREE, +10% damage', 'Blackout dates apply.', { pool: 'ride' }),
   c('seatbelt', 'Loose Lap Bar', 'lever', 3, 'Dash twice as often. +8% move speed', 'Keep arms and legs inside. Or don\'t.', { pool: 'ride' }),
 ];
 

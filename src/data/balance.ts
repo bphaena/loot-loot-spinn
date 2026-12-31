@@ -5,6 +5,7 @@ export const TILE = 48; // world pixels per map tile
 export const PLAYER = {
   maxHp: 100,
   speed: 205,
+  calmAfter: 1, calmSpeed: 1.65, // nobody around for this many seconds: you hurry along this much faster
   radius: 13,
   hurtInvuln: 0.5,
   startChips: 500, // D23
@@ -22,6 +23,11 @@ export const DIFFICULTY = {
   enemyDamage: 1,
   enemySpeed: 1,
 };
+
+// The bosses have their own dial on top: health, damage, and how quickly one attack follows the next.
+export const BOSS_TUNE = { hp: 1.45, damage: 1.15, haste: 1.2 };
+// And so does everybody else. `early` is extra bite on floors 1, 2 and 3, because the soft landing there is for the bosses.
+export const GUEST_TUNE = { hp: 1.1, damage: 1.2, haste: 1.2, early: [2.1, 1.15, 1] };
 
 // Shift: a quick dash. You cannot be hurt while dashing.
 export const DASH = {
@@ -109,7 +115,7 @@ export const DROPS = {
 
 // Money. Prices and chip drops grow together as you climb, so a spin always costs about as many kills.
 export const ECON = {
-  dropScale: 0.75, // everything guests drop is multiplied by this
+  dropScale: 0.55, // everything guests drop is multiplied by this
   perFloor: 0.3, // both go up by this much of the floor-1 amount every floor
   pricePerFloor: 0.42, // prices climb a little faster than the money does
   endlessGrowth: 1.12, // past the last floor of the first lap they multiply instead
@@ -141,7 +147,7 @@ export const POPULATION = {
   minDistFromSpawn: 560, // no pack closer than this to where you arrive
   packSpacing: 330, // packs are at least this far apart
   aggroRange: 420, // an idle enemy notices a player this close
-  alertRange: 240, // ...and wakes its friends within this distance
+  alertRange: 360, // ...and wakes its friends within this distance
   wanderRadius: 44,
   levelUpChance: 0.15, // chance a pack member is one level higher
   // ELITES: tougher enemies with a twist, worth more chips. More of them the higher you climb.
@@ -153,6 +159,7 @@ export const ELITES: Record<string, { name: string; color: number; hp: number; c
   comped: { name: 'Comped', color: 0xffd23e, hp: 1.8, chips: 3, what: 'loaded with chips' },
   wired: { name: 'Wired', color: 0x5af0ff, hp: 1.2, chips: 2, what: 'much faster' },
   explosive: { name: 'Unstable', color: 0xff6a2e, hp: 1.3, chips: 2, what: 'blows up when beaten' },
+  champ: { name: 'THE BOUNCER', color: 0xff3b3b, hp: 9, chips: 6, what: 'the last guest in the VIP room' },
   insured: { name: 'Insured', color: 0xc08cff, hp: 1.1, chips: 2, what: 'the first five hits do nothing' },
 };
 

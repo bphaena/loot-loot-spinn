@@ -1,6 +1,7 @@
 // Turns the manifest into things Phaser and the speakers can use.
 
 import Phaser from 'phaser';
+import { finish, finishFor } from './finish';
 import { IMAGES, SOUNDS, type SynthNote } from './manifest';
 
 /** Call in a scene's preload(): queues any file-based images. */
@@ -18,7 +19,12 @@ export function createAssets(scene: Phaser.Scene): void {
     const ctx = canvas.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     a.draw(ctx);
-    scene.textures.addCanvas(key, canvas);
+    const how = finishFor(key);
+    if (how === 'none' || scene.game.renderer.type !== Phaser.WEBGL) { scene.textures.addCanvas(key, canvas); continue; }
+    const tex = scene.textures.addCanvas(key, finish(canvas, how))!;
+    // the picture is finer now, but everything else in the game still thinks of it as its old size
+    tex.source[0].width = a.w; tex.source[0].height = a.h; tex.get().setSize(a.w, a.h);
+    tex.setFilter(Phaser.Textures.FilterMode.LINEAR); tex.setWrap(Phaser.Textures.WrapMode.CLAMP_TO_EDGE);
   }
 }
 

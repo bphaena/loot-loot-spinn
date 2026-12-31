@@ -134,9 +134,8 @@ const FRONT: Record<MachineKind, (c: C) => void> = {
     glowing(c, '#000', 40, () => box(c, g.x - 46, g.y - 48, W + 92, g.h + 96, 40, gold(c, g.y - 48, g.y + g.h + 48)));
     box(c, g.x - 30, g.y - 32, W + 60, g.h + 64, 28, lin(c, 0, g.y, 0, g.y + g.h, '#ff4a4a', '#9a0a1c', '#5a0410'), '#ffe88a', 4);
     for (let i = 0; i < 3; i++) hole(c, g.x + i * (g.w + g.gap), g.y, g.w, g.h, 12, '#d8a020');
-    // the payline
     const y = g.y + g.h / 2;
-    for (const s of [-1, 1]) { const x = s < 0 ? g.x - 24 : g.x + W + 24; c.beginPath(); c.moveTo(x, y - 17); c.lineTo(x - s * 22, y); c.lineTo(x, y + 17); glowing(c, '#fff', 12, () => { c.fillStyle = '#ffffff'; c.fill(); }); }
+    c.fillStyle = 'rgba(120,20,20,.28)'; for (let i = 0; i < 3; i++) for (const k of [1, 2]) c.fillRect(g.x + i * (g.w + g.gap), g.y + (g.h / 3) * k - 1, g.w, 2);
     // lever housing
     box(c, g.x + W + 62, y - 26, 66, 152, 20, lin(c, g.x + W + 62, 0, g.x + W + 128, 0, '#8a8a9c', '#f4f4ff', '#6a6a7c'), '#3a3a4a');
     box(c, g.x + W + 88, y - 8, 14, 116, 7, '#15101c');

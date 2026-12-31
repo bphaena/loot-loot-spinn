@@ -3,8 +3,8 @@
 
 import { CHIP_THROW, TILE } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { aimAngle, aimAt, chase, fan, go, goDir, ring, roomSpot, sees, setState, shoot, shove, sound, spawnEnemy, strike, text, wave, zone } from './ai';
-import { blocked, dist, newId, rngOf } from './core';
+import { aimAngle, aimAt, arena, chase, checker, columns, curtain, fan, go, goDir, lanes, march, ring, roomSpot, sees, setState, shoot, shove, sound, spawnEnemy, strike, text, wave, zone } from './ai';
+import { blocked, dist, newId, rngOf, spawnProjectile } from './core';
 import { center, inBossRoom, tileAtWorld } from './map';
 import { T_COLD, type Enemy, type Player, type World } from './types';
 
@@ -96,16 +96,23 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
           w.events.push({ type: 'sound', name: 'cork' });
           after();
         }
-      } else if (e.state === 'spinWind') {
-        if (e.stateT >= ai.spinWindup) { setState(e, 'spin'); e.a = rng.range(0, 6.28); }
-      } else if (e.state === 'spin') {
-        // spins on the spot spraying champagne in a spiral
-        while (e.stateT >= e.n * ai.spinGap && e.n * ai.spinGap < ai.spinTime) {
-          for (let k = 0; k < ai.spinArms; k++) shoot(w, e, 'champagne', e.a + (k / ai.spinArms) * Math.PI * 2, ai.spinSpeed, ai.spinDamage * dmg, { life: 3 });
-          e.a += ai.spinTurn; e.n++;
-          if (e.n % 4 === 0) w.events.push({ type: 'sound', name: 'spray' });
-        }
-        if (e.stateT >= ai.spinTime) after();
+      } else if (e.state === 'toastWind') {
+        // CHEERS! A wall of smashing glasses comes down the room. Run for the gap.
+        if (e.stateT >= ai.toastWindup) { march(w, e, e.y < (br ? center(br.ty + br.th / 2) : e.y), ai.toastRows, ai.toastGap - (e.phase === 2 ? 30 : 0), ai.toastDelay, ai.toastBeat, ai.toastDamage * dmg, t ?? e, 'puddle'); sound(w, 'cork'); after(); }
+      } else if (e.state === 'rocketWind') {
+        if (t) aimAt(e, t);
+        if (e.stateT >= ai.rocketWindup) { setState(e, 'rocket'); e.count = 0; e.a = 0; sound(w, 'spray'); }
+      } else if (e.state === 'rocket') {
+        // shook the big bottle, and is now holding on to it: he flies off every wall and leaves the floor soaked
+        const moved = goDir(w, e, e.dirX, e.dirY, ai.rocketSpeed, dt);
+        if (e.n === 0 && strike(w, e, def.radius + 6, ai.rocketDamage * dmg, true)) { e.n = 1; if (t) shove(t, e.dirX, e.dirY, 480); }
+        if (e.stateT - e.a >= ai.puddleEvery) { e.a = e.stateT; zone(w, e.x, e.y, ai.puddleRadius, 0.25, 0, { life: ai.puddleTime, tick: ai.puddleTick * dmg, effect: 'slow', effectTime: 0.4, look: 'puddle' }); }
+        if (!moved) {
+          e.count++; e.n = 0; sound(w, 'shockwave');
+          fan(w, e, 'cork', 5, 1.5, ai.corkSpeed * 0.8, ai.corkDamage * dmg, t ? Math.atan2(t.y - e.y, t.x - e.x) : 0, { bounces: 1, life: 3, radius: 7 });
+          if (e.count >= ai.rocketBounces || !t) { after(); e.stunT = ai.dizzy; text(w, e, 70, 'gonna be sick...', 0xffe14a); }
+          else { aimAt(e, t); const k = rng.range(-0.35, 0.35), a = aimAngle(e) + k; e.dirX = Math.cos(a); e.dirY = Math.sin(a); }
+        } else if (e.stateT >= 7) { after(); e.stunT = ai.dizzy; }
       } else if (t) {
         if (e.cd2 <= 0 && d < 700) {
           e.cd2 = ai.rallyCooldown;
@@ -116,7 +123,7 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
           aimAt(e, t);
           const r = rng.next();
           e.atk++;
-          setState(e, e.phase === 2 && e.atk % 3 === 0 ? 'spinWind' : r < 0.45 ? 'corkWind' : 'windup');
+          setState(e, e.phase === 2 && e.atk % 3 === 0 ? 'rocketWind' : e.atk % 3 === 1 ? 'toastWind' : r < 0.45 ? 'corkWind' : 'windup');
         } else if (d > 200) chase(w, e, t, def.speed, dt);
       }
       break;
@@ -163,23 +170,33 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
         goDir(w, e, e.dirX, e.dirY, ai.slashSpeed, dt);
         if (e.n === 0 && strike(w, e, def.radius + 8, ai.slashDamage * dmg)) e.n = 1;
         if (e.state === 'slash' && e.stateT >= ai.slashTime) { e.atk++; e.cd = 0.35; setState(e, 'chase'); }
-      } else if (e.state === 'shuffleWind') {
-        if (e.stateT >= ai.shuffleWindup) { setState(e, 'shuffle'); e.a = rng.range(0, 6.28); }
-      } else if (e.state === 'shuffle') {
-        // deals the whole deck out in a spiral
-        const arms = two ? 3 : 2;
-        while (e.stateT >= e.n * ai.shuffleGap && e.n * ai.shuffleGap < ai.shuffleTime) {
-          for (let k = 0; k < arms; k++) shoot(w, e, 'card', e.a + (k / arms) * Math.PI * 2, ai.shuffleSpeed, ai.shuffleDamage * dmg, { life: 3.2 });
-          e.a += ai.shuffleTurn * (e.atk % 2 ? 1 : -1); e.n++;
-          if (e.n % 3 === 0) w.events.push({ type: 'sound', name: 'card' });
+      } else if (e.state === 'dealWind') {
+        // off to a corner, faster than anything has a right to be
+        const a = arena(w, e), x = a.x0 + 60, y = a.y0 + 60, l = dist(e.x, e.y, x, y);
+        if (l > 8) { const k = Math.min(l, ai.dartSpeed * 1.6 * dt); e.x += ((x - e.x) / l) * k; e.y += ((y - e.y) / l) * k; e.moving = true; }
+        else if (e.stateT >= ai.dealWindup) { setState(e, 'deal'); e.count = 0; e.homeX = t ? t.x + rng.range(-160, 160) : x; e.a = e.x; }
+      } else if (e.state === 'deal') {
+        // THE DEAL: he runs the length of the wall and deals the whole deck across the table. There is always a gap.
+        const a = arena(w, e), right = e.count % 2 === 0, end = right ? a.x1 - 60 : a.x0 + 60, top = e.y < (a.y0 + a.y1) / 2;
+        e.x += (right ? 1 : -1) * ai.dealSpeed * dt; e.moving = true; e.facing = right ? 1 : -1;
+        while (Math.abs(e.x - e.a) >= ai.dealEvery) {
+          e.a += (right ? 1 : -1) * ai.dealEvery;
+          if (Math.abs(e.a - e.homeX) < ai.dealGap / 2 || Math.abs(Math.abs(e.a - e.homeX) - 520) < ai.dealGap / 2) continue;
+          spawnProjectile(w, { kind: 'card', x: e.a, y: e.y, vx: 0, vy: (top ? 1 : -1) * ai.dealCard, damage: ai.dealDamage * dmg, radius: 6, life: 5 });
         }
-        if (e.stateT >= ai.shuffleTime) {
-          // the comedown: this is your window
-          e.atk++; e.cd = 0.6; setState(e, 'chase'); e.stunT = ai.crash;
-          text(w, e, 70, 'crashing...', 0xffe14a); sound(w, 'deny');
+        if (Math.floor(e.stateT * 12) !== Math.floor((e.stateT - dt) * 12)) sound(w, 'card');
+        if (right ? e.x >= end : e.x <= end) {
+          e.x = end; e.a = e.x; e.count++;
+          if (t) e.homeX = t.x + rng.range(-220, 220);
+          if (two) e.y = top ? a.y1 - 60 : a.y0 + 60; // and now from the other side
+          if (e.count >= ai.dealPasses + (two ? 1 : 0)) {
+            // the comedown: this is your window
+            e.atk++; e.cd = 0.6; setState(e, 'chase'); e.stunT = ai.crash;
+            text(w, e, 70, 'crashing...', 0xffe14a); sound(w, 'deny');
+          }
         }
       } else if (t && e.cd <= 0) {
-        if (e.atk % ai.shuffleEvery === ai.shuffleEvery - 1) setState(e, 'shuffleWind');
+        if (e.atk % ai.dealAfter === ai.dealAfter - 1) { setState(e, 'dealWind'); text(w, e, 70, 'NEW DECK.', 0xff8ad8); }
         else if (d < ai.slashRange && rng.chance(0.6)) { aimAt(e, t); setState(e, 'slashWind'); }
         else {
           const spot = roomSpot(w, e, t.x, t.y, ai.dartMin, ai.dartMax, true);
@@ -236,6 +253,10 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
           w.events.push({ type: 'sound', name: 'lob' });
           after();
         }
+      } else if (e.state === 'dose') {
+        // TAKE ONE DAILY: the room is a pill box with seven days in it. Stand in the empty ones.
+        while (e.n < ai.doses + (e.phase === 2 ? 1 : 0) && e.stateT >= 0.3 + e.n * ai.doseGap) { columns(w, e, 7, e.phase === 2 ? 2 : 3, ai.doseDelay, ai.doseDamage * dmg, t ?? e, 'cloud'); sound(w, 'pill'); e.n++; }
+        if (e.stateT >= 0.3 + (ai.doses + (e.phase === 2 ? 1 : 0)) * ai.doseGap + 0.3) after();
       } else if (e.state === 'curse') {
         if (t) aimAt(e, t);
         if (e.stateT >= ai.curseWindup) {
@@ -247,17 +268,18 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
       } else if (e.state === 'lasers') {
         if (e.stateT >= ai.laserWindup + ai.laserTime + 0.2) after();
       } else if (e.state === 'sweep') {
-        // one beam turning all the way round, with rings of pills on top
-        while (e.stateT >= ai.laserWindup + e.n * ai.ringEvery && e.stateT < ai.laserWindup + ai.sweepTime) {
-          ring(w, e, 'pill', ai.ringCount, ai.ringSpeed, ai.pillDamage * dmg, e.n * 0.26, { life: 4 });
-          w.events.push({ type: 'sound', name: 'pill' });
+        // one beam turning, then thinking again and turning back, while capsules drop from the ceiling and burst
+        if (e.count < 2 && e.stateT >= ai.laserWindup + ai.sweepTime * 0.5) { e.count = 2; for (const b of w.beams) if (b.ownerId === e.id) b.turn *= -1.15; sound(w, 'laserCharge'); }
+        while (e.stateT >= ai.laserWindup * 0.5 + e.n * ai.capsuleEvery && e.stateT < ai.laserWindup + ai.sweepTime) {
+          if (t) { const a = rng.range(0, 6.28), r = e.n % 2 ? rng.range(120, 260) : 20; zone(w, t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, 52, 0.95, ai.pillDamage * 1.4 * dmg, { look: 'bomb', burst: { kind: 'pill', n: 4, speed: ai.capsuleSpeed, damage: ai.pillDamage * dmg } }); }
+          sound(w, 'pill');
           e.n++;
         }
         if (e.stateT >= ai.laserWindup + ai.sweepTime + 0.2) after();
       } else if (t) {
         if (e.phase === 1) {
           if (e.buffT <= 0) { e.buffT = ai.blinkEvery; setState(e, 'blink'); }
-          else if (e.cd <= 0) setState(e, ['pills', 'clouds', 'curse'][e.atk % 3]);
+          else if (e.cd <= 0) { setState(e, ['pills', 'clouds', 'dose', 'curse'][e.atk % 4]); if (e.state === 'dose') text(w, e, 90, 'TAKE ONE DAILY.', 0x9aff6a); }
           else if (d < 230) goDir(w, e, (e.x - t.x) / d, (e.y - t.y) / d, def.speed, dt);
           else if (d > 430 || !sees(w, e, t)) chase(w, e, t, def.speed, dt);
         } else if (e.cd <= 0) {
@@ -272,12 +294,12 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
             beam(a - ai.laserSpread, ai.laserTurn, ai.laserTime);
             beam(a + ai.laserSpread, -ai.laserTurn, ai.laserTime);
             setState(e, 'lasers');
-          } else if (pick === 1) setState(e, 'pills');
+          } else if (pick === 1) setState(e, e.atk % 8 === 1 ? 'dose' : 'pills');
           else {
             beam(aimAngle(e) + Math.PI, ai.sweepTurn * (rng.chance(0.5) ? 1 : -1), ai.sweepTime);
-            setState(e, 'sweep');
+            setState(e, 'sweep'); e.count = 1;
           }
-          if (e.state !== 'pills') w.events.push({ type: 'sound', name: 'laserCharge' });
+          if (e.state !== 'pills' && e.state !== 'dose') w.events.push({ type: 'sound', name: 'laserCharge' });
         } else if (d > 150) chase(w, e, t, ai.giantSpeed, dt);
       }
       break;
@@ -320,6 +342,10 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
           w.events.push({ type: 'sound', name: 'lob' });
           afterAttack();
         }
+      } else if (e.state === 'crapsWind') {
+        // he sweeps the whole table: dice from wall to wall
+        while (e.n < ai.crapsRows + (two ? 1 : 0) && e.stateT >= ai.crapsWindup + e.n * ai.crapsGap) { curtain(w, e, (['left', 'right', 'top'] as const)[(e.n + e.atk) % (two ? 3 : 2)], 'dice', ai.crapsSpeed, ai.diceDamage * dmg, t ?? e, ai.crapsHole); sound(w, 'dice'); e.n++; }
+        if (e.stateT >= ai.crapsWindup + (ai.crapsRows + (two ? 1 : 0)) * ai.crapsGap) { e.atk++; afterAttack(); }
       } else if (e.state === 'chargeWind') {
         if (t) aimAt(e, t);
         if (e.stateT >= ai.chargeWindup * fast) setState(e, 'charge');
@@ -344,7 +370,7 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
           const r = rng.next();
           aimAt(e, t);
           if (d < 230) setState(e, r < 0.45 ? 'stompWind' : r < 0.75 ? 'chargeWind' : 'rainWind');
-          else setState(e, r < 0.35 ? 'diceWind' : r < 0.6 ? 'chargeWind' : r < 0.85 ? 'rainWind' : 'stompWind');
+          else setState(e, r < 0.2 ? 'crapsWind' : r < 0.38 ? 'diceWind' : r < 0.6 ? 'chargeWind' : r < 0.85 ? 'rainWind' : 'stompWind');
         } else if (d > 70) chase(w, e, t, def.speed * (two ? 1.25 : 1), dt);
       }
       break;
@@ -361,7 +387,13 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
         if (e.n < n && e.stateT >= e.n * ai.clawGap && t) { zone(w, t.x, t.y, ai.clawRadius, ai.clawTrack - (two ? 0.15 : 0), ai.clawDamage * dmg, { look: 'claw' }); e.n++; sound(w, 'claw'); }
         if (e.n >= n && e.stateT >= n * ai.clawGap + 0.4) after();
       } else if (e.state === 'ballWind') {
-        if (e.stateT >= ai.ballWindup) { ring(w, e, 'ball', ai.ballCount + (two ? 3 : 0), ai.ballSpeed, ai.ballDamage * dmg, rng.range(0, 6), { bounces: ai.ballBounces, life: 4, radius: 9 }); sound(w, 'cork'); after(); }
+        // prize capsules: they land where you are, then pop open
+        while (e.n < ai.capsules + (two ? 2 : 0) && e.stateT >= ai.ballWindup + e.n * 0.16) {
+          const a = rng.range(0, 6.28), r = e.n === 0 ? 0 : rng.range(90, 260);
+          if (t) zone(w, t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, 46, 0.95, ai.ballDamage * 1.3 * dmg, { look: 'bomb', burst: { kind: 'ball', n: two ? 6 : 5, speed: ai.ballSpeed, damage: ai.ballDamage * dmg } });
+          e.n++; sound(w, 'cork');
+        }
+        if (e.stateT >= ai.ballWindup + 1.1) after();
       } else if (e.state === 'plushWind') {
         if (e.stateT >= ai.plushWindup) {
           for (let i = 0; i < ai.plushCount + (two ? 1 : 0); i++) {
@@ -372,13 +404,15 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
           sound(w, 'prize'); after();
         }
       } else if (e.state === 'tiltWind') {
-        if (e.stateT >= ai.tiltWindup) { setState(e, 'tilt'); e.a = rng.range(0, 6); }
+        if (e.stateT >= ai.tiltWindup) { setState(e, 'tilt'); e.count = rng.int(0, 1); text(w, e, 90, 'TILT!', 0xff3b3b); }
       } else if (e.state === 'tilt') {
-        while (e.stateT >= e.n * ai.tiltGap && e.n * ai.tiltGap < ai.tiltTime) {
-          for (let k = 0; k < (two ? 3 : 2); k++) shoot(w, e, 'ball', e.a + (k / (two ? 3 : 2)) * 6.283, ai.tiltSpeed, ai.ballDamage * dmg, { life: 3.2, radius: 9 });
-          e.a += ai.tiltTurn; e.n++; if (e.n % 4 === 0) sound(w, 'cork');
+        // somebody is shaking the machine: every ball in the place rolls to one side, then the other
+        const rows = ai.tiltRows + (two ? 2 : 0);
+        while (e.n < rows && e.stateT >= e.n * ai.tiltGap) {
+          curtain(w, e, (two && e.n % 3 === 2 ? 'top' : (e.n + e.count) % 2 ? 'left' : 'right'), 'ball', ai.tiltSpeed, ai.ballDamage * dmg, t ?? e, ai.tiltHole);
+          e.n++; sound(w, 'shockwave'); w.events.push({ type: 'shockwave', x: e.x, y: e.y });
         }
-        if (e.stateT >= ai.tiltTime) after();
+        if (e.stateT >= rows * ai.tiltGap + 0.4) after();
       } else if (t) {
         if (e.cd <= 0) {
           e.atk++;
@@ -417,19 +451,18 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
           sound(w, 'lob'); after();
         }
       } else if (e.state === 'slamWind') {
-        if (e.stateT >= ai.slamWindup) { wave(w, e, ai.slamSpeed, ai.slamReach, ai.slamDamage * dmg); after(); }
+        if (e.stateT >= ai.slamWindup) { wave(w, e, ai.slamSpeed, ai.slamReach, ai.slamDamage * dmg); if (two && e.n === 0) { e.n = 1; e.stateT = ai.slamWindup - 0.4; } else after(); }
       } else if (e.state === 'towelWind') {
-        if (e.stateT >= ai.towelWindup) { setState(e, 'towel'); e.a = rng.range(0, 6); }
+        if (e.stateT >= ai.towelWindup) { setState(e, 'towel'); e.count = rng.int(0, 1); }
       } else if (e.state === 'towel') {
-        while (e.stateT >= e.n * ai.towelGap && e.n * ai.towelGap < ai.towelTime) {
-          for (let k = 0; k < 2; k++) shoot(w, e, 'towel', e.a + k * Math.PI, ai.towelSpeed, ai.towelDamage * dmg, { life: 2.8, radius: 8 });
-          e.a += ai.towelTurn; e.n++; if (e.n % 4 === 0) sound(w, 'spray');
-        }
-        if (e.stateT >= ai.towelTime) after();
+        // hot towels cracked right across the room: down, across, down...
+        const beats = ai.towelBeats + (two ? 2 : 0);
+        while (e.n < beats && e.stateT >= e.n * ai.towelGap) { lanes(w, e, (e.n + e.count) % 2 === 0, ai.towelThick, ai.towelSpace - (two ? 30 : 0), ai.towelDelay, ai.towelDamage * dmg, t ?? e, 'steam'); e.n++; sound(w, 'card'); }
+        if (e.stateT >= beats * ai.towelGap + 0.3) after();
       } else if (t) {
         if (e.cd <= 0) {
           e.atk++; aimAt(e, t);
-          setState(e, e.atk % 2 === 1 ? 'chargeWind' : e.atk % 6 === 0 && two ? 'towelWind' : e.atk % 4 === 0 ? 'slamWind' : 'stoneWind');
+          setState(e, e.atk % 2 === 1 ? 'chargeWind' : e.atk % 4 === 2 ? 'towelWind' : e.atk % 8 === 0 ? 'slamWind' : 'stoneWind');
         } else if (d > 120) chase(w, e, t, def.speed, dt);
       }
       return;
@@ -467,13 +500,14 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
         else {
           wave(w, e, ai.dropSpeed, ai.dropReach * 0.6, ai.dropDamage * dmg);
           for (const p of w.players) if (dist(p.x, p.y, e.x, e.y) < light.r) shove(p, p.x - e.x || 1, p.y - e.y, 700);
-          setState(e, 'stage'); light.left = 0;
+          setState(e, 'stage'); e.count = 0; light.left = 0;
         }
       } else if (e.state === 'stage') {
         // performs in the light: she hits hardest here, and it is the only time she can really be hurt
-        while (e.n < ai.songRings && e.stateT >= ai.songWindup + e.n * ai.songGap) {
-          ring(w, e, 'note', ai.songCount + (two ? 4 : 0), ai.songSpeed, ai.songDamage * dmg, e.n * 0.2, { life: 3.4, radius: 8 }); e.n++; sound(w, 'note');
-        }
+        // CHOREOGRAPHY: the dance floor lights up on the beat. Step where it is dark.
+        const beats = ai.beats + (two ? 2 : 0);
+        while (e.n < beats && e.stateT >= ai.songWindup + e.n * ai.beatGap) { checker(w, e, ai.square, e.n % 2, ai.beatDelay, ai.songDamage * dmg, t ?? e, 'fire'); e.n++; sound(w, 'note'); }
+        if (two && e.stateT >= 1.2 && e.count === 0) { e.count = 1; if (t) { aimAt(e, t); fan(w, e, 'heel', ai.heelCount, ai.heelArc, ai.heelSpeed * 0.8, ai.heelDamage * dmg); sound(w, 'knife'); } }
         if (e.stateT >= ai.stage) { e.cd2 = 3.5; after(); e.atk = 0; }
       } else if (e.state === 'heelWind') {
         if (t) aimAt(e, t);
@@ -527,8 +561,33 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
         clear(); text(w, e, 80, 'TA-DA? ...OW.', 0xffe14a); sound(w, 'crowd');
         after(); e.stunT = ai.foundStun;
       } else if (e.state === 'cardWind') {
-        while (e.n < ai.cardWaves + (two ? 1 : 0) && e.stateT >= ai.cardWindup + e.n * 0.35) { ring(w, e, 'card', ai.cardCount, ai.cardSpeed, ai.cardDamage * dmg, e.n * 0.22, { life: 3 }); e.n++; sound(w, 'card'); }
-        if (e.n >= ai.cardWaves + (two ? 1 : 0)) after();
+        // PICK A CARD: a ring of them appears around YOU and closes in. One is missing.
+        const cages = ai.cages + (two ? 1 : 0);
+        while (e.n < cages && e.stateT >= ai.cardWindup + e.n * ai.cageGap) {
+          const n = ai.cageCards, gap = rng.int(0, n - 1);
+          if (t) for (let i = 0; i < n; i++) {
+            if ((i - gap + n) % n < ai.cageHole) continue;
+            const a = (i / n) * Math.PI * 2, x = t.x + Math.cos(a) * ai.cageRadius, y = t.y + Math.sin(a) * ai.cageRadius;
+            if (blocked(f, x, y, 6, 0, false)) continue;
+            spawnProjectile(w, { kind: 'card', x, y, vx: -Math.cos(a) * ai.cageSpeed, vy: -Math.sin(a) * ai.cageSpeed, damage: ai.cardDamage * dmg, radius: 7, wait: ai.cageWait, life: (ai.cageRadius * 1.25) / ai.cageSpeed });
+          }
+          e.n++; sound(w, 'card');
+        }
+        if (e.stateT >= ai.cardWindup + cages * ai.cageGap) after();
+      } else if (e.state === 'swordWind') {
+        // SWORDS THROUGH THE BOX: they hang in the air in a row, then all go at once
+        const rows = two ? 4 : 2;
+        while (e.n < rows && e.stateT >= ai.swordWindup + e.n * ai.swordGap) {
+          const up = e.n % 2 === 1, dir = rng.chance(0.5) ? 1 : -1, far = 330, hole = rng.int(1, ai.swords - 2);
+          if (t) for (let i = 0; i < ai.swords; i++) {
+            if (i === hole) continue;
+            const off = (i - (ai.swords - 1) / 2) * ai.swordSpace, x = t.x + (up ? off : -dir * far), y = t.y + (up ? -dir * far * 0.8 : off);
+            if (blocked(f, x, y, 6, 0, false) || !inBossRoom(f, x, y)) continue;
+            spawnProjectile(w, { kind: 'knife', x, y, vx: up ? 0 : dir * ai.knifeSpeed, vy: up ? dir * ai.knifeSpeed : 0, damage: ai.knifeDamage * dmg, radius: 6, wait: ai.swordWait, life: 1.7 });
+          }
+          e.n++; sound(w, 'knife');
+        }
+        if (e.stateT >= ai.swordWindup + rows * ai.swordGap + 0.3) after();
       } else if (e.state === 'doveWind') {
         if (e.stateT >= ai.doveWindup) { if (t) aimAt(e, t); fan(w, e, 'dove', ai.doves, ai.doveArc, ai.doveSpeed, ai.doveDamage * dmg, aimAngle(e), { homing: ai.doveHoming, life: ai.doveLife, radius: 7 }); sound(w, 'dove'); after(); }
       } else if (e.state === 'knifeWind') {
@@ -542,7 +601,7 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
       } else if (t) {
         if (e.cd <= 0) {
           if (e.atk % ai.shellEvery === ai.shellEvery - 1) { setState(e, 'shell'); text(w, e, 80, 'KEEP YOUR EYE ON THE MAGICIAN!', 0xc08cff); sound(w, 'morph'); }
-          else { aimAt(e, t); setState(e, (two ? ['knifeWind', 'cardWind', 'hatWind', 'doveWind'] : ['cardWind', 'doveWind', 'hatWind'])[rng.int(0, two ? 3 : 2)]); }
+          else { aimAt(e, t); setState(e, (two ? ['knifeWind', 'cardWind', 'swordWind', 'hatWind', 'doveWind'] : ['cardWind', 'swordWind', 'doveWind', 'hatWind'])[(e.atk + (e.seed < 0.5 ? 0 : 1)) % (two ? 5 : 4)]); }
         } else if (d < 200) goDir(w, e, (e.x - t.x) / d, (e.y - t.y) / d, def.speed, dt);
         else if (d > 360) chase(w, e, t, def.speed, dt);
       }
@@ -557,7 +616,7 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
         e.phase = 2; e.cd = 2;
         for (const o of w.enemies) if (o.type === 'riot' && o.bossRoom) o.dead = true;
         text(w, e, 110, 'PLACE YOUR BETS!', 0xffe14a);
-        f.roulette = { tx: br.tx, ty: br.ty, tw: br.tw, th: br.th, t: ai.callTime + 1.5, period: ai.callTime, call: rng.chance(0.5) ? 1 : 0, damage: ai.wrongDamage * dmg, flash: 0 };
+        f.roulette = { tx: br.tx, ty: br.ty, tw: br.tw, th: br.th, t: ai.callTime + 1.5, period: ai.callTime, call: rng.chance(0.5) ? 1 : 0, damage: ai.wrongDamage * dmg, flash: 0, patch: 3 };
       }
       if (e.phase === 2 && e.hp < e.maxHp * 0.34 && e.state !== 'morph') {
         f.roulette = null; w.projectiles = w.projectiles.filter((q) => q.fromPlayer); w.zones.length = 0;
@@ -579,13 +638,18 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
         if (e.list.every((r) => r === 7) && e.open <= 0) { e.list = [0, 0, 0]; text(w, e, 120, 'NO. NO NO NO. RESPIN!', 0xff8a8a); }
         for (let i = 0; i < 3; i++) if (e.list[i] !== 7) e.list[i] = Math.floor(w.time * 9 + i * 2.3) % 6;
         if (e.state === 'coins') {
-          while (e.stateT >= e.n * ai.coinGap && e.n * ai.coinGap < ai.coinTime) { for (let k = 0; k < 3; k++) shoot(w, e, 'coin', e.a + (k / 3) * 6.283, ai.coinSpeed, ai.coinDamage * dmg, { life: 3.4 }); e.a += ai.armSpin; e.n++; if (e.n % 5 === 0) sound(w, 'coin'); }
-          if (e.stateT >= ai.coinTime) after();
+          // COIN WATERFALL: sheets of money, first from the top, then from the sides
+          while (e.n < ai.fallRows && e.stateT >= e.n * ai.fallGap) { curtain(w, e, (['top', 'left', 'top', 'right', 'bottom'] as const)[e.n % 5], 'coin', ai.coinSpeed, ai.coinDamage * dmg, t ?? e, ai.fallHole); e.n++; sound(w, 'coin'); }
+          if (e.stateT >= ai.fallRows * ai.fallGap) after();
         } else if (e.state === 'lasers') {
           if (e.stateT >= 1 + ai.laserTime) after();
         } else if (e.state === 'bigRings') {
-          while (e.n < 3 && e.stateT >= 0.4 + e.n * 0.55) { ring(w, e, e.n === 1 ? 'seven' : 'chip', ai.ringCount, ai.ringSpeed, ai.ringDamage * dmg, e.n * 0.16, { life: 4, radius: 8, chipIdx: 5 }); e.n++; sound(w, 'dice'); }
-          if (e.n >= 3) after();
+          // PAYLINES: his reels and his lines light up across the whole floor
+          while (e.n < ai.lineBeats && e.stateT >= 0.3 + e.n * ai.lineGap) {
+            if (e.n % 3 === 0) columns(w, e, 7, 2, ai.lineDelay, ai.ringDamage * dmg, t ?? e, 'bomb'); else lanes(w, e, e.n % 3 === 1, 92, 230, ai.lineDelay, ai.ringDamage * dmg, t ?? e, 'fire');
+            e.n++; sound(w, 'reelStop');
+          }
+          if (e.stateT >= 0.3 + ai.lineBeats * ai.lineGap + 0.2) after();
         } else if (e.state === 'bombs') {
           if (e.stateT >= 0.4 && e.n === 0 && t) { e.n = 1; for (let i = 0; i < ai.bombs; i++) { const a = rng.range(0, 6.28), r = i === 0 ? 0 : rng.range(70, 260); zone(w, t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, ai.bombRadius, ai.bombDelay + i * 0.08, ai.bombDamage * dmg, { look: 'bomb' }); } sound(w, 'fuse'); }
           if (e.stateT >= 1.1) after();
@@ -605,6 +669,10 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
         if (e.stateT >= ai.cigarWindup) { for (let i = 0; i < ai.cigars && t; i++) { const a = rng.range(0, 6.28), r = i === 0 ? 0 : rng.range(80, 220); zone(w, t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, ai.cigarRadius, ai.cigarDelay + i * 0.12, ai.cigarDamage * dmg, { life: ai.cigarTime, tick: ai.cigarTick * dmg, look: 'fire' }); } sound(w, 'lob'); after(); }
       } else if (e.state === 'bagWind') {
         if (e.stateT >= ai.bagWindup) { if (t) aimAt(e, t); fan(w, e, 'bag', ai.bags, ai.bagArc, ai.bagSpeed, ai.bagDamage * dmg, aimAngle(e), { bounces: ai.bagBounces, life: 3.4, radius: 9 }); sound(w, 'dice'); after(); }
+      } else if (e.state === 'dealWind') {
+        // the house deals from both sides
+        while (e.n < ai.dealRows + (e.phase === 2 ? 1 : 0) && e.stateT >= ai.bagWindup + e.n * ai.dealGap) { curtain(w, e, (['left', 'right', 'top'] as const)[e.n % 3], 'chip', ai.dealSpeed, ai.bagDamage * dmg, t ?? e, ai.dealHole, { chipIdx: 4 }); e.n++; sound(w, 'dice'); }
+        if (e.stateT >= ai.bagWindup + (ai.dealRows + (e.phase === 2 ? 1 : 0)) * ai.dealGap) after();
       } else if (e.state === 'caneWind') {
         if (t && e.stateT < ai.caneWindup * 0.8) aimAt(e, t);
         if (e.stateT >= ai.caneWindup) setState(e, 'cane');
@@ -615,7 +683,7 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
       } else if (e.state === 'stompWind') {
         if (e.stateT >= ai.stompWindup) { wave(w, e, ai.stompSpeed, ai.stompReach, ai.stompDamage * dmg); after(); }
       } else if (t) {
-        if (e.cd <= 0) { aimAt(e, t); const r = rng.next(); setState(e, d < 200 && r < 0.4 ? 'stompWind' : r < 0.55 ? 'bagWind' : r < 0.78 ? 'cigarWind' : 'caneWind'); }
+        if (e.cd <= 0) { aimAt(e, t); const r = rng.next(); setState(e, d < 200 && r < 0.4 ? 'stompWind' : e.atk % 4 === 3 ? 'dealWind' : r < 0.42 ? 'bagWind' : r < 0.7 ? 'cigarWind' : 'caneWind'); }
         else if (d > 110) chase(w, e, t, def.speed, dt);
       }
       return;
@@ -631,8 +699,10 @@ export function stepBoss(w: World, e: Enemy, t: Player | null, d: number, dmg: n
         if (e.pot >= e.maxHp * ai.jamShare) { e.pot = 0; after(); e.stunT = ai.jamStun; text(w, e, 110, 'JAMMED!!', 0xffe14a); sound(w, 'deny'); w.events.push({ type: 'explosion', x: e.x, y: e.y, r: 90 }); }
         else if (e.stateT >= ai.pullTime) { e.pot = 0; setState(e, 'pays'); text(w, e, 110, 'JACKPOT!', 0xff3b3b); sound(w, 'jackpot'); }
       } else if (e.state === 'pays') {
-        while (e.n < ai.jackpotRings + (mad ? 2 : 0) && e.stateT >= e.n * ai.jackpotGap) { ring(w, e, e.n % 2 ? 'coin' : 'seven', ai.jackpotCount, ai.jackpotSpeed, ai.jackpotDamage * dmg, e.n * 0.14, { life: 3.6, radius: 8 }); e.n++; }
-        if (e.n >= ai.jackpotRings + (mad ? 2 : 0)) after();
+        // his reels come down on the room: three of the five columns pay out, over and over
+        const spins = ai.payouts + (mad ? 2 : 0);
+        while (e.n < spins && e.stateT >= e.n * ai.payGap) { columns(w, e, 5, mad ? 1 : 2, ai.payDelay, ai.jackpotDamage * dmg, t, 'bomb'); if (e.n % 2) { aimAt(e, t); fan(w, e, 'seven', 3, 0.9, ai.jackpotSpeed, ai.jackpotDamage * dmg, aimAngle(e), { radius: 9, life: 3 }); } e.n++; sound(w, 'reelStop'); }
+        if (e.stateT >= spins * ai.payGap + 0.2) after();
       } else if (e.state === 'spray') {
         while (e.stateT >= ai.sprayWindup + e.n * ai.sprayGap && e.n * ai.sprayGap < ai.sprayTime) {
           shoot(w, e, 'coin', aimAngle(e) + Math.sin(e.n * 0.35) * ai.spraySweep * 0.5, ai.spraySpeed, ai.sprayDamage * dmg, { life: 2.6 }); e.n++; if (e.n % 4 === 0) sound(w, 'coin');

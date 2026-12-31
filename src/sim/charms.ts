@@ -29,14 +29,14 @@ export function charmStats(p: Player): CharmStats {
     crit: 0.07 * n('foot') + 0.1 * n('finger'),
     critDamage: 0.35 * n('loaded') + 1.2 * n('glassdice'),
     chips: (1 + 0.14 * n('clip')) * Math.pow(2, n('habit')),
-    price: Math.pow(0.93, n('coupon')) * Math.pow(0.8, n('vipcard')),
+    price: Math.max(0.6, Math.pow(0.93, n('coupon')) * Math.pow(0.8, n('vipcard'))),
     mag: 1 + 0.18 * n('cargo'),
     reload: 1 + 0.13 * n('gloves'),
     luck: 0.45 * n('clover'),
     taken: Math.pow(0.94, n('mug')) * Math.pow(1.25, n('glassdice')),
     dashCd: Math.pow(0.78, n('shoes')) * Math.pow(0.5, n('seatbelt')),
     bullet: 1 + 0.3 * n('neon'),
-    free: 1 - Math.pow(0.9, n('loose')) * Math.pow(0.8, n('pass')),
+    free: Math.min(0.2, 1 - Math.pow(0.94, n('loose')) * Math.pow(0.88, n('pass'))),
     vampire: 0.012 * n('martini'),
     double: 1 - Math.pow(0.8, n('twins')),
     healing: Math.pow(0.6, n('soulchip')),
@@ -62,7 +62,7 @@ export function gunStats(p: Player): EffectiveStats {
 export function damageMult(p: Player, floorIndex: number): number {
   let m = charmStats(p).damage;
   if (p.classId === 'jimmy') m *= (1 + p.buzz * JIMMY.damagePerBuzz) * (p.withdrawal ? JIMMY.withdrawalDamage : 1);
-  m *= 1 + 0.015 * has(p, 'sunk') * p.losses;
+  m *= 1 + 0.005 * has(p, 'sunk') * Math.min(150, p.losses);
   if (has(p, 'ring')) m *= 1 + 0.3 * has(p, 'ring') * Math.min(1, p.chips / (1500 * (1 + 0.3 * floorIndex)));
   if (has(p, 'soulchip')) m *= 1 + 0.05 * has(p, 'soulchip') * (floorIndex + 1);
   if (p.pokerT > 0) m *= 1 + 0.35 * has(p, 'pokerface');

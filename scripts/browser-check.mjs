@@ -57,7 +57,7 @@ async function visit(name, play) {
 const atMachine = (w, kind) => {
   const p = w.players[0], s = w.floor.props.find((q) => q.machine);
   w.enemies.length = 0; p.menu = null; p.picks = [];
-  Object.assign(s.machine, { kind, bet: 0, free: 0, phase: 'idle', show: null, msg: '', busy: 0, canHold: false });
+  Object.assign(s.machine, { kind, bet: 0, free: 0, heat: 0, hot: 0, golden: false, stake: 0, doubled: 0, phase: 'idle', show: null, msg: '', busy: 0, canHold: false });
   p.x = s.x; p.y = s.y + 50; p.chips = 20000;
 };
 const god = (w) => { const p = w.players[0]; p.maxHp = p.hp = 1e5; };
