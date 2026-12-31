@@ -32,7 +32,7 @@ const game = new Phaser.Game({
   parent: 'game',
   width: GAME_W * RES,
   height: GAME_H * RES,
-  backgroundColor: '#0b0710',
+  backgroundColor: '#2ab4ff',
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [TitleScene, GameScene, EndScene],

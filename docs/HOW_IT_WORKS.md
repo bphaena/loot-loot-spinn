@@ -29,7 +29,7 @@ A tile is 48 pixels and the screen shows about 27 x 15 tiles, so the biggest flo
 
 - **Loops everywhere.** Two places side by side are never a very long walk apart, so there is nearly always another way round. The game draws six mazes for each floor and keeps the one with the best walk to the boss room (about a third to a half longer than a straight line) and a short way from there to the elevator.
 - **Every dead end pays.** The few dead ends are short, and each holds a gear slot machine or a stash (40 chips plus 10 per level, and a health or ammo pickup). Stashes never disappear.
-- **Cracked walls** glow gold (amber on the minimap). Three shots, one dash or any explosion brings one down for good and opens a shortcut. Enemy shots do nothing to them.
+- **Cracked walls** are bare orange plaster with dark cracks (orange on the minimap). Three shots, one dash or any explosion brings one down for good and opens a shortcut. Enemy shots do nothing to them.
 - **One hidden vault per floor**, sealed on all sides, with cracked walls as the only way in: a gun (the best of four lucky rolls) and 120 chips plus 30 per level.
 - **Walls you can use.** Some walls are banks of slot machines, and some are low rows of card tables that you can see and shoot over but not walk through.
 - **Arrows on the carpet** lead you to the boss room once you have found it (red), and to the elevator once the boss is beaten (green).
@@ -384,18 +384,20 @@ It is a side game for now: it only moves chips. It is not yet connected to floor
 
 ## 14. Art and sound
 
-The look is **neon Vegas at night**. There are no image or audio files in the game: everything is made by code when the game starts. The only things brought in from outside are two free, open-licence fonts bundled with the game: Bungee (titles and big numbers) and Chakra Petch (everything else).
+The look is **bright toy-town Vegas**: light, saturated floors, circus-striped walls and thick dark outlines round everyone and everything. There are no image or audio files in the game: everything is made by code when the game starts. The only things brought in from outside are two free, open-licence fonts bundled with the game: Bungee (titles and big numbers) and Chakra Petch (everything else).
 
 **Pictures** are pixel art at 32 pixels to a floor tile (twice the detail of v6 and earlier). Each is painted onto a small canvas, then shown with hard edges. Glows and shadows are the exception: they are smooth. The painters live in `src/assets/`:
 
-- `paint.ts`: the shared paintbox (shading, outlines, pixel lettering, card suits). Light always comes from the top left; light leans warm and shadow leans purple.
+- `paint.ts`: the shared paintbox (shading, outlines, pixel lettering, card suits). Light always comes from the top left; shadows lean violet rather than grey, so colours stay bright.
 - `people.ts`: one "person painter" that takes a description (skin, hair, hat, outfit, and extras such as a walker, tray or cigar). Characters are 48 x 60 pixels with five frames: standing and a four-step walk. The three playable characters also have a back view, used when you aim up the screen. A new enemy look is one line in `LOOKS` in the manifest.
 - `items.ts`: guns, chips, shots, pickups, effects and the crosshair. **Every gun is drawn separately for each rarity**, with its own finish: gold and Heavenly shine, Prismatic is rainbow, Dark Matter is black with a purple edge, Chippy is made of little poker chips.
-- `scenery.ts`: carpets, floors, walls, tables, machines, signs, the city and the skyline.
+- `scenery.ts`: carpets, floors, walls, tables, machines, signs and the title screen skyline.
 
-**Floors** (`src/game/floorArt.ts`) are painted in one go when you arrive: ground, walls, gold trim, wall lamps, paintings, neon signs, shadows, then light. The whole floor is darkened and every lamp, machine, table and doorway adds its own pool of light. Characters and shots are never darkened. The carpet and wallpaper change from floor to floor (burgundy, teal, violet, emerald, then round again) and each boss room has its own floor. Past the edge of the building you see the city far below.
+**Floors** (`src/game/floorArt.ts`) are painted in one go when you arrive: ground, walls, gold trim, wall lamps, paintings, signs and crisp shadows. Nothing is darkened. The floor and wall colours change from floor to floor (turquoise with red walls, peach with blue, lilac with orange, lime with pink, then round again) and each boss room has its own floor. The two shades in each floor are kept close together so it does not flicker as you run. Past the edge of the building there is one flat violet, the same as the wall tops. **Nothing out there may move or have a pattern:** a sliding city there made the owner motion sick.
 
-**Easy to read in a fight:** all shots are drawn on top of everything, and enemy shots glow red or purple while yours glow gold. Tall machines, tables and pillars go see-through when you stand behind them. Being hit flashes red round the edges of the screen, not over all of it.
+**The intro** (`src/game/TitleScene.ts`): LOOT, LOOT and SPINN drop in one at a time with chips flying, SPINN does a spin, then the characters slide up. It takes about 3 seconds, and a click or any key hurries it along.
+
+**Easy to read in a fight:** all shots are drawn on top of everything, and nearly everything thrown at you has a white edge inside a dark outline, so it shows up on any floor colour. Tall machines, tables and pillars go see-through when you stand behind them. Being hit flashes red round the edges of the screen, not over all of it. The screen shake is half as strong as in v6.
 
 **Effects:** muzzle flash and gun kick, hit sparks, smoke, blast rings, beaten enemies tumbling away, and chips flying up on a jackpot or a boss kill. All of it is only for show and changes no rules.
 

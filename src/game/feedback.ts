@@ -19,19 +19,19 @@ const NAME_KEY = 'lls-feedback-name';
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 
 const STYLE = `
-.fb-back{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(5,3,10,.84);font-family:${FONT};color:#fff}
-.fb-panel{width:560px;max-width:92vw;box-sizing:border-box;padding:22px 24px;background:#170c2a;border:3px solid #ffd23e;border-radius:14px;box-shadow:0 0 40px #ffd23e44}
-.fb-panel h2{margin:0 0 4px;font:400 26px ${TITLE_FONT};color:#ffd23e;letter-spacing:2px}
-.fb-panel p{margin:0 0 12px;font-size:13px;color:#c8b8e0}
-.fb-panel textarea,.fb-panel input{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px;background:#0b0710;color:#fff;border:2px solid #4a3a6a;font:15px ${FONT};outline:none}
+.fb-back{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(58,28,192,.88);font-family:${FONT};color:#fff}
+.fb-panel{width:560px;max-width:92vw;box-sizing:border-box;padding:22px 24px;background:#1f5af0;border:4px solid #ffffff;border-radius:14px;box-shadow:0 8px 0 #1e0a5a}
+.fb-panel h2{margin:0 0 4px;font:400 26px ${TITLE_FONT};color:#ffe02a;letter-spacing:2px}
+.fb-panel p{margin:0 0 12px;font-size:13px;color:#e8e0ff}
+.fb-panel textarea,.fb-panel input{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px;background:#ffffff;color:#1e0a5a;border:2px solid #1e0a5a;font:15px ${FONT};outline:none}
 .fb-panel textarea{height:170px;resize:none}
-.fb-panel textarea:focus,.fb-panel input:focus{border-color:#2ee6d6}
+.fb-panel textarea:focus,.fb-panel input:focus{border-color:#ff3cb4}
 .fb-row{display:flex;gap:12px;align-items:center}
-.fb-row span{flex:1;font-size:13px;color:#c8b8e0}
-.fb-panel button{padding:10px 22px;background:#2b1d3a;color:#fff;border:2px solid #ffd23e;border-radius:9px;font:bold 16px ${FONT};cursor:pointer}
-.fb-panel button:hover:enabled{background:#4a2f66}
-.fb-panel button:disabled{border-color:#4a4a5a;color:#777788;cursor:default}
-.fb-panel button.fb-quiet{border-color:#4a3a6a}
+.fb-row span{flex:1;font-size:13px;color:#e8e0ff}
+.fb-panel button{padding:10px 22px;background:#18b850;color:#fff;border:2px solid #ffffff;border-radius:9px;font:bold 16px ${FONT};cursor:pointer}
+.fb-panel button:hover:enabled{background:#12a044}
+.fb-panel button:disabled{background:#8a7ae0;border-color:#b8a8ff;color:#d8ceff;cursor:default}
+.fb-panel button.fb-quiet{background:#7a5cff;border-color:#b8a8ff}
 `;
 
 /** Opens the feedback box. The game's own keys are switched off until it closes. */
@@ -110,7 +110,7 @@ export function openFeedback(game: Phaser.Game, onClose?: () => void): void {
 export function addFeedbackButton(scene: Phaser.Scene, x: number, y: number): void {
   if (!feedbackReady()) return;
   const w = 150, h = 34;
-  const g = scene.add.graphics().setDepth(1000), paint = (hot: boolean) => g.clear().fillStyle(hot ? 0x5a3a8a : 0x33204e, 0.95).fillRoundedRect(x, y, w, h, 9).lineStyle(2.5, 0x2ee6d6, 1).strokeRoundedRect(x, y, w, h, 9);
+  const g = scene.add.graphics().setDepth(1000), paint = (hot: boolean) => g.clear().fillStyle(hot ? 0xff6ac8 : 0xff3cb4, 1).fillRoundedRect(x, y, w, h, 9).lineStyle(2.5, 0xffffff, 1).strokeRoundedRect(x, y, w, h, 9);
   paint(false);
   const btn = scene.add.zone(x, y, w, h).setOrigin(0).setDepth(1001).setInteractive({ useHandCursor: true });
   scene.add.text(x + w / 2, y + h / 2, 'FEEDBACK', { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setDepth(1001);

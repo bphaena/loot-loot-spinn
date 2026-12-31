@@ -1,6 +1,6 @@
 // Everyone in the game: one "person painter" that takes a description of who to paint.
 
-import { box, disc, line, mix, outlined, r, ramp, skinTone, stamp, vol, type Ctx, type Painter } from './paint';
+import { box, INK, disc, line, mix, outlined, r, ramp, skinTone, stamp, vol, type Ctx, type Painter } from './paint';
 
 export interface Look {
   skin: string; hair: string; top: string; pants: string; shoes: string;
@@ -18,7 +18,7 @@ export const PERSON_W = 48, PERSON_H = 60;
 /** Frames: 0 = standing, 1 to 4 = one full walk. */
 export const PERSON_FRAMES = 5;
 
-const INK = '#1a0f24';
+const EYE = '#1e0a5a';
 
 export function person(look: Look, frame: number, back = false): Painter {
   return outlined(PERSON_W, PERSON_H, (c) => {
@@ -71,7 +71,7 @@ export function person(look: Look, frame: number, back = false): Painter {
 
     paintHead(c, look, ex, cx, hy, turn, back);
     paintHeld(c, ex, cx, ty, bx, bw, swing, back);
-  });
+  }, INK, INK);
 }
 
 function paintFront(c: Ctx, look: Look, ex: Set<string>, outfit: string, cx: number, ty: number, bx: number, bw: number): void {
@@ -121,13 +121,13 @@ function paintHead(c: Ctx, look: Look, ex: Set<string>, cx: number, hy: number, 
     const ex0 = cx - 5 + turn, ex1 = cx + 3 + turn, ey = hy + 7;
     r(c, hx - 1, hy + 8, 2, 3, sk[3]); r(c, hx + 17, hy + 8, 2, 3, sk[3]);
     if (ex.has('manic')) for (const x of [ex0 - 1, ex1 - 1]) { vol(c, x, ey - 1, 5, 6, '#ffffff', 3); r(c, x + 2, ey + 1, 2, 2, '#c8202e'); }
-    else if (!ex.has('shades')) for (const x of [ex0, ex1]) { r(c, x, ey, 3, 4, INK); r(c, x, ey, 1, 2, '#ffffff'); }
+    else if (!ex.has('shades')) for (const x of [ex0, ex1]) { r(c, x - 1, ey - 1, 5, 6, '#ffffff'); r(c, x, ey - 2, 3, 1, '#ffffff'); r(c, x + 1, ey, 3, 4, EYE); r(c, x + 1, ey, 1, 2, '#ffffff'); }
     if (ex.has('bags')) for (const x of [ex0, ex1]) r(c, x, ey + 4, 3, 1, '#a07898');
-    r(c, ex0 - 1, ey - 2, 4, 1, h[4]); r(c, ex1, ey - 2, 4, 1, h[4]);
+    r(c, ex0 - 1, ey - 3, 5, 1, h[4]); r(c, ex1 - 1, ey - 3, 5, 1, h[4]);
     r(c, cx + turn, hy + 10, 2, 2, sk[3]);
     if (ex.has('rednose')) { vol(c, cx + turn - 1, hy + 9, 4, 4, '#f0584a', 2); r(c, ex0 - 1, hy + 11, 2, 1, '#f08878'); r(c, ex1 + 2, hy + 11, 2, 1, '#f08878'); }
     if (ex.has('stubble')) { for (let i = 0; i < 6; i++) r(c, cx - 5 + i * 2, hy + 13 + (i % 2), 1, 1, sk[3]); }
-    if (ex.has('manic')) { r(c, cx - 3, hy + 13, 8, 2, INK); for (let i = 0; i < 4; i++) r(c, cx - 3 + i * 2, hy + 13, 1, 1, '#ffffff'); }
+    if (ex.has('manic')) { r(c, cx - 3, hy + 13, 8, 2, EYE); for (let i = 0; i < 4; i++) r(c, cx - 3 + i * 2, hy + 13, 1, 1, '#ffffff'); }
     else if (ex.has('moustache')) { r(c, cx - 3, hy + 12, 9, 2, h[4]); r(c, cx - 4, hy + 13, 2, 1, h[4]); r(c, cx + 5, hy + 13, 2, 1, h[4]); }
     else r(c, cx - 1 + turn, hy + 13, 4, 1, mix(look.skin, '#7a1030', 0.6));
     if (ex.has('shades')) { r(c, hx + 1, ey, 17, 1, '#08060e'); r(c, ex0 - 2, ey, 6, 4, '#08060e'); r(c, ex1 - 1, ey, 6, 4, '#08060e'); r(c, ex0 - 1, ey + 1, 2, 1, '#7ab4ff'); r(c, ex1, ey + 1, 2, 1, '#7ab4ff'); }
@@ -180,7 +180,7 @@ function paintHeld(c: Ctx, ex: Set<string>, cx: number, ty: number, bx: number, 
   if (back) return;
   if (ex.has('bottle')) { box(c, rx + 1, hy - 3, 5, 9, '#2f9a4a'); r(c, rx + 2, hy - 8, 3, 5, '#2f9a4a'); r(c, rx + 2, hy - 9, 3, 1, '#ffd23e'); r(c, rx + 1, hy, 5, 3, '#fff0d0'); r(c, rx + 2, hy - 7, 1, 7, '#8af0a0'); }
   if (ex.has('champagne')) { box(c, rx + 1, hy - 3, 6, 10, '#1a5a34'); r(c, rx + 2, hy - 9, 4, 6, '#ffd23e'); r(c, rx + 2, hy - 9, 1, 6, '#fff4b0'); r(c, rx + 1, hy + 1, 6, 3, '#fff0d0'); r(c, rx + 3, hy - 12, 1, 2, '#ffffff'); r(c, rx + 5, hy - 13, 1, 1, '#ffffff'); }
-  if (ex.has('cards')) for (let i = 0; i < 3; i++) { const x = rx - 1 + i * 3, y = hy - 6 + Math.abs(i - 1); box(c, x, y, 5, 8, '#fff8ea'); r(c, x + 1, y + 2, 2, 2, i % 2 ? INK : '#d8202e'); }
+  if (ex.has('cards')) for (let i = 0; i < 3; i++) { const x = rx - 1 + i * 3, y = hy - 6 + Math.abs(i - 1); box(c, x, y, 5, 8, '#fff8ea'); r(c, x + 1, y + 2, 2, 2, i % 2 ? EYE : '#d8202e'); }
   if (ex.has('tray')) { vol(c, rx - 3, hy - 4, 14, 4, '#d8d8e8', 3); r(c, rx - 1, hy - 10, 3, 6, '#ff8ad8'); r(c, rx - 1, hy - 10, 3, 1, '#ffffff'); r(c, rx + 4, hy - 9, 3, 5, '#5af0ff'); r(c, rx + 4, hy - 9, 3, 1, '#ffffff'); r(c, rx + 6, hy - 12, 1, 4, '#ffe14a'); }
   if (ex.has('baton')) { r(c, rx + 1, hy - 9, 3, 15, '#2a2438'); r(c, rx + 1, hy - 9, 1, 15, '#6a6080'); r(c, rx, hy + 2, 5, 1, '#8a80a0'); }
   if (ex.has('clipboard')) { box(c, lx - 1, ly - 5, 9, 11, '#c8803a'); r(c, lx, ly - 3, 7, 8, '#ffffff'); for (const y of [-1, 1, 3]) r(c, lx + 1, ly + y, 5, 1, '#8ab4d8'); r(c, lx + 2, ly - 6, 3, 2, '#d8d8e8'); vol(c, rx - 1, hy - 5, 8, 6, '#ff4a6a', 2.5); r(c, rx + 3, hy - 5, 4, 6, '#fff8ea'); }

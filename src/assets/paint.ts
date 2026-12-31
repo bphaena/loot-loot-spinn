@@ -18,14 +18,14 @@ export function mix(a: string, b: string, t: number): string {
   return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 const ramps = new Map<string, string[]>();
-/** Five shades of one colour. Light leans warm and shadow leans purple, so everything looks lit by the same neon. */
+/** Five shades of one colour. Shadows lean violet instead of grey, so colours stay bright all the way down. */
 export function ramp(base: string): string[] {
   const known = ramps.get(base);
   if (known) return known;
-  return [mix(base, '#fff4d8', 0.55), mix(base, '#fff0d0', 0.24), base, mix(base, '#1c0a3a', 0.27), mix(base, '#14062c', 0.56)];
+  return [mix(base, '#ffffff', 0.6), mix(base, '#ffffff', 0.2), base, mix(base, '#6a14b8', 0.24), mix(base, '#3c0c96', 0.46)];
 }
 /** Skin shades towards rose instead of purple, or faces look grey. */
-export function skinTone(base: string): void { ramps.set(base, [mix(base, '#fff4e0', 0.5), mix(base, '#fff0d8', 0.22), base, mix(base, '#8a2a3a', 0.26), mix(base, '#5a1a3a', 0.45)]); }
+export function skinTone(base: string): void { ramps.set(base, [mix(base, '#ffffff', 0.55), mix(base, '#ffffff', 0.18), base, mix(base, '#e0306a', 0.24), mix(base, '#a01a6a', 0.42)]); }
 const shades = (base: string) => { let r = ramps.get(base); if (!r) ramps.set(base, (r = ramp(base))); return r; };
 
 export function r(c: Ctx, x: number, y: number, w: number, h: number, color: string): void {
@@ -39,7 +39,7 @@ export function vol(c: Ctx, x: number, y: number, w: number, h: number, base: st
     const u = ((px + 0.5) / w) * 2 - 1, v = ((py + 0.5) / h) * 2 - 1;
     if (Math.abs(u) ** round + Math.abs(v) ** round > 1) continue;
     const l = -0.6 * u - 0.75 * v;
-    r(c, x + px, y + py, 1, 1, s[l > 0.95 ? 0 : l > 0.4 ? 1 : l > -0.4 ? 2 : l > -0.9 ? 3 : 4]);
+    r(c, x + px, y + py, 1, 1, s[l > 1.02 ? 0 : l > 0.62 ? 1 : l > -0.5 ? 2 : l > -0.95 ? 3 : 4]);
   }
 }
 /** A box with a lit top edge and a dark bottom and right edge. */
@@ -66,26 +66,25 @@ export function sheet(w: number, h: number): Ctx {
   return a.getContext('2d', { willReadFrequently: true })!;
 }
 
-/** Paint something, then wrap it in a 1-pixel outline: a very dark version of whatever colour it touches. */
-export function outlined(w: number, h: number, paint: Painter, fixed?: string): Painter {
+/** The dark ink line round everything. */
+export const INK = '#1e0a5a';
+/** Paint something, then wrap it in outlines, one pixel each, from the inside out. */
+export function outlined(w: number, h: number, paint: Painter, ...lines: string[]): Painter {
   return (c) => {
     const ac = sheet(w, h);
     paint(ac);
-    const src = ac.getImageData(0, 0, w, h), out = ac.createImageData(w, h), d = src.data, o = out.data;
-    const f = fixed ? rgb(fixed) : null;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      if (d[i + 3] > 127) { o[i] = d[i]; o[i + 1] = d[i + 1]; o[i + 2] = d[i + 2]; o[i + 3] = 255; continue; }
-      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const k = (ny * w + nx) * 4;
-        if (d[k + 3] <= 127) continue;
-        o[i] = f ? f[0] : 12 + d[k] * 0.12; o[i + 1] = f ? f[1] : 6 + d[k + 1] * 0.08; o[i + 2] = f ? f[2] : 20 + d[k + 2] * 0.14; o[i + 3] = 255;
-        break;
+    const img = ac.getImageData(0, 0, w, h), d = img.data;
+    for (let i = 3; i < d.length; i += 4) d[i] = d[i] > 127 ? 255 : 0;
+    for (const col of lines.length ? lines : [INK]) {
+      const [R, Gr, B] = rgb(col), solid = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) solid[i] = d[i * 4 + 3];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (solid[i] || !((x > 0 && solid[i - 1]) || (x < w - 1 && solid[i + 1]) || (y > 0 && solid[i - w]) || (y < h - 1 && solid[i + w]))) continue;
+        d[i * 4] = R; d[i * 4 + 1] = Gr; d[i * 4 + 2] = B; d[i * 4 + 3] = 255;
       }
     }
-    ac.putImageData(out, 0, 0);
+    ac.putImageData(img, 0, 0);
     c.drawImage(ac.canvas, 0, 0);
   };
 }
