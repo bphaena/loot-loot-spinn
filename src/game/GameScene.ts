@@ -14,7 +14,8 @@ import { currentBet, handValue } from '../sim/blackjack';
 import { effectiveStats, featureChance, gearName, lockCount, spinCost } from '../sim/gear';
 import { parryRadius } from '../sim/core';
 import { chipIdxForValue, createWorld, enterFloor, interactTarget, repairCost, step, STEP } from '../sim/sim';
-import { T_BATH, T_BOSS, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
+import { MazeView } from './mazeView';
+import { T_BATH, T_BOSS, T_CRACK, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Action, type Enemy, type Gear, type InputCmd, type Player, type Prop, type SimEvent, type World } from '../sim/types';
 import type { EndData } from './EndScene';
 import { paintFloor } from './floorArt';
 import { feedbackOpen, feedbackReady, openFeedback, setFeedbackInfo } from './feedback';
@@ -39,6 +40,7 @@ export class GameScene extends Phaser.Scene {
   private paused = false;
   private hitstop = 0;
   private floorG!: Phaser.GameObjects.Graphics;
+  private maze!: MazeView; // cracked walls and the trail on the floor
   private actions: Action[] = [];
   private wheel = 0;
   private wasDown = false;
@@ -80,6 +82,7 @@ export class GameScene extends Phaser.Scene {
     this.floorImg = undefined; this.acc = 0; this.ended = false; this.actions = []; this.snapCamera = true; this.paused = false; this.hitstop = 0;
     this.stands = []; this.signs = [];
     this.floorG = this.add.graphics().setDepth(0.8);
+    this.maze = new MazeView(this);
     this.cityImg = this.add.tileSprite(0, 0, W, H, 'bg_city').setOrigin(0).setScrollFactor(0).setDepth(-5).setTileScale(S);
     this.add.image(0, 0, 'fx_vignette').setOrigin(0).setDisplaySize(W, H).setScrollFactor(0).setDepth(89000);
     this.hurtImg = this.add.image(0, 0, 'fx_edge').setOrigin(0).setDisplaySize(W, H).setScrollFactor(0).setDepth(89001).setTint(0xff2038).setAlpha(0);
@@ -322,8 +325,15 @@ export class GameScene extends Phaser.Scene {
         playSound(this, 'bossRoom'); cam.shake(300, 0.008);
         this.say(ENEMIES[ev.boss].name.toUpperCase(), { groom: 'The doors are sealed. Clear the room!', speeddealer: 'He takes your chips the longer this lasts. Be quick!', bigpharma: 'Pillars block his spells... and his lasers.', pitboss: 'His charge cannot be parried. Make him hit a wall!' }[ev.boss] ?? 'Clear the room!', '#ff3b3b', 4);
         break;
+      case 'crackHit': playSound(this, 'hit'); this.burst(ev.x, ev.y, 0xe8d8c8, 5, 150); break;
+      case 'crackBroken':
+        playSound(this, 'explosion'); this.smoke(ev.x, ev.y, 9, 70, 0xc8b8b0);
+        for (const d of [-TILE, 0, TILE]) this.burst(ev.x + (ev.vertical ? 0 : d), ev.y + (ev.vertical ? d : 0), 0xe8d8c8, 7, 240);
+        if (ev.vault) this.say('VAULT FOUND', 'Help yourself', '#ffd23e', 2.5);
+        this.redrawMap(ev.x, ev.y);
+        break;
       case 'bossRoomCleared':
-        this.say('BOSS ROOM CLEARED', 'The elevator at the top is unlocked', '#35d455', 4);
+        this.say('BOSS ROOM CLEARED', 'The elevator is unlocked. Follow the green arrows', '#35d455', 4);
         break;
     }
   }
@@ -415,6 +425,7 @@ export class GameScene extends Phaser.Scene {
     // people north of a table are behind it; anything level with it (a shot, a dropped chip) is in front
     this.stands = art.stands.map((q) => this.add.image(q.x, q.y, q.key).setOrigin(0.5, 1).setScale(S).setDepth(q.y - TILE + 1));
     this.signs = art.signs.map((q, i) => ({ im: this.add.image(q.x, q.y, 'fx_glow').setTint(q.color).setBlendMode(Phaser.BlendModes.ADD).setScale(2.4, 1.3).setDepth(0.7), seed: i }));
+    this.maze.build(f, S);
     for (const p of f.props) this.propV.set(p.id, this.makeProp(p));
     this.snapCamera = true;
 
@@ -444,10 +455,16 @@ export class GameScene extends Phaser.Scene {
       this.explored[i] = 1; changed = true;
       const t = f.tiles[i];
       if (t === T_BOSS && !this.bossFound) { this.bossFound = true; this.say('BOSS ROOM FOUND', 'It is marked in red on your map', '#ff3b3b', 3); playSound(this, 'menu'); }
-      c.fillStyle = t === T_WALL ? '#9a8ab8' : t === T_BATH ? '#6ac8ff' : t === T_WRAP ? '#2ee6d6' : t === T_BOSS ? '#a8202e' : t === T_TABLE || t === T_SOLID ? '#5e3a50' : '#3a1a2c';
+      c.fillStyle = t === T_WALL ? '#9a8ab8' : t === T_BATH ? '#6ac8ff' : t === T_WRAP ? '#2ee6d6' : t === T_BOSS ? '#a8202e' : t === T_CRACK ? '#ffb03a' : t === T_TABLE || t === T_SOLID ? '#5e3a50' : '#3a1a2c';
       c.fillRect(tx, ty, 1, 1);
     }
     if (changed) tex.refresh();
+  }
+
+  /** A wall came down here: let the minimap look at these tiles again. */
+  private redrawMap(x: number, y: number) {
+    const f = this.world.floor, tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (tx + dx >= 0 && tx + dx < f.w && ty + dy >= 0 && ty + dy < f.h) this.explored[(ty + dy) * f.w + tx + dx] = 0;
   }
 
   private makeProp(p: Prop): View {
@@ -628,6 +645,14 @@ export class GameScene extends Phaser.Scene {
         g.lineStyle(2, col, a + 0.2).strokeCircle(z.x, z.y, z.r);
       }
     }
+    // the maze: cracked walls, and the way to a found boss room or the open elevator
+    this.maze.draw(g, f, time);
+    const me = this.me, br = f.bossRoom, lift = f.def.kind === 'fight' && f.objectiveDone ? f.props.find((q) => q.kind === 'elevator') : undefined;
+    if (me.dead || me.menu || w.status !== 'playing') { /* no trail */ }
+    else if (lift) this.maze.trail(g, f, me.x, me.y, { x: lift.x, y: lift.y + TILE }, 0x35d455, time, this.game.loop.delta / 1000);
+    else if (br && this.bossFound && !f.bossAwake) this.maze.trail(g, f, me.x, me.y, { x: br.doorX, y: br.doorY }, 0xff5a5a, time, this.game.loop.delta / 1000);
+    const crack = this.maze.near(f, me.x, me.y);
+    if (crack) this.wui.text(crack.x, crack.y - (crack.vertical ? 84 : 34), 'CRACKED WALL: shoot it or dash into it', 12, '#ffe08a', 0.5, 1);
     if (f.gateClosed) for (const i of f.gate) {
       const x = (i % f.w) * TILE, y = Math.floor(i / f.w) * TILE;
       g.fillStyle(0x1a0a12, 1).fillRect(x, y, TILE, TILE);
@@ -796,9 +821,9 @@ export class GameScene extends Phaser.Scene {
     const done = w.floor.objectiveDone && isFight;
     const roomLeft = w.enemies.filter((e) => e.bossRoom).length;
     const goal = !isFight ? w.floor.def.objective
-      : done ? 'Boss room cleared! Elevator unlocked at the top ▲'
+      : done ? 'Boss room cleared! Follow the green arrows to the elevator'
       : w.floor.bossAwake ? `Clear the BOSS ROOM — ${roomLeft} left in there`
-      : this.bossFound ? 'Clear the BOSS ROOM (red on the map) to unlock the elevator'
+      : this.bossFound ? 'Follow the red arrows and clear the BOSS ROOM to unlock the elevator'
       : 'Find the BOSS ROOM and clear it to unlock the elevator';
     const line = u.text(W - 24, 44, goal, goal.length > 56 ? 12 : 14, done ? '#6af08a' : '#ffd23e', 1, 0);
     u.plate(W - 36 - line.width, 12, line.width + 24, 54);

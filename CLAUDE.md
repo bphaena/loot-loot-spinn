@@ -16,7 +16,7 @@ Browser game (desktop, keyboard + mouse): a Risk-of-Rain-style dungeon climb thr
 ## Commands
 - `npm install` — once
 - `npm run dev` — play locally at http://localhost:5173/
-- `npm test` — rule tests (vitest, `tests/sim.test.ts`)
+- `npm test` — rule tests (vitest, `tests/sim.test.ts`, `tests/maze.test.ts`, and full auto-played runs in `tests/bot.test.ts`)
 - `npm run build` — type-check + production build into `dist/`
 - `npm run check:browser` — after a build: plays every floor in headless Edge/Chrome (or the browser at `CHROMIUM_PATH`), fails on any console error, saves screenshots to `scripts/shots/` (look at them)
 
@@ -24,7 +24,7 @@ Always run test + build + check:browser before saying something works.
 
 ## Layout
 - `src/data/` — ALL balance numbers and content tables (rarities, weapons/traits, enemies, floors/themes, classes, prices). No numbers scattered in code.
-- `src/sim/` — pure game rules, no Phaser/DOM. `createWorld()` + `step(world, inputsByPlayerId)`. `world.players` is an array: never assume one player. Rules talk to the screen only through `world.events`. This must stay server-runnable for co-op (Milestone 6).
+- `src/sim/` — pure game rules, no Phaser/DOM. `createWorld()` + `step(world, inputsByPlayerId)`. `world.players` is an array: never assume one player. Fight floors are mazes: `maze.ts` carves them, `map.ts` places everything in them. Rules talk to the screen only through `world.events`. This must stay server-runnable for co-op (Milestone 6).
 - `src/assets/manifest.ts` — the single asset manifest (images + sounds). Everything is generated in code today (painters in `paint.ts`, `people.ts`, `items.ts`, `scenery.ts`; synth notes), at 32 art pixels per floor tile, shown at 1.5x; swap an entry to `{ kind: 'file', url }` to use bought art without touching game code.
 - `src/game/` — Phaser scenes (Title, Game, End), HUD and menus. Draws the sim; holds no rules. `floorArt.ts` paints each floor (tiles, trim, wall decorations, lighting); `backdrop.ts` is the title/end skyline.
 

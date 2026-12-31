@@ -253,6 +253,7 @@ The game is fun now; I have nearly beaten the last boss a few times. **These ove
    - Follow-up: every hit Jimmy takes also reduces his buzz.
 8. **Releases.** A main game link that only changes when I say to release, a beta link for testing the newest changes, and old versions kept playable.
 9. Mirrors in Big Pharma's room were tried (v4) and removed (v5).
+10. **Mazes** (2026-12-31). "lets make the maps more maze like but not in a lame way. ok go nuts". This replaces the big open hall in item 4; doors into game-themed and puzzle rooms still stand.
 
 ---
 

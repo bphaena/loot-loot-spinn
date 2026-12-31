@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { TILE } from '../src/data/balance';
 import { RUN_FLOORS } from '../src/data/floors';
 import { RARITIES } from '../src/data/rarities';
+import { effectiveStats } from '../src/sim/gear';
 import { inBossRoom, tileAt, tileHeight } from '../src/sim/map';
-import { clearLine } from '../src/sim/path';
 import { createWorld, step } from '../src/sim/sim';
 import { emptyInput, type InputCmd, type World } from '../src/sim/types';
 
@@ -30,6 +30,13 @@ function flow(w: World, gx: number, gy: number): Int32Array {
     q = next;
   }
   return d;
+}
+
+/** Would a shot from the player really get there? (Checked finely, so it is not fooled by the corner of a wall.) */
+function canHit(w: World, x: number, y: number): boolean {
+  const p = w.players[0], d = Math.hypot(x - p.x, y - p.y) || 1, sx = (-(y - p.y) / d) * 5, sy = ((x - p.x) / d) * 5;
+  for (const k of [-1, 1]) for (let q = 0; q < d; q += 6) if (tileHeight(tileAt(w.floor, Math.floor((p.x + sx * k + ((x - p.x) * q) / d) / TILE), Math.floor((p.y + sy * k + ((y - p.y) * q) / d) / TILE))) > 20) return false;
+  return true;
 }
 
 function botInput(w: World, bot: Bot): InputCmd {
@@ -58,7 +65,7 @@ function botInput(w: World, bot: Bot): InputCmd {
       return cmd;
     }
   }
-  key += w.floorIndex;
+  key += `${w.floorIndex}/${f.cracks.length}`; // plan again when a cracked wall comes down
   if (key !== bot.goalKey) { bot.goalKey = key; bot.field = flow(w, Math.floor(goal.x / TILE), Math.floor(goal.y / TILE)); }
 
   // follow the distance field downhill
@@ -76,12 +83,16 @@ function botInput(w: World, bot: Bot): InputCmd {
   const fighting = near && d(near) < 520;
   if (fighting) {
     // keep shooting; back away from anything close, strafing a little
-    cmd.aimX = near.x; cmd.aimY = near.y; cmd.fire = clearLine(f, p.x, p.y, near.x, near.y) || d(near) < 120;
+    cmd.aimX = near.x; cmd.aimY = near.y; cmd.fire = canHit(w, near.x, near.y);
     // a charge gun (the Neon Rail) only fires when the trigger is let go
     if (cmd.fire && p.weapon.baseId === 'rail' && Math.floor(w.floor.time * 60) % 55 === 0) cmd.fire = false;
     // only back away from something that can actually get at us (not someone on the far side of a wall)
     if (d(near) < 170 && (cmd.fire || d(near) < 70)) { mx = p.x - near.x + (near.y - p.y) * 0.8; my = p.y - near.y - (near.x - p.x) * 0.8; }
-    else if (f.bossAwake && !f.objectiveDone && inBossRoom(f, p.x, p.y)) { mx = -(near.y - p.y); my = near.x - p.x; }
+    else if (f.bossAwake && !f.objectiveDone && inBossRoom(f, p.x, p.y)) {
+      // circle the boss, but step in close enough for the gun to reach (a shotgun does not carry far)
+      const st = effectiveStats(p.weapon), far = d(near) > st.range * st.bulletSpeed * 0.8;
+      mx = -(near.y - p.y) + (far ? (near.x - p.x) * 1.5 : 0); my = near.x - p.x + (far ? (near.y - p.y) * 1.5 : 0);
+    }
   }
   const l = Math.hypot(mx, my) || 1;
   cmd.moveX = mx / l; cmd.moveY = my / l;
@@ -125,15 +136,10 @@ ${rows.join(' / ')}`);
 }
 
 describe('auto-player full runs', () => {
-  it('nothing in a run can leave you stuck: a player who cannot die always reaches the end', () => {
-    const lines: string[] = [];
-    for (const seed of [1, 2, 3]) {
-      const r = playRun(seed, true, 90); // generous: the bot is slow with some guns
-      lines.push(r.line);
-      if (r.w.status !== 'won') console.log(lines.join('\n'));
-      expect(r.w.status).toBe('won');
-    }
-    console.log(lines.join('\n'));
+  it.each([1, 2, 3])('nothing in a run can leave you stuck: a player who cannot die always reaches the end (map set %i)', (seed) => {
+    const r = playRun(seed, true, 60); // generous: the bot is slow with some guns
+    console.log(r.line);
+    expect(r.w.status).toBe('won');
   }, 600000);
   it('a simple bot that never parries does not get far (difficulty reading)', () => {
     const lines: string[] = [];

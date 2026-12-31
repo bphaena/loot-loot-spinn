@@ -25,6 +25,16 @@ You play **Kenny, the Gambler**. A run is ten floors, climbed by elevator:
 
 A tile is 48 pixels and the screen shows about 27 x 15 tiles, so the biggest floors are roughly 4.5 screens wide and 5 screens tall.
 
+**Every fight floor is a maze**, new each time: wide hallways (about 5 tiles) that wind between rooms, with the fights mostly in the rooms. It is built so that getting lost is fun and never a chore:
+
+- **Loops everywhere.** Two places side by side are never a very long walk apart, so there is nearly always another way round. The game draws six mazes for each floor and keeps the one with the best walk to the boss room (about a third to a half longer than a straight line) and a short way from there to the elevator.
+- **Every dead end pays.** The few dead ends are short, and each holds a gear slot machine or a stash (40 chips plus 10 per level, and a health or ammo pickup). Stashes never disappear.
+- **Cracked walls** glow gold (amber on the minimap). Three shots, one dash or any explosion brings one down for good and opens a shortcut. Enemy shots do nothing to them.
+- **One hidden vault per floor**, sealed on all sides, with cracked walls as the only way in: a gun (the best of four lucky rolls) and 120 chips plus 30 per level.
+- **Walls you can use.** Some walls are banks of slot machines, and some are low rows of card tables that you can see and shoot over but not walk through.
+- **Arrows on the carpet** lead you to the boss room once you have found it (red), and to the elevator once the boss is beaten (green).
+- The maze gets more winding and less roomy as you climb.
+
 **On a fight floor** you arrive at the bottom. Somewhere in the far part of the floor is a big walled **boss room** with one door. You have to find it and walk in. The moment you are properly inside, **the door seals** and the fight starts; it opens again when everything in the room is beaten. That also unlocks the elevator at the top of the floor. Enemies in the boss room cannot be hurt from outside the door. Each boss is the same level as its floor.
 
 **Enemies are finite.** Every enemy a floor will ever have is placed when the floor is built. Nothing respawns. The number left is shown under the minimap. You do not have to kill them all, only clear the boss room.
@@ -283,6 +293,8 @@ Every enemy has a level shown over its head. An enemy's level is the floor's lev
 | **Bachelor** | 40 | 136 (fast) | Comes with the Groom. They circle in and punch (9 damage). 40% faster for 4 seconds when the Groom shouts; 25% faster for good once he is dead | 12 |
 | **Security** | 170 | 150 (fast) | Stands at his post by a bathroom and ignores you until you come within 175 pixels or shoot him. Then chases and swings a baton (22 damage). Led more than 430 pixels away he walks back, healing fast | 40 |
 
+**Walls hide you.** An idle enemy notices you within 430 pixels only if there is no wall between you (within 150 pixels it hears you anyway). Once it is after you it follows you through the maze.
+
 **Packs, not spawns.** Ordinary enemies are placed in packs of 3 to 6 when the floor is built: at least 850 pixels from where you arrive, at least 400 pixels from each other, and away from the boss room door. Nothing ever respawns.
 
 **Waking up.** Enemies mill about near where they were placed and ignore you until you come within 430 pixels or attack one. Waking one also wakes its friends within 260 pixels.
@@ -420,12 +432,14 @@ Firing a gun does not shake the screen (the owner found it tiring); only being h
 - All randomness comes from one **seeded** generator, so the same seed and the same inputs always give the same run. That is what makes the automated tests repeatable.
 - Menus are simulation actions too ("spin", "buy health"), so the result of a spin is decided by the rules, not by the screen.
 
+**The maze** is laid out in `src/sim/maze.ts` (numbers: `MAZE` and `STASH` in `src/data/balance.ts`); `src/sim/map.ts` places the boss room, bathrooms and machines around it, and `src/game/mazeView.ts` draws the cracked walls and the floor arrows.
+
 **Floors and themes:** the run is a list of floor descriptions in `src/data/floors.ts` (type, theme, size, enemy level, number of packs, which boss is in the boss room). Changing the run's length or which boss is where is a one-line edit there. A theme names which tiles to paint with and which enemies spawn. New sin industries are added as new themes and new entries in that list.
 
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 67 automated rule checks: endless mode, Slick's Focus (absorbing, the miss penalty, shrinking, security, burst and heal), Jimmy's buzz, cap and withdrawal, starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
+- `npm test` — 87 automated rule checks (including mazes on every fight floor: everything reachable, no long slogs): endless mode, Slick's Focus (absorbing, the miss penalty, shrinking, security, burst and heal), Jimmy's buzz, cap and withdrawal, starting kit, movement, dash, parry, the two weapon slots, each gun's special behaviour, slot-machine locks, the Speed Dealer's chip drain, Big Pharma's debuffs and lasers, the sealed boss door, kill reward, Kenny's power, jackpot, chips, bathrooms and security, the slot machine and features, loot odds, cashier, the 10-floor structure, finite enemies, boss rooms (including that every floor of every layout is fully walkable), the Pit Boss counter, blackjack payouts over 2,000 hands, and an auto-player that cannot die, which must climb all ten floors and cash out on several maps (proving nothing can leave a run stuck).
 - `npm run build` — checks the code for type errors and builds the published version.
 - `npm run check:browser` — plays every floor in an invisible browser, fails on any error, and saves screenshots.
 

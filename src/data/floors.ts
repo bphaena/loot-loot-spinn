@@ -38,7 +38,7 @@ export interface FloorDef {
   bossLevel?: number;
   partySize?: number; // bachelors that come with the Groom
   gearSlots?: number; // gear slot machines out on the open floor (bathrooms each have one too)
-  partitions?: number; // free-standing wall sections that break up the hall
+  twist?: number; // how winding the maze is: 0 = roomy, 1 = the most (see MAZE in balance.ts)
 }
 
 // Boss room interior sizes in tiles (the screen shows about 27 x 15).
@@ -52,7 +52,7 @@ export const BOSS_ROOMS: Record<string, { width: number; height: number }> = {
 
 const fight = (n: number, level: number, width: number, height: number, packs: number, boss: string, bossLevel: number, partySize: number, gearSlots: number): FloorDef => ({
   kind: 'fight', theme: 'casino', title: `Floor ${n} — The Casino Floor`, objective: 'Find the BOSS ROOM and clear it to unlock the elevator',
-  width, height, level, maxBathrooms: 2, packs, boss, bossLevel, partySize, gearSlots, partitions: Math.round((width * height) / 260),
+  width, height, level, maxBathrooms: 2, packs, boss, bossLevel, partySize, gearSlots, twist: Math.min(1, (level - 1) / 7),
 });
 
 /**

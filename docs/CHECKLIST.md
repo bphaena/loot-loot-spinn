@@ -107,6 +107,7 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | N7 | Rare parts that change how a gun behaves; ammo types | C | not started |
 | N8 | Plinko for gun parts with a risk slider | D | not started |
 | N9 | Find parts and swap them at the cashier for a fee | D | not started |
+| N10 | Maps more like a maze, "but not in a lame way" | — | done, waiting to go on beta |
 
 ## The brief's original milestones 2–9
 Milestone 2 is now Update A (its two bosses are already done). The rest are not started; see section 4 of `GAME_BRIEF.md` and the "Later" list in `docs/ROADMAP.md`.

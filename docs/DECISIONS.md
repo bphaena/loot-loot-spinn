@@ -57,7 +57,7 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - The boss room is not shown until you find it. The minimap fills in as you explore (about 15 tiles around you); once you have seen the room it is marked red and an arrow points to its door.
 - Boss-room enemies do nothing until a player walks into the room. They cannot be hurt from outside, and the door seals for the fight.
 - Floors are 100x66 tiles (floors 1-2), 110x72 (3-4) and 120x80 (6-9). The first version's floor was 52x34.
-- Free-standing wall sections break up the hall. Each keeps a 2-tile gap from everything else, so nothing can be sealed off (an automated test checks every floor is fully walkable).
+- (Until 2026-12-31) free-standing wall sections broke up an open hall. Replaced by the maze below.
 - Enemies are finite: 12 packs on floor 1 rising to 26 on floor 9, each pack 2-5 Old Timers and Drunks, placed at least 850 pixels from where you arrive. Nothing respawns. "Enemies left on this floor" is shown under the minimap.
 - Enemies stay near where they were placed until a player comes within 430 pixels or attacks them; waking one wakes its friends within 260 pixels.
 - Enemies now find their way around walls and furniture instead of pushing into them.
@@ -68,6 +68,14 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - The Ballers Club has four gear slot machines, a cashier and two blackjack tables. The rest floor on 5 also has a blackjack table, so blackjack can be tried without beating the whole run.
 - Elevators are at the top of each floor; you arrive at the bottom. Press E at an open elevator to go up.
 - Each run uses a random map layout.
+
+## The maze (owner, 2026-12-31: "more maze like but not in a lame way")
+- "Not lame" was read as: no long backtracking, no empty dead ends, room to dodge. So halls are about 5 tiles wide, dead ends are at most two places deep and always hold something, and there are loops all over.
+- My additions: cracked walls to smash, one hidden vault per floor, arrows on the carpet to a found boss room and to the open elevator, walls made of slot machines or low tables.
+- "Loot around the map" (an open question in Update B) is answered for now with stashes in dead ends and the vault. Amounts are in `STASH`.
+- Floor sizes, number of enemies, boss rooms and bathrooms are unchanged. The boss room can now also sit against the top or side of the map.
+- Enemies no longer notice you through walls (except very close), waitresses no longer lob drinks over walls, and guards find their way back to their post.
+- Later floors wind more (`twist` in `src/data/floors.ts`).
 
 ## Blackjack (new)
 - One fresh 52-card deck per hand. Dealer stands on 17. Blackjack pays 3 to 2. You can hit, stand, or double (double your bet, take exactly one card). No splitting or insurance yet.

@@ -4,9 +4,10 @@
 
 import { TILE } from '../data/balance';
 import { isSafeTile, tileAt, tileAtWorld, tileHeight } from './map';
-import type { Enemy, Floor, Player, World } from './types';
+import { blocked } from './core';
+import type { Enemy, Floor, World } from './types';
 
-const REACH = 48; // tiles: how far from a player the field is worked out
+const REACH = 90; // tiles: how far from a player the field is worked out
 const REFRESH = 0.3; // seconds between updates
 
 interface Field { floor: Floor; tx: number; ty: number; at: number; dist: Int16Array }
@@ -20,12 +21,15 @@ function roomy(f: Floor, tx: number, ty: number): boolean {
   return true;
 }
 
-function fieldFor(w: World, p: Player, big: boolean): Field {
+/** Somewhere to walk to. `key` tells one destination from another (a player's id, or minus a guard's id for his post). */
+interface Spot { x: number; y: number; key: number }
+
+function fieldFor(w: World, p: Spot, big: boolean): Field {
   let m = fields.get(w);
   if (!m) { m = new Map(); fields.set(w, m); }
   const f = w.floor;
   const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
-  const key = p.id * 2 + (big ? 1 : 0);
+  const key = p.key * 2 + (big ? 1 : 0);
   let fl = m.get(key);
   if (fl && fl.floor === f && ((fl.tx === tx && fl.ty === ty) || w.time - fl.at < REFRESH)) return fl;
   const dist = new Int16Array(f.w * f.h).fill(-1);
@@ -60,8 +64,41 @@ export function clearLine(f: Floor, ax: number, ay: number, bx: number, by: numb
   return true;
 }
 
+/** Is there no wall between a and b? (Tables do not count: you can see over them.) */
+export function openLine(f: Floor, ax: number, ay: number, bx: number, by: number): boolean {
+  const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 16);
+  for (let i = 1; i < n; i++) if (tileHeight(tileAtWorld(f, ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n)) > 20) return false;
+  return true;
+}
+
+/** The first stretch of the walk down a walkField from (x, y), with the corners pulled tight. World pixels. */
+export function walkRoute(f: Floor, field: Int16Array, x: number, y: number, tiles: number): { x: number; y: number }[] {
+  const path = [{ x, y }];
+  let i = Math.floor(y / TILE) * f.w + Math.floor(x / TILE);
+  for (let k = 0; k < tiles && field[i] > 0; k++) {
+    i = [1, -1, f.w, -f.w].map((o) => i + o).find((o) => field[o] >= 0 && field[o] < field[i])!;
+    path.push({ x: ((i % f.w) + 0.5) * TILE, y: (Math.floor(i / f.w) + 0.5) * TILE });
+  }
+  const clear = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 20);
+    for (let q = 1; q <= n; q++) if (blocked(f, a.x + ((b.x - a.x) * q) / n, a.y + ((b.y - a.y) * q) / n, 18, 0, false)) return false;
+    return true;
+  };
+  const out = [path[0]];
+  for (let a = 0; a < path.length - 1;) {
+    let b = path.length - 1;
+    while (b > a + 1 && !clear(path[a], path[b])) b--;
+    out.push(path[b]); a = b;
+  }
+  return out;
+}
+
 /** The direction an enemy should walk to get to a player: straight if the way is clear, around obstacles if not. */
-export function dirToPlayer(w: World, e: Enemy, p: Player, radius = 13): { x: number; y: number } {
+export const dirToPlayer = (w: World, e: Enemy, p: { id: number; x: number; y: number }, radius = 13) => dirTo(w, e, { x: p.x, y: p.y, key: p.id }, radius);
+/** ...and the same for a guard walking back to his post. */
+export const dirHome = (w: World, e: Enemy, radius = 13) => dirTo(w, e, { x: e.homeX, y: e.homeY, key: -e.id }, radius);
+
+function dirTo(w: World, e: Enemy, p: Spot, radius: number): { x: number; y: number } {
   const f = w.floor;
   const straight = () => { const d = Math.hypot(p.x - e.x, p.y - e.y) || 1; return { x: (p.x - e.x) / d, y: (p.y - e.y) / d }; };
   const big = radius > 20;
