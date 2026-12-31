@@ -12,6 +12,8 @@
     "check:browser": "node scripts/browser-check.mjs"
   },
   "dependencies": {
+    "@fontsource/bungee": "^6.0.2",
+    "@fontsource/chakra-petch": "^6.0.2",
     "phaser": "^4.3.0"
   },
   "devDependencies": {

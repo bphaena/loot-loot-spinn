@@ -4,7 +4,7 @@
 export interface ThemeDef {
   id: string;
   name: string;
-  // which asset keys to paint the floor with
+  // which asset keys to paint the floor with ('*' = the carpet set, which changes from floor to floor)
   floorTile: string;
   wallTile: string;
   wallFace: string;
@@ -12,9 +12,9 @@ export interface ThemeDef {
 }
 
 export const THEMES: Record<string, ThemeDef> = {
-  casino: { id: 'casino', name: 'Casino', floorTile: 'tile_casino_floor', wallTile: 'tile_casino_wall', wallFace: 'tile_casino_wallface', enemyPool: ['old', 'drunk', 'dealer', 'waitress', 'highroller'] },
-  rest: { id: 'rest', name: 'Rest Floor', floorTile: 'tile_rest_floor', wallTile: 'tile_casino_wall', wallFace: 'tile_casino_wallface', enemyPool: [] },
-  club: { id: 'club', name: 'Ballers Club', floorTile: 'tile_club_floor', wallTile: 'tile_casino_wall', wallFace: 'tile_club_wallface', enemyPool: [] },
+  casino: { id: 'casino', name: 'Casino', floorTile: 'floor_carpet_*', wallTile: 'wall_top', wallFace: 'wall_face_*', enemyPool: ['old', 'drunk', 'dealer', 'waitress', 'highroller'] },
+  rest: { id: 'rest', name: 'Rest Floor', floorTile: 'floor_rest', wallTile: 'wall_top', wallFace: 'wall_face_*', enemyPool: [] },
+  club: { id: 'club', name: 'Ballers Club', floorTile: 'floor_club', wallTile: 'wall_top', wallFace: 'wall_face_club', enemyPool: [] },
 };
 
 // fight = enemies, with a boss room that must be cleared to unlock the elevator

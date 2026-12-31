@@ -90,7 +90,7 @@ Open questions:
 - Online co-op.
 - The online hub between floors, and the #1-player all-gear wager (D5).
 - More sin industries: bars, strip clubs, meth labs (D2).
-- Art and sound pass, including bought packs (D30).
+- Music and sound pass, and any bought packs (D30). The art half was done early because the owner asked for it.
 
 ## Tried and dropped
 

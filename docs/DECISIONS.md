@@ -143,3 +143,12 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - Main / beta / old versions (owner asked 2026-12-17): the main link serves the released version named by `"main"` in `versions.json`; `/beta/` serves the newest code on every push; every release keeps a frozen link (`/v1/`, `/v2/`...); `/versions/` lists them. All work still goes to the one git branch `main`; "beta" and "main game" are published folders, not git branches (simpler, and nothing can drift apart). A release happens only when the owner says so. v1 = Milestone 1, v2 = ten floors, v3 = dash/parry/four bosses, v4 = mirrors (the main game when this was set up, since that was already what the main link showed).
 - Phaser 4.3, Vite 8, TypeScript 7. Art is 16-pixel-scale pixel art drawn in code and shown at 3x; sound effects are synthesized. No music yet.
 - Game rules run at a fixed 60 steps per second, separately from drawing, with a seeded random generator.
+
+## Art pass (owner asked: "make it look way better")
+- Style: neon Vegas at night, still pixel art, at double the old detail. Nothing about the rules, sizes or hit areas changed.
+- Lettering: two free open-licence fonts (Bungee, Chakra Petch) bundled with the game instead of the computer's Courier and Impact, so it looks the same on every computer.
+- Guns are drawn per rarity instead of tinting one grey picture, so rare guns look special.
+- The High Roller's thrown chips are now hot pink. They were black, which vanished on dark carpet, and could pass for chips to pick up.
+- Being hit used to flash the whole screen red, which hid the shots coming at you. Now only the edges flash.
+- The High Roller got a white cowboy hat and the blackjack tables got a dealer (just for show).
+- Chips and cards lying on the carpet are decoration: small, faded and grey so they are not mistaken for pickups.

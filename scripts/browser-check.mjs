@@ -15,7 +15,8 @@ const errors = [];
 let browser;
 try {
   for (let i = 0; i < 40; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* not up yet */ } await sleep(250); }
-  try { browser = await chromium.launch({ channel: 'msedge' }); } catch { browser = await chromium.launch({ channel: 'chrome' }); }
+  if (process.env.CHROMIUM_PATH) browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH }); // a browser that is neither Edge nor Chrome
+  else try { browser = await chromium.launch({ channel: 'msedge' }); } catch { browser = await chromium.launch({ channel: 'chrome' }); }
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));

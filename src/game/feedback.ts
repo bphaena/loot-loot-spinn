@@ -3,7 +3,7 @@
 
 import Phaser from 'phaser';
 import { FEEDBACK } from '../data/feedback';
-import { FONT } from './ui';
+import { FONT, TITLE_FONT } from './ui';
 
 /** False until the owner's form is filled in: then no feedback button is shown anywhere. */
 export const feedbackReady = (): boolean => !!(FEEDBACK.formId && FEEDBACK.entryMessage);
@@ -20,15 +20,15 @@ const env = (import.meta as unknown as { env?: Record<string, string | undefined
 
 const STYLE = `
 .fb-back{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(5,3,10,.84);font-family:${FONT};color:#fff}
-.fb-panel{width:560px;max-width:92vw;box-sizing:border-box;padding:22px 24px;background:#120a1c;border:3px solid #ffd23e}
-.fb-panel h2{margin:0 0 4px;font-size:26px;color:#ffd23e;letter-spacing:2px}
+.fb-panel{width:560px;max-width:92vw;box-sizing:border-box;padding:22px 24px;background:#170c2a;border:3px solid #ffd23e;border-radius:14px;box-shadow:0 0 40px #ffd23e44}
+.fb-panel h2{margin:0 0 4px;font:400 26px ${TITLE_FONT};color:#ffd23e;letter-spacing:2px}
 .fb-panel p{margin:0 0 12px;font-size:13px;color:#c8b8e0}
 .fb-panel textarea,.fb-panel input{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px;background:#0b0710;color:#fff;border:2px solid #4a3a6a;font:15px ${FONT};outline:none}
 .fb-panel textarea{height:170px;resize:none}
 .fb-panel textarea:focus,.fb-panel input:focus{border-color:#2ee6d6}
 .fb-row{display:flex;gap:12px;align-items:center}
 .fb-row span{flex:1;font-size:13px;color:#c8b8e0}
-.fb-panel button{padding:10px 22px;background:#2b1d3a;color:#fff;border:2px solid #ffd23e;font:bold 16px ${FONT};cursor:pointer}
+.fb-panel button{padding:10px 22px;background:#2b1d3a;color:#fff;border:2px solid #ffd23e;border-radius:9px;font:bold 16px ${FONT};cursor:pointer}
 .fb-panel button:hover:enabled{background:#4a2f66}
 .fb-panel button:disabled{border-color:#4a4a5a;color:#777788;cursor:default}
 .fb-panel button.fb-quiet{border-color:#4a3a6a}
@@ -110,10 +110,12 @@ export function openFeedback(game: Phaser.Game, onClose?: () => void): void {
 export function addFeedbackButton(scene: Phaser.Scene, x: number, y: number): void {
   if (!feedbackReady()) return;
   const w = 150, h = 34;
-  const btn = scene.add.rectangle(x, y, w, h, 0x2b1d3a).setOrigin(0).setStrokeStyle(2, 0x2ee6d6).setDepth(1000).setInteractive({ useHandCursor: true });
+  const g = scene.add.graphics().setDepth(1000), paint = (hot: boolean) => g.clear().fillStyle(hot ? 0x5a3a8a : 0x33204e, 0.95).fillRoundedRect(x, y, w, h, 9).lineStyle(2.5, 0x2ee6d6, 1).strokeRoundedRect(x, y, w, h, 9);
+  paint(false);
+  const btn = scene.add.zone(x, y, w, h).setOrigin(0).setDepth(1001).setInteractive({ useHandCursor: true });
   scene.add.text(x + w / 2, y + h / 2, 'FEEDBACK', { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setDepth(1001);
-  btn.on('pointerover', () => btn.setFillStyle(0x4a2f66));
-  btn.on('pointerout', () => btn.setFillStyle(0x2b1d3a));
+  btn.on('pointerover', () => paint(true));
+  btn.on('pointerout', () => paint(false));
   // opened when the click is let go, so the game never sees half a click
   btn.on('pointerup', () => openFeedback(scene.game));
 }

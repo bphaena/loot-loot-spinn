@@ -361,7 +361,7 @@ It is a side game for now: it only moves chips. It is not yet connected to floor
 - Top left: health bar, chip count, kill-boost stacks and timer, "SAFE ROOM" notice, SLOWED / WEAKENED timers, and the Speed Dealer's chip-drain warning.
 - Top centre: jackpot meter; Kenny's jackpot-hit countdown; boss or Groom health bar.
 - Top right: floor name and current objective, and under it (on fight floors) the **minimap**. The map starts black and fills in about 15 tiles around you as you explore. Walls are light, bathrooms blue, the boss room red, gear slot machines yellow, enemies red dots, security orange, the elevator grey (green once unlocked), and you are the blinking white dot. "Enemies left on this floor" is shown underneath.
-- Bottom left: the gun in your hands (picture tinted by rarity, name, ammo, durability) and under it the gun in your second slot.
+- Bottom left: the gun in your hands (picture in its rarity's finish, name, ammo, durability) and under it the gun in your second slot.
 - Bottom centre: the dash and parry bars (lit when ready).
 - Bottom right: the six chips with the selected one framed.
 - Once you have found the boss room, a red arrow at the screen edge points to its door. After it is cleared, a green arrow points to the elevator.
@@ -372,17 +372,24 @@ It is a side game for now: it only moves chips. It is not yet connected to floor
 
 ## 14. Art and sound
 
-There are no image or audio files in the game. Everything is made by code when the game starts.
+The look is **neon Vegas at night**. There are no image or audio files in the game: everything is made by code when the game starts. The only things brought in from outside are two free, open-licence fonts bundled with the game: Bungee (titles and big numbers) and Chakra Petch (everything else).
 
-**Pictures** (`src/assets/draw.ts`): each picture is painted pixel by pixel onto a tiny canvas, then shown at 3x size with hard edges for the pixel-art look. Characters are 20 x 26 pixels.
+**Pictures** are pixel art at 32 pixels to a floor tile (twice the detail of v6 and earlier). Each is painted onto a small canvas, then shown with hard edges. Glows and shadows are the exception: they are smooth. The painters live in `src/assets/`:
 
-- **People** all come from one "person painter" that takes a description: skin, hair colour and style, shirt, trousers, shoes, and extras such as a walker, bottle, bow tie, sunglasses, party hat or top hat. Each character has three frames (standing and two walking steps) and gets a dark outline so it reads clearly. Adding a new enemy look is one line of description.
-- **Also drawn:** the blackjack table, the boss-room skull signs, the Ballers Club sign, floor and wall tiles for each theme, bathroom tiles, the wrap door, card tables, both slot machines, the cashier booth, the elevator (open and closed), six chips, four guns plus a chip-striped Chippy version of each, bullets, coins, dice, champagne, ammo box, heart, shadows and glows.
-- **Rarity colour** is applied by tinting the grey gun picture, so one drawing covers eight tiers. Glowing tiers add a pulsing light behind the gun.
+- `paint.ts`: the shared paintbox (shading, outlines, pixel lettering, card suits). Light always comes from the top left; light leans warm and shadow leans purple.
+- `people.ts`: one "person painter" that takes a description (skin, hair, hat, outfit, and extras such as a walker, tray or cigar). Characters are 48 x 60 pixels with five frames: standing and a four-step walk. The three playable characters also have a back view, used when you aim up the screen. A new enemy look is one line in `LOOKS` in the manifest.
+- `items.ts`: guns, chips, shots, pickups, effects and the crosshair. **Every gun is drawn separately for each rarity**, with its own finish: gold and Heavenly shine, Prismatic is rainbow, Dark Matter is black with a purple edge, Chippy is made of little poker chips.
+- `scenery.ts`: carpets, floors, walls, tables, machines, signs, the city and the skyline.
+
+**Floors** (`src/game/floorArt.ts`) are painted in one go when you arrive: ground, walls, gold trim, wall lamps, paintings, neon signs, shadows, then light. The whole floor is darkened and every lamp, machine, table and doorway adds its own pool of light. Characters and shots are never darkened. The carpet and wallpaper change from floor to floor (burgundy, teal, violet, emerald, then round again) and each boss room has its own floor. Past the edge of the building you see the city far below.
+
+**Easy to read in a fight:** all shots are drawn on top of everything, and enemy shots glow red or purple while yours glow gold. Tall machines, tables and pillars go see-through when you stand behind them. Being hit flashes red round the edges of the screen, not over all of it.
+
+**Effects:** muzzle flash and gun kick, hit sparks, smoke, blast rings, beaten enemies tumbling away, and chips flying up on a jackpot or a boss kill. All of it is only for show and changes no rules.
 
 **Sounds** (`src/assets/manifest.ts`): about 30 effects, each a short recipe of beeps, slides and noise bursts played through the browser's audio system. There is no music yet.
 
-**The asset manifest:** every picture and sound has a name (for example `char_kenny_0` or `prop_slot`) listed in one file, `src/assets/manifest.ts`. The rest of the game only ever asks for assets by name. To use a bought sprite pack, an entry is switched from "generated" to "file" with the path to the image, and no game code changes.
+**The asset manifest:** every picture and sound has a name (for example `char_kenny_0` or `prop_slot_0`) listed in one file, `src/assets/manifest.ts`. The rest of the game only ever asks for assets by name. To use a bought sprite pack, an entry is switched from "generated" to "file" with the path to the image, and no game code changes.
 
 ---
 
@@ -434,4 +441,4 @@ Firing a gun does not shake the screen (the owner found it tiring); only being h
 
 ## 16. Designed but not in the game yet
 
-Plinko, weapons made of parts, side rooms behind doors, game-themed floors and their clear buffs, paying by holding items, feeding machines for better loot, bachelorette parties and Fremont performers, co-op, the online multiplayer hub and the #1-player all-gear wager, other sin industries, and the full art and sound pass. (Jumping, fall damage and the teammate jump boost were removed from the design by the owner.) See `docs/CHECKLIST.md` for the status of each design item and `docs/DECISIONS.md` for every judgment call made so far.
+Plinko, weapons made of parts, side rooms behind doors, game-themed floors and their clear buffs, paying by holding items, feeding machines for better loot, bachelorette parties and Fremont performers, co-op, the online multiplayer hub and the #1-player all-gear wager, other sin industries, bought art packs, and music. (Jumping, fall damage and the teammate jump boost were removed from the design by the owner.) See `docs/CHECKLIST.md` for the status of each design item and `docs/DECISIONS.md` for every judgment call made so far.

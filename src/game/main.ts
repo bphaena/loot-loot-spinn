@@ -1,3 +1,5 @@
+import '@fontsource/bungee/latin-400.css';
+import '@fontsource/chakra-petch/latin-700.css';
 import Phaser from 'phaser';
 import { EndScene } from './EndScene';
 import { feedbackOpen, feedbackReady } from './feedback';
@@ -18,6 +20,12 @@ Phaser.GameObjects.GameObjectFactory.prototype.text = function (this: Phaser.Gam
   t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
   return t;
 };
+
+// the lettering has to be ready before the first text is drawn (but never hold the game up for more than 3 seconds)
+await Promise.race([
+  Promise.all([document.fonts.load('700 16px "Chakra Petch"'), document.fonts.load('400 16px Bungee')]).catch(() => undefined),
+  new Promise((done) => setTimeout(done, 3000)),
+]);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
