@@ -4,6 +4,7 @@
 import { assetImage } from '../assets/loader';
 import { TILE } from '../data/balance';
 import { THEMES } from '../data/floors';
+import { paintSets, paletteOf } from './sets';
 import { T_BATH, T_BOSS, T_COLD, T_FLOOR, T_SIDE, T_SOLID, T_TABLE, T_WALL, T_WRAP, type World } from '../sim/types';
 
 export interface Lamp { x: number; y: number; r: number; color: number; wobble: number }
@@ -21,13 +22,19 @@ const STYLES: Record<string, Style> = {
   penthouse: st(['#8a1428', '#ffd23e', '#b82a40'], '#ffd23e', 0xffd890, [0xffd23e, 0xff3b3b], ['BIG CASINO', 'MINE', 'ALSO MINE', 'HE WINS']),
   rest: st(['#a83a24', '#ffe14a', '#d86a3a'], '#ffe14a', 0xffc880, [0xff9a2e, 0xff5a5a, 0x9aff6a], ['CRAB LEGS', 'ALL YOU CAN', 'SENIORS 4PM', 'TRY THE JELLO', 'NO DOGGY BAGS', 'EAT']),
   club: st(['#4a1a6a', '#ffd23e', '#7a3aa0'], '#ffd23e', 0xffc0f0, [0xffd23e, 0xff5ad1, 0x5af0ff], ['BALLERS', 'YOUR NAME HERE', 'BOTTLE $9,000', 'VIP', 'YOU DID IT']),
+  // second palettes: same rooms, other colours (sets.ts decides which floors get one)
+  casino2: st(['#0f3a6a', '#ffd23e', '#1f62a0'], '#ffd23e', 0xffe0a8, [0x5af0ff, 0xffd23e, 0xff8ad8], ['LOOSE SLOTS', 'WIN BIG', 'FREE DRINKS*', 'NO CLOCKS', 'YOU ARE DUE', 'ONE MORE SPIN']),
+  spa2: st(['#8a3a58', '#fff0e0', '#b45a7a'], '#fff0e0', 0xffd8c0, [0xff8ab0, 0xffe14a, 0xffffff], ['RELAX', 'BREATHE IN', 'HUSH', 'NO SCREAMING', 'TOWEL FEE $40', 'NAMASTAY']),
+  magic2: st(['#a81c34', '#ffe0a0', '#d0405a'], '#ffd23e', 0xffd8a0, [0xffd23e, 0xff5a7a, 0xffffff], ['TA-DA', 'LOOK HERE', 'NOT HERE', 'SAWN TWICE NIGHTLY', 'BEHIND YOU', 'ABRACADEBT']),
+  vault2: st(['#1f5a52', '#ffc08a', '#2e7a70'], '#e0a070', 0xffd8b0, [0x35ffb0, 0xffb03a, 0xff5a5a], ['KEEP OUT', 'OUR MONEY', 'SMILE: CAMERAS', 'COUNT TWICE', 'NOT YOURS', 'NO TOUCHING']),
 };
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** The same floor always gets the same decorations. */
 const dice = (seed: number) => { let s = seed >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
 
 export function paintFloor(w: World, scene: Phaser.Scene, c: CanvasRenderingContext2D, B: number): Lamp[] {
-  const f = w.floor, theme = THEMES[f.def.theme], look = STYLES[f.def.theme] ?? STYLES.casino, lamps: Lamp[] = [], rnd = dice(w.seed + w.floorIndex * 977), q = B / 16, plain = !!f.coaster;
+  const f = w.floor, pal = paletteOf(w), second = pal !== f.def.theme, base = THEMES[f.def.theme], look = STYLES[pal] ?? STYLES.casino, lamps: Lamp[] = [], rnd = dice(w.seed + w.floorIndex * 977), q = B / 16, plain = !!f.coaster;
+  const theme = second ? { ...base, floorTile: `tile_${pal}_floor`, wallTile: `tile_${pal}_wall`, wallFace: `tile_${pal}_wallface` } : base;
   const kind = (tx: number, ty: number) => (tx < 0 || ty < 0 || tx >= f.w || ty >= f.h ? T_WALL : f.tiles[ty * f.w + tx]);
   const put = (key: string, tx: number, ty: number) => c.drawImage(assetImage(scene, key), tx * B, ty * B, B, B);
   const wall = (tx: number, ty: number) => kind(tx, ty) === T_WALL;
@@ -45,9 +52,10 @@ export function paintFloor(w: World, scene: Phaser.Scene, c: CanvasRenderingCont
   // ---- rugs, wherever there is room for one
   const open = (x: number, y: number, a: number, b: number) => { for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) if (kind(i, j) !== T_FLOOR) return false; return true; };
   const used: [number, number][] = [];
+  if (!f.coaster) paintSets(w, c, B, open, used, lamps);
   for (let k = 0; k < (f.w * f.h) / 24 && used.length < (f.w * f.h) / 190; k++) {
     const a = 5 + Math.floor(rnd() * 5), b = 4 + Math.floor(rnd() * 3), x = 1 + Math.floor(rnd() * (f.w - a - 2)), y = 1 + Math.floor(rnd() * (f.h - b - 2));
-    if (!open(x, y, a, b) || used.some(([u, v]) => Math.abs(u - x) < 11 && Math.abs(v - y) < 8)) continue;
+    if (!open(x, y, a, b) || used.some(([u, v]) => Math.abs(u - x) < 13 && Math.abs(v - y) < 9)) continue;
     used.push([x, y]);
     rug(c, x * B + 5 * q, y * B + 5 * q, a * B - 10 * q, b * B - 10 * q, look.rug, q, rnd() < 0.45);
   }

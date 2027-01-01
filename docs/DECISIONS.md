@@ -175,3 +175,8 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 ## Going back (2027-01-01)
 - The owner said the version where you start by being thrown out on the street is their favourite, and every version since was worse. The game is back to that build, exactly as it was. The neon art, the bright art and the maze maps are out (they remain in the project history).
 - There were two versions with that opening. The later one is used, because it is the one on the owner's private page and it answers the notes in section 11 of the brief.
+
+## New sets and palettes (2027-01-01; owner: "a new set here, a new color pallet there", "keep it small")
+- Four floors got a second palette instead of a new look: blue Penny Slots, cherry-blossom Spa, big-top Magic Show, copper Counting Room. The original colours still turn up about half the time.
+- Centrepieces are flat paint, never obstacles. The pale ones are faded into the floor so white shots still show up on them.
+- New furniture joins the old lists (gumball machine, mannequin, stone lantern, mirror ball, shark tank, skeleton, birdcage, open safe). It blocks the way exactly like the furniture it stands in for.
