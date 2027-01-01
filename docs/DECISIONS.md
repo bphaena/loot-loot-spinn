@@ -2,6 +2,24 @@
 
 Every default or judgment call made while building, one line each. Tell Claude if you want any of them changed — almost all are a number or a line in `src/data/`.
 
+## Crazy-OneShot: the big build (2026-12-30)
+The owner asked for a game 5 to 10 times the size in one go (section 10 of the brief). Judgment calls made without asking, because they said to go nuts:
+- Lives on the `Crazy-OneShot` branch. The main game, the beta link and `versions.json` are untouched.
+- **The world freezes while you are at a machine or in a menu**, so spinning is never a punishment. In online co-op this will need rethinking.
+- Slots are required by arithmetic, not by a key: enemies get tougher faster than an unimproved gun can keep up with, and machines are the main way to improve.
+- **Luck decides which parts and charms you get; the floor decides how strong they are.** Prizes are a choice of three. LUCKY 7s never loses three times in a row.
+- Each paid spin makes that one machine 20% dearer, so players look for the next one instead of camping.
+- The old gear slot machine became THE GUNSMITH and guns became parts (Update C). Plinko became CHIP DROP (Update D). Swapping a part between your two guns is at the cashier.
+- Loose gun parts do not drop on the floor: parts come from machines and whole guns.
+- Three themed floors come before the rest floor and three after it, and the player picks the order.
+- The story intro plays once per browser; hints show once ever.
+- Endless multiplies enemy health every floor rather than adding levels, and adds a House Rule per floor.
+- The super boss (The One-Armed Bandit) comes from Hell's Bells and the wheel's skull. It is meant to be survivable and very well paid.
+- Floors 1 to 4 deal less damage, because first runs were ending too early.
+- Boss armour is never total: brute force works, slowly, so nobody gets stuck.
+- Balance was tuned with hundreds of bot runs, not with people. Expect to change numbers after the owner plays.
+- Lettering is the free font Anton, bundled so it looks the same on every computer.
+
 ## Open-question defaults from the brief (to be confirmed after Milestone 1)
 - Q1 (hub wager "to beat…"): answered by owner: "beat the odds, hype up the crowd, and easily clear the next few floors." Not built yet (Milestone 7).
 - Q2 Kenny: for 3 seconds after a kill, every hit is a guaranteed "jackpot" critical hit (2.5x damage) with a gold 777 flourish and sound.
@@ -57,7 +75,7 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - The boss room is not shown until you find it. The minimap fills in as you explore (about 15 tiles around you); once you have seen the room it is marked red and an arrow points to its door.
 - Boss-room enemies do nothing until a player walks into the room. They cannot be hurt from outside, and the door seals for the fight.
 - Floors are 100x66 tiles (floors 1-2), 110x72 (3-4) and 120x80 (6-9). The first version's floor was 52x34.
-- (Until 2026-12-31) free-standing wall sections broke up an open hall. Replaced by the maze below.
+- Free-standing wall sections break up the hall. Each keeps a 2-tile gap from everything else, so nothing can be sealed off (an automated test checks every floor is fully walkable).
 - Enemies are finite: 12 packs on floor 1 rising to 26 on floor 9, each pack 2-5 Old Timers and Drunks, placed at least 850 pixels from where you arrive. Nothing respawns. "Enemies left on this floor" is shown under the minimap.
 - Enemies stay near where they were placed until a player comes within 430 pixels or attacks them; waking one wakes its friends within 260 pixels.
 - Enemies now find their way around walls and furniture instead of pushing into them.
@@ -68,14 +86,6 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - The Ballers Club has four gear slot machines, a cashier and two blackjack tables. The rest floor on 5 also has a blackjack table, so blackjack can be tried without beating the whole run.
 - Elevators are at the top of each floor; you arrive at the bottom. Press E at an open elevator to go up.
 - Each run uses a random map layout.
-
-## The maze (owner, 2026-12-31: "more maze like but not in a lame way")
-- "Not lame" was read as: no long backtracking, no empty dead ends, room to dodge. So halls are about 5 tiles wide, dead ends are at most two places deep and always hold something, and there are loops all over.
-- My additions: cracked walls to smash, one hidden vault per floor, arrows on the carpet to a found boss room and to the open elevator, walls made of slot machines or low tables.
-- "Loot around the map" (an open question in Update B) is answered for now with stashes in dead ends and the vault. Amounts are in `STASH`.
-- Floor sizes, number of enemies, boss rooms and bathrooms are unchanged. The boss room can now also sit against the top or side of the map.
-- Enemies no longer notice you through walls (except very close), waitresses no longer lob drinks over walls, and guards find their way back to their post.
-- Later floors wind more (`twist` in `src/data/floors.ts`).
 
 ## Blackjack (new)
 - One fresh 52-card deck per hand. Dealer stands on 17. Blackjack pays 3 to 2. You can hit, stand, or double (double your bet, take exactly one card). No splitting or insurance yet.
@@ -152,15 +162,16 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - Phaser 4.3, Vite 8, TypeScript 7. Art is 16-pixel-scale pixel art drawn in code and shown at 3x; sound effects are synthesized. No music yet.
 - Game rules run at a fixed 60 steps per second, separately from drawing, with a seeded random generator.
 
-## Art pass (owner asked: "make it look way better")
-- First try was neon Vegas at night. The owner called it a fail: wrong direction, lost the intro, and the moving city past the map edge caused motion sickness. Replaced by the bright look below. Still pixel art at double the old detail; no rules, sizes or hit areas changed.
-- Lettering: two free open-licence fonts (Bungee, Chakra Petch) bundled with the game instead of the computer's Courier and Impact, so it looks the same on every computer.
-- Guns are drawn per rarity instead of tinting one grey picture, so rare guns look special.
-- The High Roller's thrown chips are now hot pink. They were black, which vanished on dark carpet, and could pass for chips to pick up.
-- Being hit used to flash the whole screen red, which hid the shots coming at you. Now only the edges flash.
-- The High Roller got a white cowboy hat and the blackjack tables got a dealer (just for show).
-- Bright look (owner: "it should be bright colors"): light saturated floors, striped walls, thick outlines, solid blue menus. No darkness, glow or vignette laid over the picture.
-- "The little intro bit" was read as the old title screen: big stacked LOOT / LOOT / SPINN with falling chips. It is back, as a proper 3-second intro.
-- Outside the map is one flat colour that never moves. Do not put a picture or pattern there again.
-- Screen shake was halved everywhere, because the owner gets motion sick.
-- Loose chips and cards on the floor were removed: on bright floors they looked like pickups.
+## After the owner played Crazy-OneShot (section 11 of the brief, 2026-12-30)
+- Machines: playing one no longer makes it dearer. A price that climbs tells you to leave, which is the opposite of what was asked. Bets were cut to about half so you spin more often.
+- Every machine got a visible promise (the bonus bar) and the run got three pots that must drop before a printed number, so the next spin always matters.
+- DOUBLE OR NOTHING is a truly fair coin.
+- LUCKY 7s may now lose up to 5 times in a row (was 2): with five lines it wins more often, and the promise is printed on the machine.
+- Bosses and ordinary guests have their own difficulty dials (`BOSS_TUNE`, `GUEST_TUNE` in `src/data/balance.ts`) on top of `DIFFICULTY`.
+- Damage to a boss is worth sharply less past about 2% of its health per second, and one hit takes at most 3%. This keeps late boss fights at 20 seconds or more whatever gun you find.
+- Bigger maps made walking dull, so you move 65% faster when nobody is after you.
+- Run length: twice the space and more spinning pushed a strong run to 36-50 minutes. Space and spinning were asked for later than the 20-30 minutes, so they won. Fewer floors would bring it back; ask the owner.
+
+## Going back (2027-01-01)
+- The owner said the version where you start by being thrown out on the street is their favourite, and every version since was worse. The game is back to that build, exactly as it was. The neon art, the bright art and the maze maps are out (they remain in the project history).
+- There were two versions with that opening. The later one is used, because it is the one on the owner's private page and it answers the notes in section 11 of the brief.

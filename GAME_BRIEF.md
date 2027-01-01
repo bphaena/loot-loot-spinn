@@ -253,7 +253,38 @@ The game is fun now; I have nearly beaten the last boss a few times. **These ove
    - Follow-up: every hit Jimmy takes also reduces his buzz.
 8. **Releases.** A main game link that only changes when I say to release, a beta link for testing the newest changes, and old versions kept playable.
 9. Mirrors in Big Pharma's room were tried (v4) and removed (v5).
-10. **Mazes** (2026-12-31). "lets make the maps more maze like but not in a lame way. ok go nuts". This replaces the big open hall in item 4; doors into game-themed and puzzle rooms still stand.
+
+---
+
+## 10. The Crazy-OneShot build, in my words (2026-12-30)
+
+Built on its own branch. **These override everything above.** "Build out this game to be 5-10x its current size in ONE prompt":
+
+1. Make the game have an endless mode like Balatro.
+2. Make slot machines the focus. In gambling games never forget gambling is the activity, and the payout just has to be rewarding enough.
+3. A story. Why are you fighting through a casino? REVENGE! You get kicked out and thrown into a trash pile in an alleyway, where you find the starting weapon, a grey pistol. Then you press start and head back in to climb the floors and kill the boss "Big Casino" or something.
+4. Bosses and enemies need to be unique and interesting to fight, with more than just "avoid damage, spam attacks".
+5. Guns should be cool and interesting, with a parts/loot system that makes spinning worth it and REALLY satisfying when you get what you were looking for.
+6. SICK slot machines that are almost fun enough to be their own game. Whole-screen graphics, sick animation, cool themes. Different machines take different wagers and have WILDLY different payouts; some could even summon a super boss if you are unlucky enough.
+7. Slots are REQUIRED to progress, not in a "spin until you get a key" way but in an "I really hope I find a slot machine soon, this is getting tough but I have a lot of money" way.
+8. Funny themed rooms: a drag show floor, a gift shop floor, a spa floor, a rollercoaster with an on-rails shooting mini game for exclusive loot, and so on.
+9. A perfect run takes about 20-30 minutes. A first try also takes 20-30 minutes, then you die and start over with what you learned. A "slow crawl" should beat the game in 90 minutes.
+10. RNG should determine HOW you play, not how WELL you play.
+
+Also: mechanics clearly explained; the first few floors can be a sort of tutorial; nothing that slows you down on a repeat run; not too hand-holdy, but no wiki needed.
+
+---
+
+## 11. My notes after playing Crazy-OneShot (2026-12-30)
+
+**These override everything above.**
+
+1. It is kind of easy on the early floors.
+2. Multiple bosses have that spinning spiral bullet pattern. It is pretty lame.
+3. The machines are not ones you want to just spin and spin and spin. (I do not know how to fix that.)
+4. The art is a little weak.
+5. The maps and rooms are WAY too small. We need about 1.5 to 2 times the space.
+6. The "challenge" rooms were laughably easy and simple, and most bosses were too.
 
 ---
 

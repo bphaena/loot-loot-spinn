@@ -1,187 +1,151 @@
-// Loads the built game in a headless browser, plays a little on every floor,
-// saves screenshots to scripts/shots and fails if the browser logs any error.
+// Plays the built game in a headless browser and fails if anything logs an error or does not respond.
+// Five visits, three at a time: the menus, every slot machine, two tours of the floors, and a run that ends.
+// Screenshots go to scripts/shots: look at them.
 // Run with:  npm run build  then  npm run check:browser
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { build } from 'vite';
 
 const PORT = 4179;
 const URL = `http://localhost:${PORT}/loot-loot-spinn/`;
 mkdirSync('scripts/shots', { recursive: true });
-
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [];
-let browser;
-try {
-  for (let i = 0; i < 40; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* not up yet */ } await sleep(250); }
-  if (process.env.CHROMIUM_PATH) browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH }); // a browser that is neither Edge nor Chrome
-  else try { browser = await chromium.launch({ channel: 'msedge' }); } catch { browser = await chromium.launch({ channel: 'chrome' }); }
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('pageerror', (e) => errors.push(String(e)));
-  const shot = (name) => page.screenshot({ path: `scripts/shots/${name}.png` });
-  const world = (fn) => page.evaluate(`(${fn})(window.__lls.world())`);
+const need = (ok, what) => { if (!ok) throw new Error(what); };
 
-  await page.goto(URL);
-  await sleep(1500);
-  await shot('1-title');
-  await page.mouse.move(250, 500); await sleep(200); await shot('1b-character-hover');
-  // the feedback box (only shows once the owner's form is filled in, in src/data/feedback.ts). Nothing is really sent from here.
+// the playing bot, bundled so it can be dropped into the page
+const out = await build({ configFile: false, logLevel: 'silent', build: { write: false, minify: false, lib: { entry: 'scripts/browser-bot.ts', formats: ['iife'], name: 'bb' } } });
+const BOT = (Array.isArray(out) ? out[0] : out).output[0].code;
+
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+let browser;
+
+async function launch() {
+  for (const o of [{ channel: 'msedge' }, { channel: 'chrome' }, { executablePath: '/opt/pw-browsers/chromium' }]) {
+    if (o.executablePath && !existsSync(o.executablePath)) continue;
+    try { return await chromium.launch(o); } catch { /* try the next one */ }
+  }
+  throw new Error('No Edge, Chrome or Chromium found on this computer');
+}
+
+/** One visitor with a browser of their own (nothing saved). Nothing is ever really sent to the feedback form. */
+async function visit(name, play) {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   const sent = [];
   await page.route('https://docs.google.com/**', (r) => { sent.push(r.request().postData() ?? ''); return r.fulfill({ status: 200, body: '' }); });
-  const feedbackOn = await page.evaluate('window.__lls.feedbackReady()');
-  if (feedbackOn) {
-    await page.mouse.click(90, 31); await sleep(300);
-    if (!(await page.evaluate('window.__lls.feedbackOpen()'))) throw new Error('The title FEEDBACK button did not open the box');
-    await page.keyboard.type('wasd 123 the slots are fun'); await sleep(100); await shot('1c-feedback-box');
-    if (!(await page.evaluate('window.__lls.game.scene.isActive("Title")'))) throw new Error('Typing feedback started the game');
-    await page.click('.fb-send'); await sleep(300); await shot('1d-feedback-sent'); await sleep(1500);
-    if (sent.length !== 1 || !sent[0].includes('wasd+123+the+slots+are+fun')) throw new Error('Feedback was not sent: ' + JSON.stringify(sent));
-    if (await page.evaluate('window.__lls.feedbackOpen()')) throw new Error('The feedback box did not close after sending');
-  }
-  await page.keyboard.press('1'); // Kenny
-  await sleep(1500);
-  await shot('2-casino-start');
-
-  const god = () => world((w) => { const p = w.players[0]; p.maxHp = 100000; p.hp = 100000; });
-  const intoRoom = () => world((w) => { const b = w.floor.bossRoom; const p = w.players[0]; p.x = b.doorX; p.y = b.doorY - 150; });
-
-  // move, dash, parry, shoot, throw chips
-  await page.mouse.move(900, 200);
-  await page.keyboard.down('d'); await page.mouse.down(); await sleep(600);
-  await page.keyboard.press('Shift'); await sleep(60); await shot('3-dash');
-  await sleep(500); await page.mouse.up(); await page.keyboard.up('d');
-  await page.keyboard.press('Space'); await sleep(60); await shot('4-parry-ring');
-  await page.mouse.down({ button: 'right' }); await sleep(800); await page.mouse.up({ button: 'right' });
-  // a second gun: pick it up, look at the pause / loadout screen, switch
-  await world((w) => { const p = w.players[0]; const src = w.enemies[0]; w.pickups.push({ id: 99001, kind: 'gear', x: p.x, y: p.y, vx: 0, vy: 0, value: 0, age: 1, dead: false, gear: { id: 99002, baseId: 'rail', rarity: 5, slots: ['vampire', 'lucky', null], rolls: { damage: 1.2, fireRate: 1, magSize: 1, reloadTime: 1.1 }, featureLevel: 1, durability: 80, mag: 4, reserve: 28, lockSlots: [false, false, false], lockLines: [] } }); void src; });
-  await sleep(300); await shot('5-gun-on-floor');
-  await page.keyboard.press('e'); await sleep(300);
-  await page.keyboard.press('Tab'); await sleep(300); await shot('6-pause-loadout');
-  if (!(await page.evaluate('window.__lls.paused()'))) throw new Error('Tab did not pause');
-  if (feedbackOn) {
-    await page.mouse.move(640, 616); await page.mouse.down(); await sleep(100); await page.mouse.up(); await sleep(300);
-    if (!(await page.evaluate('window.__lls.feedbackOpen()'))) throw new Error('The pause SEND FEEDBACK button did not open the box');
-    await page.keyboard.type('p tab e q'); await sleep(100); await shot('6b-pause-feedback');
-    await page.keyboard.press('Escape'); await sleep(200);
-    if (await page.evaluate('window.__lls.feedbackOpen()')) throw new Error('Esc did not close the feedback box');
-    if (!(await page.evaluate('window.__lls.paused()'))) throw new Error('Typing feedback unpaused the game');
-  }
-  await page.keyboard.press('Escape'); await sleep(200);
-  if (await page.evaluate('window.__lls.paused()')) throw new Error('Esc did not unpause');
-  await page.mouse.down(); await sleep(1000); await shot('7-rail-charging'); await page.mouse.up(); await sleep(200);
-  await page.keyboard.press('q'); await sleep(400);
-  // walk up to a pack to see a fight
-  await god();
-  await world((w) => { const e = w.enemies.find((x) => !x.bossRoom && x.type === 'dealer') ?? w.enemies.find((x) => !x.bossRoom && x.type !== 'security'); const p = w.players[0]; p.x = e.x; p.y = e.y + 220; });
-  await page.mouse.move(640, 200); await page.mouse.down(); await sleep(3200); await shot('8-fight'); await page.mouse.up();
-  // the boss room: outside the door, then inside with the door sealed
-  await world((w) => { const b = w.floor.bossRoom; const p = w.players[0]; p.x = b.doorX; p.y = b.doorY + 200; });
-  await sleep(900); await shot('9-boss-room-door');
-  await intoRoom();
-  await page.mouse.move(640, 150); await page.mouse.down(); await sleep(2500); await shot('10-groom'); await page.mouse.up();
-  await world((w) => { const g = w.enemies.find((e) => e.type === 'groom'); g.hp = g.maxHp * 0.4; g.atk = 2; g.cd = 0; });
-  await sleep(2600); await shot('11-groom-spin');
-  await world((w) => { for (const e of w.enemies) if (e.bossRoom) e.hp = 1; });
-  await page.mouse.down(); await sleep(5000); await page.mouse.up();
-  await world((w) => { for (const e of w.enemies) if (e.bossRoom) { e.x = w.players[0].x; e.y = w.players[0].y - 60; e.hp = 1; } });
-  await page.mouse.move(640, 300); await page.mouse.down(); await sleep(2500); await page.mouse.up(); await shot('12-room-cleared');
-  // bathroom + slot machine with locks
-  await world((w) => { const s = w.floor.props.find((q) => q.kind === 'slot'); const p = w.players[0]; p.x = s.x + 30; p.y = s.y + 48; p.chips = 20000; });
-  await sleep(600);
-  await page.keyboard.press('q'); await sleep(400);
-  await page.keyboard.press('e'); await sleep(300); await page.keyboard.press('1'); await page.keyboard.press('7'); await sleep(200); await shot('13-slot-locks');
-  await page.keyboard.press('f'); await sleep(900); await shot('14-slot-spinning');
-  await sleep(1600); await page.keyboard.press('e');
-
-  // Speed Dealer
-  await page.evaluate('window.__lls.enterFloor(1)'); await sleep(800); await god(); await intoRoom();
-  await page.mouse.move(640, 150); await sleep(4500); await shot('15-speed-dealer');
-  await world((w) => { const b = w.enemies.find((e) => e.type === 'speeddealer'); b.atk = 3; b.cd = 0; b.state = 'chase'; });
-  await sleep(2200); await shot('16-speed-dealer-shuffle');
-
-  // Big Pharma: spells, then the giant with lasers
-  await page.evaluate('window.__lls.enterFloor(2)'); await sleep(800); await god(); await intoRoom();
-  await sleep(5200); await shot('17-big-pharma');
-  await world((w) => { const b = w.enemies.find((e) => e.type === 'bigpharma'); b.hp = b.maxHp * 0.45; });
-  await sleep(4300); await shot('18-big-pharma-lasers');
-
-  // Pit Boss
-  await page.evaluate('window.__lls.enterFloor(3)'); await sleep(800); await god(); await intoRoom();
-  await page.mouse.move(640, 150); await page.mouse.down(); await sleep(3500); await shot('19-pit-boss'); await page.mouse.up();
-  await page.mouse.down({ button: 'right' }); await sleep(1100); await shot('20-pit-boss-counter'); await page.mouse.up({ button: 'right' });
-  await world((w) => { const b = w.enemies.find((e) => e.type === 'pitboss'); b.state = 'rainWind'; b.stateT = 0; });
-  await sleep(1100); await shot('21-pit-boss-rain');
-
-  // rest floor: cashier and blackjack
-  await page.evaluate('window.__lls.enterFloor(4)');
-  await sleep(1200); await shot('22-rest-floor');
-  await world((w) => { const c = w.floor.props.find((q) => q.kind === 'cashier'); const p = w.players[0]; p.x = c.x; p.y = c.y + 50; p.maxHp = 100; p.hp = 50; });
-  await sleep(300); await page.keyboard.press('e'); await sleep(300); await page.keyboard.press('1'); await sleep(300); await shot('23-cashier');
-  await page.keyboard.press('e'); await sleep(300);
-  await world((w) => { const c = w.floor.props.find((q) => q.kind === 'blackjack'); const p = w.players[0]; p.x = c.x; p.y = c.y + 56; });
-  await sleep(300); await page.keyboard.press('e'); await sleep(300); await page.keyboard.press('x'); await page.keyboard.press('f'); await sleep(400);
-  await page.keyboard.press('2'); await sleep(400); await shot('24-blackjack');
-  await page.keyboard.press('e');
-
-  // a late, biggest floor
-  await page.evaluate('window.__lls.enterFloor(8)');
-  await sleep(1500); await shot('25-floor-9');
-
-  // the Ballers Club, then cash out
-  await page.evaluate('window.__lls.enterFloor(9)');
-  await sleep(4500); await shot('26-ballers-club');
-  await world((w) => { const el = w.floor.props.find((q) => q.kind === 'elevator'); const p = w.players[0]; p.x = el.x; p.y = el.y + 50; });
-  await sleep(400); await page.keyboard.press('e');
-  await sleep(400); await shot('26b-elevator-choice');
-  // keep climbing: endless mode
-  await page.keyboard.press('2'); await sleep(1500); await shot('26c-floor-11');
-  const lap = await world((w) => ({ index: w.floorIndex, level: w.floor.def.level }));
-  if (lap.index !== 10 || lap.level !== 9) throw new Error('Endless mode did not start floor 11 at level 9: ' + JSON.stringify(lap));
-  await page.evaluate('window.__lls.enterFloor(19)'); await sleep(800);
-  await world((w) => { const el = w.floor.props.find((q) => q.kind === 'elevator'); const p = w.players[0]; p.x = el.x; p.y = el.y + 50; });
-  await sleep(400); await page.keyboard.press('e'); await sleep(400); await page.keyboard.press('1');
-  await sleep(2500); await shot('27-win');
-
-  // Slick: Focus soaks up shots, then a burst and a heal
-  await page.evaluate('window.__lls.start("slick")'); await sleep(1500);
-  await world((w) => { const p = w.players[0]; w.enemies.length = 0; p.hp = 40; });
-  await page.keyboard.press('Space'); await sleep(150);
-  await world((w) => { const p = w.players[0]; for (let i = 0; i < 14; i++) { const a = i * 0.45; w.projectiles.push({ id: 90000 + i, fromPlayer: false, ownerId: -1, kind: 'coin', look: 'coin', x: p.x + Math.cos(a) * (120 + i * 16), y: p.y + Math.sin(a) * (120 + i * 16), vx: -Math.cos(a) * 200, vy: -Math.sin(a) * 200, z: 12, radius: 5, life: 3, damage: 10, pierce: 0, bounces: 0, chipValue: 0, chipIdx: 0, charged: false, homing: 0, explode: 0, knockback: 0, effect: '', unblockable: false, parried: false, hit: [], dead: false }); } });
-  await sleep(450); await shot('29-slick-focus');
-  await sleep(1400);
-  const count = await world((w) => w.players[0].count);
-  if (count < 5) throw new Error('Slick only absorbed ' + count + ' shots');
-  await page.keyboard.down('g'); await sleep(500); await shot('30-slick-heal-charging'); await page.keyboard.up('g'); await sleep(300);
-  await page.keyboard.down('f'); await sleep(1150); await shot('31-slick-burst-charging'); await page.keyboard.up('f'); await sleep(120); await shot('32-slick-burst');
-  const after = await world((w) => ({ count: w.players[0].count, hp: w.players[0].hp }));
-  if (after.count !== 0 || after.hp <= 40) throw new Error('Slick did not spend his count: ' + JSON.stringify(after));
-  await world((w) => { const p = w.players[0]; p.maxHp = p.hp = 100000; p.focusUses = 7; p.parryCd = 0; p.parryT = 0; p.focusOn = false; });
-  await sleep(100); await page.keyboard.press('Space'); await sleep(1200); await shot('33-slick-security');
-  if ((await world((w) => w.enemies.filter((e) => e.hunt).length)) !== 3) throw new Error('Security did not come for Slick');
-  await page.keyboard.press('Tab'); await sleep(300); await shot('34-slick-pause'); await page.keyboard.press('Tab'); await sleep(200);
-
-  // Jimmy: buzz, the craving clock, withdrawal
-  await page.evaluate('window.__lls.start("jimmy")'); await sleep(1500);
-  await world((w) => { const p = w.players[0]; p.buzz = 37; p.cravingT = 4.5; });
-  await sleep(500); await shot('35-jimmy-buzz');
-  await sleep(4800); await shot('36-jimmy-withdrawal');
-  if (!(await world((w) => w.players[0].withdrawal))) throw new Error('Jimmy did not go into withdrawal');
-  await page.evaluate('window.__lls.start("kenny")'); await sleep(1500);
-  // die on purpose
-  await world((w) => { const e = w.enemies.find((x) => !x.bossRoom && x.type === 'drunk') ?? w.enemies.find((x) => !x.bossRoom); w.players[0].hp = 1; w.players[0].x = e.x; w.players[0].y = e.y + 50; });
-  await sleep(8000); await shot('28-death');
-  if (feedbackOn) {
-    await page.mouse.click(90, 31); await sleep(300);
-    if (!(await page.evaluate('window.__lls.feedbackOpen()'))) throw new Error('The end screen FEEDBACK button did not open the box');
-    await page.keyboard.type('died'); await page.click('.fb-send'); await sleep(300);
-    if (sent.length !== 2) throw new Error('Feedback from the end screen was not sent');
-    for (const s of sent) console.log('Feedback that would have been sent: ' + decodeURIComponent(s.replace(/\+/g, ' ')));
-  }
-} catch (e) { errors.push('SCRIPT: ' + e); } finally {
-  await browser?.close();
-  server.kill();
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.stack ?? e}`));
+  const world = (fn, arg) => page.evaluate(`(${fn})(window.__lls.world(), ${JSON.stringify(arg ?? null)})`);
+  const until = async (fn, what, arg, ms = 25000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await (typeof fn === 'string' ? page.evaluate(fn) : world(fn, arg))) return; await sleep(80); } await shot('FAILED'); throw new Error(`waited too long for: ${what}`); };
+  const shot = (n) => page.screenshot({ path: `scripts/shots/${name}-${n}.png` });
+  const start = async (who = 'kenny') => { await page.evaluate(`window.__lls.start('${who}')`); await until("window.__lls.game.scene.isActive('Game') && !!window.__lls.world()", 'the game to start'); await sleep(500); };
+  const floor = async (i, theme) => { await page.evaluate(`window.__lls.enterFloor(${i}${theme ? `, '${theme}'` : ''})`); await beat(4); };
+  // a computer with no graphics card draws only a few pictures a second: wait for pictures, not for the clock
+  const beat = async (n = 2) => { const f = 'window.__lls.game.loop.frame', a = await page.evaluate(f); for (let i = 0; i < 400 && (await page.evaluate(f)) < a + n; i++) await sleep(25); };
+  const press = async (k) => { await page.keyboard.down(k); await beat(); await page.keyboard.up(k); await beat(); };
+  const click = async (x, y) => { await page.mouse.move(x, y); await beat(); await page.mouse.down(); await beat(); await page.mouse.up(); await beat(3); };
+  try {
+    await page.goto(name === 'menus' ? URL : `${URL}?fast`); // the menus at full sharpness, the rest quicker
+    await until('!!window.__lls', 'the page to load'); await sleep(900);
+    await play({ page, sent, world, until, shot, start, floor, press, click, beat });
+    console.log(`ok   ${name}`);
+  } catch (e) { errors.push(`${name}: ${e.message}`); console.log(`FAIL ${name}: ${e.message}`); await shot('FAILED').catch(() => {}); }
+  await page.close();
 }
-if (errors.length) { console.error('BROWSER ERRORS:\n' + errors.join('\n')); process.exit(1); }
-console.log('Browser check passed: no console errors. Screenshots are in scripts/shots');
+
+const atMachine = (w, kind) => {
+  const p = w.players[0], s = w.floor.props.find((q) => q.machine);
+  w.enemies.length = 0; p.menu = null; p.picks = [];
+  Object.assign(s.machine, { kind, bet: 0, free: 0, heat: 0, hot: 0, golden: false, stake: 0, doubled: 0, phase: 'idle', show: null, msg: '', busy: 0, canHold: false });
+  p.x = s.x; p.y = s.y + 50; p.chips = 20000;
+};
+const god = (w) => { const p = w.players[0]; p.maxHp = p.hp = 1e5; };
+const intoRoom = (w) => { const b = w.floor.bossRoom, p = w.players[0]; p.maxHp = p.hp = 1e5; p.menu = null; p.picks = []; p.x = b.doorX; p.y = b.doorY - 150; };
+
+const VISITS = {
+  // the story, the title, the feedback box, moving about, the pause screen
+  async menus({ page, sent, world, until, shot, press, click, beat }) {
+    await shot('1-story');
+    await press('Escape'); await until("window.__lls.game.scene.getScene('Title').phase === 'ready'", 'the landing in the trash'); await sleep(1200); await beat(6); await shot('2-title');
+    if (await page.evaluate('window.__lls.feedbackReady()')) {
+      await click(90, 31);
+      need(await page.evaluate('window.__lls.feedbackOpen()'), 'the title FEEDBACK button did not open the box');
+      await page.keyboard.type('wasd 123 the slots are fun'); await shot('3-feedback');
+      need(await page.evaluate('window.__lls.game.scene.isActive("Title")'), 'typing feedback started the game');
+      await page.click('.fb-send'); await until('!window.__lls.feedbackOpen()', 'the feedback box to close');
+      need(sent.length === 1 && sent[0].includes('wasd+123+the+slots+are+fun'), 'feedback was not sent: ' + JSON.stringify(sent));
+    }
+    for (const k of ['2', '1']) { await press(k); await until("window.__lls.game.scene.getScene('Title').phase === 'ready'", `picking character ${k}`); }
+    await press(' '); await until("window.__lls.game.scene.isActive('Game')", 'SPACE to start the game'); await sleep(700); await shot('4-floor-1');
+    await world((w) => { w.enemies.length = 0; });
+    const x0 = await world((w) => w.players[0].x);
+    await page.mouse.move(900, 200); await page.keyboard.down('d'); await page.mouse.down(); await sleep(700); await beat(8); await press('Shift'); await beat(3); await page.mouse.up(); await page.keyboard.up('d');
+    need((await world((w) => w.players[0].x)) > x0 + 60, 'D did not move the player');
+    need((await world((w) => w.players[0].shots)) > 0, 'the mouse did not shoot');
+    const chips = await world((w) => w.players[0].chips);
+    await page.mouse.down({ button: 'right' }); await sleep(500); await beat(5); await page.mouse.up({ button: 'right' }); await beat(4);
+    need((await world((w) => w.players[0].chips)) < chips, 'right click did not throw a chip');
+    await press('Tab'); await sleep(300); await shot('5-pause');
+    need(await page.evaluate('window.__lls.paused()'), 'Tab did not pause');
+    if (await page.evaluate('window.__lls.feedbackReady()')) {
+      await click(640, 636);
+      need(await page.evaluate('window.__lls.feedbackOpen()'), 'the pause SEND FEEDBACK button did not open the box');
+      await page.keyboard.type('p tab e q'); await page.keyboard.press('Escape'); await beat(4);
+      need(!(await page.evaluate('window.__lls.feedbackOpen()')), 'Esc did not close the feedback box');
+      need(await page.evaluate('window.__lls.paused()'), 'typing feedback unpaused the game');
+    }
+    await press('Escape'); await sleep(250); need(!(await page.evaluate('window.__lls.paused()')), 'Esc did not unpause');
+  },
+  // play every machine with the keyboard, the way a player does
+  async machines({ world, until, shot, start, press, beat }) {
+    await start();
+    for (const kind of ['sevens', 'gunsmith', 'buffet', 'plinko', 'wheel', 'bells', 'vault']) {
+      await world(atMachine, kind); await sleep(300); await beat(3);
+      await press('e'); await until((w) => w.players[0].menu?.kind === 'machine', `E to open ${kind}`); await sleep(500); await shot(`${kind}-1`);
+      await press('f'); await until((w) => w.floor.props.find((q) => q.machine).machine.phase !== 'idle', `F to spin ${kind}`); await sleep(1200); await shot(`${kind}-2`);
+      if (await world((w) => w.floor.props.find((q) => q.machine).machine.phase === 'spin')) await press('f');
+      await until((w) => ['result', 'offer'].includes(w.floor.props.find((q) => q.machine).machine.phase), `${kind} to finish`); await sleep(500); await shot(`${kind}-3`);
+      if (kind === 'gunsmith') { await press('1'); await until((w) => w.floor.props.find((q) => q.machine).machine.phase !== 'offer', '1 to keep the gun'); }
+      if (kind === 'sevens') { await until((w) => w.players[0].picks.length > 0, 'the first spin to win a charm'); await until("window.__lls.game.scene.getScene('Game').pickAge > 1", 'the prize to be shown', null, 30000); await shot('pick'); await press('1'); await until((w) => Object.keys(w.players[0].charms).length === 1, '1 to pick the charm'); }
+    }
+  },
+  async floorsA(v) { await tour(v, [[0, 'casino'], [1, 'gift'], [2, 'spa'], [3, 'drag'], [5, 'highlimit']]); },
+  async floorsB(v) { await tour(v, [[6, 'clinic'], [7, 'magic'], [8, 'vault'], [9, 'penthouse'], [13, 'drag']]); },
+  // the rest floor and its ride, the roof, then an ending of each kind, with the bot at the controls in between
+  async run({ page, world, until, shot, start, floor, press, beat }) {
+    await start('jimmy'); await page.addScriptTag({ content: BOT });
+    await page.evaluate('window.__bot.take(0.9, true, 5)');
+    need(await page.evaluate('window.__bot.run(90)'), 'the run ended early'); await shot('1-bot'); await page.evaluate('window.__bot.release()');
+    await start('jimmy'); await floor(4); await sleep(700); await shot('2-rest');
+    await world((w) => { const p = w.players[0], s = w.floor.props.find((q) => q.kind === 'coaster'); p.x = s.x; p.y = s.y + 50; }); await beat(3);
+    await press('e'); await until((w) => !!w.floor.coaster, 'E to board the coaster'); await page.mouse.move(900, 300); await page.mouse.down(); await sleep(5000); await page.mouse.up(); await shot('3-coaster');
+    await world((w) => { w.floor.coaster.score = 40000; w.floor.coaster.dist = w.floor.coaster.length - 40; }); await until((w) => !w.floor.coaster && w.players[0].picks.length === 3, 'the ride to pay out', null, 30000); await sleep(900); await beat(5); await shot('4-prize');
+    await floor(10); await world((w) => { const p = w.players[0], s = w.floor.props.find((q) => q.kind === 'elevator'); p.picks = []; p.x = s.x; p.y = s.y + 50; }); await beat(3);
+    await press('e'); await until((w) => w.players[0].menu?.kind === 'elevator', 'E to open the elevator'); await sleep(500); await shot('5-roof');
+    await press('1'); await until("window.__lls.game.scene.isActive('End')", 'cashing out to win'); await sleep(1800); await beat(12); await shot('6-won');
+    await press(' '); await until("window.__lls.game.scene.isActive('Game')", 'SPACE to go again'); await sleep(500);
+    await world((w) => { const p = w.players[0]; p.hp = 0; p.dead = true; w.status = 'lost'; w.endT = 0.5; }); await until("window.__lls.game.scene.isActive('End')", 'dying to end the run'); await sleep(1800); await beat(12); await shot('7-lost');
+    await press('c'); await until("window.__lls.game.scene.isActive('Title')", 'C to change character');
+  },
+};
+async function tour({ page, world, shot, start, floor, until }, list) {
+  await start('slick'); await page.addScriptTag({ content: BOT });
+  for (const [i, theme] of list) {
+    await floor(i, theme); await world(god);
+    await page.evaluate('window.__bot.take(0.9, true, 3)'); await page.evaluate('window.__bot.run(12)'); await sleep(300); await shot(`${i + 1}-${theme}`);
+    await world(intoRoom); await until((w) => w.floor.bossAwake, `the ${theme} boss to wake up`);
+    await page.evaluate('window.__bot.run(5)'); await sleep(300); await shot(`${i + 1}-${theme}-boss`);
+    await page.evaluate('window.__bot.run(12)'); await sleep(300); await shot(`${i + 1}-${theme}-boss2`);
+  }
+}
+
+try {
+  for (let i = 0; i < 40; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* not up yet */ } await sleep(250); }
+  browser = await launch();
+  // three at a time
+  const todo = ['run', 'floorsA', 'floorsB', 'machines', 'menus'].map((n) => [n, VISITS[n]]);
+  await Promise.all([1, 2, 3].map(async () => { while (todo.length) await visit(...todo.shift()); }));
+} catch (e) { errors.push(String(e.stack ?? e)); } finally { await browser?.close(); server.kill(); }
+if (errors.length) { console.error('BROWSER CHECK FAILED\n' + [...new Set(errors)].slice(0, 12).join('\n')); process.exit(1); }
+console.log('Browser check passed. Screenshots are in scripts/shots');

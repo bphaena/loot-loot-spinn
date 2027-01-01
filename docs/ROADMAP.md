@@ -4,7 +4,9 @@ What gets built next, in what order, and every idea that is waiting its turn. Th
 
 Rules: nothing is built until the owner gives the go-ahead. Everything lands on the beta link first and reaches the main game only when the owner says "release it". Open questions are asked one at a time when their update starts; the "proposed" answers below are only suggestions until the owner confirms them.
 
-Last updated: 2026-12-17. **Main game is v6** (Update A released). Beta and main are the same. **Next: Update B**, not started; it needs the owner's go-ahead and the answers to its open questions first.
+Last updated: 2026-12-30. **Main game is v6.** The `Crazy-OneShot` branch (section 10 of the brief) holds a much bigger version that already includes Updates B, C and D below in its own form. The owner played it and sent six notes (section 11 of the brief); all six are built. **Next: the owner plays the new version.** Open question: runs now take 36-50 minutes in bot tests against the 20-30 asked for; keep, or cut a floor or two? Then tune, and the owner decides whether it replaces the beta.
+
+Questions to ask after they play, one at a time: is it too hard or too easy, and on which floor; which machine is the most and least fun; did any boss trick go unnoticed; do runs feel too long?
 
 ---
 
@@ -34,8 +36,6 @@ The owner tried it on beta, asked for three changes (Jimmy loses buzz when hit; 
 ---
 
 ## Update B — Map rework: open floor with doors into side rooms
-
-Note (2026-12-31): the owner has since asked for maze-like maps, which are built (see "The maze" in `docs/DECISIONS.md`). The rooms and hidden vault there are the natural place for the side rooms below.
 
 Owner: "big open Casino floors like we have now and then doors on walls that open into other areas like the game themed rooms and boss rooms and eventually puzzle rooms. As you climb, each floor will start with the open casino floor, roaming enemies, the bathrooms, and some loot around the map."
 
@@ -92,7 +92,7 @@ Open questions:
 - Online co-op.
 - The online hub between floors, and the #1-player all-gear wager (D5).
 - More sin industries: bars, strip clubs, meth labs (D2).
-- Music and sound pass, and any bought packs (D30). The art half was done early because the owner asked for it.
+- Art and sound pass, including bought packs (D30).
 
 ## Tried and dropped
 

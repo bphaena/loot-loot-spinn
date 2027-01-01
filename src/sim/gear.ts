@@ -1,153 +1,83 @@
-// Gear: weapons with a rarity, trait slots and stat "lines" (D24–D26).
+// Gear: a gun is a frame plus parts (D24-D26 and the "weapons made of parts" update).
 
-import { RARITIES, RARITY_CHIPPY, RARITY_DARK_MATTER } from '../data/rarities';
-import { GEAR_TUNING, STAT_LINES, TRAIT_IDS, TRAIT_TUNING, WEAPON_BASES, type StatLine } from '../data/weapons';
+import { PLAYER } from '../data/balance';
+import { RARITIES, RARITY_CHIPPY, RARITY_DARK_MATTER, TIER_ROLL } from '../data/rarities';
+import { CORE_PARTS, GEAR_TUNING, PARTS, PARTS_BY_KIND, PART_SLOTS, partPower, WEAPON_BASES, type EffectiveStats } from '../data/weapons';
 import type { Rng } from './rng';
-import type { Gear, SpinResult } from './types';
+import type { Gear, Part } from './types';
 
+export type { EffectiveStats } from '../data/weapons';
+
+/** The rarity a roll lands on. `bonus` nudges the average up (bigger bets, luck); the floor sets most of it. */
+export function rollTier(rng: Rng, floorIndex: number, bonus = 0): number {
+  const t = TIER_ROLL;
+  // two dice instead of one: most rolls land near the average
+  const wobble = (rng.next() + rng.next() - 1) * t.spread;
+  const spike = rng.chance(t.spikeChance) ? t.spikeSize : 0;
+  const r = Math.max(0, Math.min(t.max, Math.round(t.base + t.perFloor * floorIndex + bonus + wobble + spike)));
+  return r === RARITY_DARK_MATTER && rng.chance(t.chippyChance) ? RARITY_CHIPPY : r;
+}
+
+export function rollPart(rng: Rng, slot: number, rarity: number, avoid?: string): Part {
+  const kind = PART_SLOTS[slot];
+  const pool = PARTS_BY_KIND[kind].filter((d) => (d.minRarity ?? 0) <= rarity && d.id !== avoid);
+  // the plain factory parts fade out as rarity rises
+  return { id: rng.weighted(pool, (d) => (d.weight ? Math.max(0.05, d.weight - rarity * 0.3) : 1)).id, rarity };
+}
+
+export function gunRarity(parts: (Part | null)[]): number {
+  let sum = 0, chippy = 0;
+  for (let i = 0; i < CORE_PARTS; i++) { const r = parts[i]?.rarity ?? 0; sum += Math.min(r, RARITY_DARK_MATTER); if (r === RARITY_CHIPPY) chippy++; }
+  const avg = Math.round(sum / CORE_PARTS);
+  return avg >= RARITY_DARK_MATTER && chippy > 0 ? RARITY_CHIPPY : avg;
+}
+export function refreshGear(g: Gear): void { g.rarity = gunRarity(g.parts); while (g.locks.length < g.parts.length) g.locks.push(false); }
+
+const PLAIN = ['b_std', 't_std', 'm_std', 'a_std'];
 export function makeGear(id: number, baseId: string, rarity: number, rng?: Rng): Gear {
-  const slots: (string | null)[] = [];
-  for (let i = 0; i < RARITIES[rarity].slots; i++) {
-    // found gear comes with some traits already rolled; the starting pistol is blank
-    slots.push(rng && rng.chance(0.6) ? rng.pick(TRAIT_IDS) : null);
-  }
-  const rolls = { damage: 1, fireRate: 1, magSize: 1, reloadTime: 1 } as Record<StatLine, number>;
-  if (rng) for (const s of STAT_LINES) rolls[s] = rollLine(rng);
-  const g: Gear = { id, baseId, rarity, slots, rolls, featureLevel: 0, durability: GEAR_TUNING.maxDurability, mag: 0, reserve: WEAPON_BASES[baseId].startReserve, lockSlots: slots.map(() => false), lockLines: [] };
+  // the starting pistol is all factory parts; anything found has real ones
+  const parts: (Part | null)[] = PLAIN.map((pid, i) => (rng ? rollPart(rng, i, Math.max(0, Math.min(RARITY_CHIPPY, rarity + (rng.chance(0.3) ? rng.pick([-1, 1]) : 0)))) : { id: pid, rarity }));
+  if (rng && rarity >= 2 && rng.chance(0.35)) parts.push(rollPart(rng, CORE_PARTS, rarity));
+  const g: Gear = { id, baseId, rarity, parts, locks: parts.map(() => false), featureLevel: 0, durability: GEAR_TUNING.maxDurability, mag: 0, reserve: WEAPON_BASES[baseId].startReserve };
+  refreshGear(g);
   g.mag = effectiveStats(g).magSize;
   return g;
 }
 
-function rollLine(rng: Rng): number {
-  const g = GEAR_TUNING;
-  return Math.round((g.rollMin + (g.rollMax - g.rollMin) * Math.pow(rng.next(), g.rollSkew)) * 100) / 100;
-}
-
-export function rollRarity(rng: Rng, luck = 1): number {
-  // luck > 1 makes the rarer tiers more likely
-  const idx = RARITIES.map((_, i) => i);
-  return rng.weighted(idx, (i) => RARITIES[i].dropWeight * Math.pow(luck, i / 3));
-}
-
-export function rollGear(id: number, rng: Rng, luck = 1): Gear {
-  const base = rng.weighted(Object.values(WEAPON_BASES), (b) => b.dropWeight);
-  return makeGear(id, base.id, rollRarity(rng, luck), rng);
+export function rollGear(id: number, rng: Rng, rarity: number, not: string[] = []): Gear {
+  const pool = Object.values(WEAPON_BASES).filter((b) => b.dropWeight > 0 && !not.includes(b.id));
+  return makeGear(id, rng.weighted(pool, (b) => b.dropWeight).id, rarity, rng);
 }
 
 export function gearName(g: Gear): string {
   return `${RARITIES[g.rarity].name} ${WEAPON_BASES[g.baseId].name}`;
 }
 
-function countTrait(g: Gear, id: string): number {
-  let n = 0;
-  for (const s of g.slots) if (s === id) n++;
-  return n;
-}
-
-export interface EffectiveStats {
-  damage: number;
-  fireRate: number;
-  magSize: number;
-  reloadTime: number;
-  pellets: number;
-  spread: number;
-  bulletSpeed: number;
-  range: number;
-  knockback: number;
-  bulletRadius: number;
-  explodeRadius: number;
-  critBonus: number;
-  pierce: number;
-  bounces: number;
-  vampire: number;
-  chipBonus: number;
-  wearMult: number;
-  broken: boolean;
-}
-
-// The numbers the weapon actually fights with: base x rarity x lines x features x traits.
+/** The numbers the gun itself fights with: frame x rarity x parts x features. Charms are added in charms.ts. */
 export function effectiveStats(g: Gear): EffectiveStats {
   const b = WEAPON_BASES[g.baseId];
-  const r = RARITIES[g.rarity];
-  const feat = 1 + g.featureLevel * GEAR_TUNING.featureStatBonus;
-  const t = TRAIT_TUNING;
-  const broken = g.durability <= 0;
-  let damage = b.damage * r.statMult * feat * g.rolls.damage * (1 + t.highrollerDamage * countTrait(g, 'highroller'));
-  if (broken) damage *= GEAR_TUNING.brokenDamageMult;
-  return {
-    damage,
-    fireRate: b.fireRate * (1 + (r.statMult - 1) * 0.25) * (1 + (feat - 1) * 0.5) * g.rolls.fireRate * (1 + t.hotstreakFireRate * countTrait(g, 'hotstreak')),
-    magSize: Math.max(1, Math.round(b.magSize * (1 + (r.statMult - 1) * 0.4) * feat * g.rolls.magSize * (1 + t.deeppocketsMag * countTrait(g, 'deeppockets')))),
-    // for reload a HIGHER line is better, so it divides the time
-    reloadTime: (b.reloadTime / (g.rolls.reloadTime * (1 + (feat - 1) * 0.5))) * Math.pow(1 - t.quickhandsReload, countTrait(g, 'quickhands')),
-    pellets: b.pellets,
-    spread: b.spread,
-    bulletSpeed: b.bulletSpeed,
-    range: b.range,
-    knockback: b.knockback ?? 0,
-    bulletRadius: b.bulletRadius ?? 4,
-    explodeRadius: b.explode?.radius ?? 0,
-    critBonus: (b.critBonus ?? 0) + t.luckyCrit * countTrait(g, 'lucky'),
-    pierce: (b.pierce ?? 0) + countTrait(g, 'piercing'),
-    bounces: (b.bounces ?? 0) + countTrait(g, 'ricochet'),
-    vampire: t.vampireHeal * countTrait(g, 'vampire'),
-    chipBonus: t.chipmagnetBonus * countTrait(g, 'chipmagnet'),
-    wearMult: Math.pow(t.sturdyWear, countTrait(g, 'sturdy')),
-    broken,
+  const s: EffectiveStats = {
+    damage: b.damage * RARITIES[g.rarity].statMult * (1 + g.featureLevel * GEAR_TUNING.featureStatBonus),
+    fireRate: b.fireRate, magSize: b.magSize, reloadTime: b.reloadTime,
+    pellets: b.pellets, spread: b.spread, bulletSpeed: b.bulletSpeed, range: b.range,
+    knockback: b.knockback ?? 0, bulletRadius: b.bulletRadius ?? 4, explodeRadius: b.explode?.radius ?? 0,
+    critBonus: b.critBonus ?? 0, critDamage: 0, pierce: b.pierce ?? 0, bounces: b.bounces ?? 0,
+    vampire: 0, chipBonus: 0, wearMult: 1, broken: g.durability <= 0,
+    homing: 0, boomerang: false, bounceDamage: 0, double: 0, every7: 0, lastShot: 0, firstShot: 0, streak: 0, coinOp: 0,
+    refill: 0, reloadHeal: 0, reloadBlast: 0, burn: 0, chill: 0, shock: 0, mark: 0, glitter: 0, chipShot: 0,
+    dashHit: 0, parryBonus: 0, croupier: 0, gamble: 0, luck: 0,
   };
+  for (const p of g.parts) if (p) PARTS[p.id].apply(s, partPower(p.rarity), p.rarity);
+  s.magSize = Math.max(1, Math.round(s.magSize));
+  if (s.broken) s.damage *= GEAR_TUNING.brokenDamageMult;
+  return s;
 }
 
-export function lockCount(g: Gear): number {
-  return g.lockSlots.filter(Boolean).length + g.lockLines.length;
-}
-
-/** Price of one spin: base x rarity x 1.5 for every locked reel or line. */
-export function spinCost(g: Gear): number {
-  return Math.round(GEAR_TUNING.baseSpinCost * RARITIES[g.rarity].spinCostMult * Math.pow(GEAR_TUNING.lockCostMult, lockCount(g)));
-}
-
-export function featureChance(g: Gear): number {
-  return GEAR_TUNING.featureChance * Math.pow(GEAR_TUNING.featureDecay, g.featureLevel);
-}
-
-/** Lock or unlock one trait reel or stat line. */
-export function toggleLock(g: Gear, what: 'slot' | 'line', index: number): void {
-  if (what === 'slot') {
-    if (index >= 0 && index < g.slots.length) g.lockSlots[index] = !g.lockSlots[index];
-  } else {
-    const s = STAT_LINES[index];
-    if (!s) return;
-    if (g.lockLines.includes(s)) g.lockLines = g.lockLines.filter((x) => x !== s); else g.lockLines.push(s);
-  }
-}
-
-// D25 / D26 — work out what a spin of the gear slot machine lands on.
-export function rollSpin(g: Gear, rng: Rng, forceFeature = false): SpinResult {
-  const gt = GEAR_TUNING;
-  // locked reels and lines keep what they have
-  const slots: (string | null)[] = g.slots.map((cur, i) => (g.lockSlots[i] ? cur : rng.chance(gt.blankReelChance) ? null : rng.pick(TRAIT_IDS)));
-  const rolls = {} as Record<StatLine, number>;
-  for (const s of STAT_LINES) rolls[s] = g.lockLines.includes(s) ? g.rolls[s] : rollLine(rng);
-  const feature = forceFeature || rng.chance(featureChance(g));
-  let newRarity = g.rarity;
-  if (feature) {
-    // a feature never makes a line worse
-    for (const s of STAT_LINES) rolls[s] = Math.max(rolls[s], g.rolls[s]);
-    for (let i = 0; i < slots.length; i++) if (slots[i] === null) slots[i] = g.slots[i] ?? rng.pick(TRAIT_IDS);
-    if (slots.length < gt.maxSlots) slots.push(rng.pick(TRAIT_IDS));
-    if (g.rarity < RARITY_DARK_MATTER) newRarity = g.rarity + 1;
-    else if (g.rarity === RARITY_DARK_MATTER && rng.chance(gt.chippyUpgradeChance)) newRarity = RARITY_CHIPPY;
-  }
-  return { slots, rolls, feature, newRarity };
-}
-
-export function applySpin(g: Gear, r: SpinResult): void {
-  g.slots = r.slots.slice();
-  g.rolls = { ...r.rolls };
-  while (g.lockSlots.length < g.slots.length) g.lockSlots.push(false);
-  if (r.feature) {
-    g.featureLevel += 1;
-    g.rarity = r.newRarity;
-    g.durability = GEAR_TUNING.maxDurability;
-  }
+/** A rough single number for how strong a gun is, for the "is this better?" arrow. */
+export function gunPower(g: Gear): number {
+  const s = effectiveStats(g), b = WEAPON_BASES[g.baseId];
+  const shots = s.magSize, per = s.damage * s.pellets * (b.burst?.count ?? 1) * (1 + (PLAYER.baseCritChance + s.critBonus) * (PLAYER.critMult - 1 + s.critDamage)) * (b.rehit ? 3 : 1) * (s.explodeRadius ? 1.25 : 1);
+  const cycle = (shots / (b.burst?.count ?? 1)) * (1 / s.fireRate + (b.charge?.time ?? 0)) + s.reloadTime;
+  const extra = 1 + s.double + (s.every7 ? (s.every7 - 1) / 7 : 0) + (s.lastShot ? (s.lastShot - 1) / shots : 0) + (s.firstShot ? (s.firstShot - 1) / shots : 0) + s.burn + s.shock * 0.7 + s.mark * 0.6 + s.streak * 5 + s.coinOp + s.croupier + (s.gamble ? (0.6 + s.gamble) / 2 - 1 : 0) + s.bounceDamage * 0.3;
+  return ((shots / (b.burst?.count ?? 1)) * per * extra) / cycle;
 }
