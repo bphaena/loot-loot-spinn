@@ -135,5 +135,11 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | 6 | Harder challenge rooms and bosses | done: rebuilt with real rules; bosses have more health, hit more often and cannot be melted |
 | - | Side effect | runs got longer: 36-50 min for strong play in bot runs, against the 20-30 asked for a perfect run |
 
+## After going back to the street version (2027-01-01)
+
+| # | Asked for | Status |
+|---|---|---|
+| 1 | "A new boss move/gimmick in some spots" | done: one new move each for the Groom, Deep Tissue, the Speed Dealer, the Pit Boss and Big Casino. Whether they are fun needs the owner's read |
+
 ## The brief's original milestones 2–9
 Milestone 2 is now Update A (its two bosses are already done). The rest are not started; see section 4 of `GAME_BRIEF.md` and the "Later" list in `docs/ROADMAP.md`.

@@ -235,7 +235,7 @@ export interface Zone {
   tick: number; // damage per second while standing in the lingering hazard
   effect: '' | 'slow' | 'weak';
   effectTime: number;
-  look: 'blast' | 'puddle' | 'cloud' | 'fire' | 'stone' | 'claw' | 'steam' | 'bomb' | 'hat';
+  look: 'blast' | 'puddle' | 'cloud' | 'fire' | 'stone' | 'claw' | 'steam' | 'bomb' | 'hat' | 'safe' | 'ball';
   hitsEnemies?: boolean; // hurts everybody, not just players
   w?: number; h?: number; // set = a rectangle this big around (x, y) instead of a circle
   burst?: { kind: Projectile['kind']; n: number; speed: number; damage: number }; // shots that fly out when it goes off
@@ -430,6 +430,7 @@ export type SimEvent =
   | { type: 'zone'; x: number; y: number; look: string }
   | { type: 'drain'; x: number; y: number; amount: number }
   | { type: 'bossRoomCleared' }
+  | { type: 'sauna' }
   | { type: 'bossRoomEntered'; boss: string };
 
 export type Action =

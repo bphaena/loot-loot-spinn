@@ -100,6 +100,10 @@ export class Bot {
         const pool = this.pool(w);
         if (pool) { const bx = pool.x - boss.x, by = pool.y - boss.y, bl = Math.hypot(bx, by) || 1, gx = pool.x + (bx / bl) * 150, gy = pool.y + (by / bl) * 150; if (d({ x: gx, y: gy }) > 40) { mx = gx - p.x; my = gy - p.y; } }
       }
+      // circles that are good to stand in, the sauna, and the safe (stay close to him, then get out from under it)
+      if (knows && (boss.state === 'bouquet' || (boss.state === 'ante' && s > 0.5)) && d({ x: boss.homeX, y: boss.homeY }) > 24) { const v = this.follow(w, boss.homeX, boss.homeY, 'mark' + Math.floor(boss.homeX)); mx = v.x; my = v.y; }
+      if (knows && boss.state === 'sauna') { const pool = this.pool(w); if (pool) { if (d(pool) < 12) mx = my = 0; else { const v = this.follow(w, pool.x, pool.y, 'cold' + pool.x + ',' + pool.y); mx = v.x; my = v.y; } } }
+      if (knows && boss.state === 'safe' && d(boss) > 75) { mx = boss.x - p.x; my = boss.y - p.y; }
       if (boss.type === 'pitboss' && boss.state === 'counter' && rng.next() < 0.5 + s / 2) cmd.fire = false;
       if (boss.type === 'vanisho' && boss.state === 'guess') { if (s < 0.3 && boss.seed > 0.4) { const o = w.enemies.find((e) => e.type === 'decoy'); if (o) tgt = o; } else tgt = boss; }
     }
