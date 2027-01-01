@@ -169,15 +169,15 @@ Every boss has a trick, and shooting alone is slow. The boss bar always says wha
 
 | Boss | The trick | Attacks to learn |
 |---|---|---|
-| The Groom | His bachelors take hits for him. Thin out the party | A marching wall of toasts with one gap; rides a champagne bottle off the walls |
+| The Groom | His bachelors take hits for him. Thin out the party | A marching wall of toasts with one gap; rides a champagne bottle off the walls. **The bouquet**: stand in the gold circle when it lands and he is stunned for 1.6 seconds; miss it and it bursts into petals |
 | Clawdia (claw machine) | Armoured. Throw a chip at her to open the hatch | A claw that hunts you, falling prize capsules, TILT |
-| Deep Tissue (masseur) | Steam protects him. Bait his charge through a cold pool | Strips of hot towels across the floor |
+| Deep Tissue (masseur) | Steam protects him. Bait his charge through a cold pool | Strips of hot towels across the floor. **Sauna**: the whole room cooks and only the cold pools are safe, then he charges you in your pool (which is just where you want him) |
 | Anita Jackpot (drag star) | Armoured outside her spotlight. Stand in it and she comes to take it back | The dance floor lights up square by square, on the beat |
-| The Speed Dealer | Takes your chips every second. He crashes after a big shuffle | Deals walls of cards you slip through; rolls curtains of dice |
+| The Speed Dealer | Takes your chips every second. He crashes after a big shuffle | Deals walls of cards you slip through; rolls curtains of dice. **Double down**: he puts 40% of what he took from you in a circle for 4.6 seconds. Stand in it for 1.5 seconds in all to get the lot back, while he deals cards at you |
 | Big Pharma | Smash the drip bags that heal and shield him. Hide from lasers behind pillars | TAKE ONE DAILY: the room in columns, only some are safe |
 | The Great Vanisho | After the shuffle only the real one has a shadow | A cage of cards with one gap; swords that hang, then fall on you |
-| The Pit Boss | Bait his charge into a wall. Do not hit him while he glows gold | Ground stomps, dice, chip rain |
-| **Big Casino** | Bodyguards first, then he plays by casino rules | A waterfall of coins, paylines across the floor, a shoe of chips |
+| The Pit Boss | Bait his charge into a wall. Do not hit him while he glows gold | Ground stomps, dice, chip rain. **The safe**: about every 15 seconds its shadow follows you, then stops and it drops. Lead him under it and he is stunned for 1.8 seconds. Below half health he calls two |
+| **Big Casino** | Bodyguards first, then he plays by casino rules | A waterfall of coins, paylines across the floor, a shoe of chips. **The big drop** (last phase): giant plinko balls bounce down the whole room, with a circle wherever one will land |
 | The One-Armed Bandit | Armoured until he pulls his own arm. Unload then to jam him | Payout columns |
 
 ---

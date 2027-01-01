@@ -172,6 +172,12 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - Bigger maps made walking dull, so you move 65% faster when nobody is after you.
 - Run length: twice the space and more spinning pushed a strong run to 36-50 minutes. Space and spinning were asked for later than the 20-30 minutes, so they won. Fewer floors would bring it back; ask the owner.
 
+## New boss moves (2027-01-01)
+- The owner asked for "a new boss move/gimmik in some spots", small, built on what is there. Five bosses got one new move each (the Groom, Deep Tissue, the Speed Dealer, the Pit Boss, Big Casino). The other five are unchanged, and so is how every boss looks.
+- Four of the five can be turned against the boss (catch it, get your money, bait his charge, lead him under it), so a new move is a chance as well as a danger.
+- Bot fights showed the first version made these bosses easier, because a boss standing still is not attacking. They now keep attacking during the move, and the stuns are short. Fights take about as long as before.
+- The sauna timer grows with the walk to the nearest pool, and the plinko balls with the size of the room, so bigger boss rooms do not break them.
+
 ## Going back (2027-01-01)
 - The owner said the version where you start by being thrown out on the street is their favourite, and every version since was worse. The game is back to that build, exactly as it was. The neon art, the bright art and the maze maps are out (they remain in the project history).
 - There were two versions with that opening. The later one is used, because it is the one on the owner's private page and it answers the notes in section 11 of the brief.

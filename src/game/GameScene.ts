@@ -352,8 +352,9 @@ export class GameScene extends Phaser.Scene {
         this.tweens.add({ targets: ring, alpha: 0, scale: ev.r / 22, duration: 260, onComplete: () => ring.destroy() });
         break;
       }
-      case 'zone': snd(ev.look === 'puddle' || ev.look === 'steam' || ev.look === 'cloud' ? 'splash' : ev.look === 'claw' ? 'clang' : ev.look === 'hat' ? 'hat' : 'explosion'); this.burst(ev.x, ev.y, ev.look === 'cloud' ? 0x9aff6a : ev.look === 'puddle' ? 0xff5ad1 : ev.look === 'steam' ? 0xffffff : 0xffd23e, 8, 240); break;
+      case 'zone': snd(ev.look === 'puddle' || ev.look === 'steam' || ev.look === 'cloud' ? 'splash' : ev.look === 'claw' || ev.look === 'safe' ? 'clang' : ev.look === 'ball' ? 'peg' : ev.look === 'hat' ? 'hat' : 'explosion'); this.burst(ev.x, ev.y, ev.look === 'cloud' ? 0x9aff6a : ev.look === 'puddle' ? 0xff5ad1 : ev.look === 'steam' ? 0xffffff : 0xffd23e, 8, 240); break;
       case 'drain': this.float(ev.x, ev.y - 60, `-${ev.amount} chips`, '#ff5a5a', 16, 800); break;
+      case 'sauna': cam.flash(260, 255, 170, 110); break;
       case 'bossRoomEntered': {
         const l = BOSS_LINES[ev.boss];
         snd('bossRoom'); cam.shake(300, 0.0034); this.talk.clear();

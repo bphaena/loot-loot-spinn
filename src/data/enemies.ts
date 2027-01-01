@@ -194,6 +194,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       rallyCooldown: 8, rallyTime: 4, guests: 3,
       toastWindup: 0.6, toastRows: 6, toastGap: 190, toastDelay: 0.85, toastBeat: 0.26, toastDamage: 14, // a wall of glasses with one gap
       rocketWindup: 0.9, rocketSpeed: 560, rocketBounces: 4, rocketDamage: 14, puddleEvery: 0.1, puddleRadius: 30, puddleTime: 4, puddleTick: 4, dizzy: 2.4, // rides the bottle off the walls
+      bouquetEvery: 5, bouquetWindup: 0.6, bouquetMin: 150, bouquetMax: 300, bouquetTime: 2.1, bouquetRadius: 62, bouquetStun: 1.6, petals: 14, petalSpeed: 190, petalDamage: 10, // catch it
     },
   },
   // D28 — Speed Dealer. Super fast. The longer you are in his room, the more chips you lose.
@@ -204,6 +205,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       fanCount: 7, fanArc: 0.9, cardSpeed: 330, cardDamage: 10,
       slashRange: 150, slashWindup: 0.3, slashSpeed: 900, slashTime: 0.28, slashDamage: 16,
       dealAfter: 5, dealWindup: 0.7, dealSpeed: 1150, dealPasses: 3, dealEvery: 44, dealGap: 185, dealCard: 330, dealDamage: 9, crash: 2.4, // THE DEAL
+      anteEvery: 10, anteMin: 40, anteWindup: 0.45, anteShare: 0.4, anteRadius: 78, antePay: 1.5, anteTime: 4.6, anteBeat: 0.85, anteStun: 0.9, // your money in a circle: stand in it antePay seconds to get it all
       drainStart: 5, drainGrowth: 0.6, drainMax: 90, // chips per second: start + growth x seconds in the fight
       potReturn: 0.5, // share of the drained chips he drops when beaten
     },
@@ -232,6 +234,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       chargeWindup: 0.6, chargeSpeed: 520, chargeTime: 0.75, chargeDamage: 22, wallDaze: 1.3,
       rainWindup: 0.5, rainCount: 7, rainDelay: 0.95, rainRadius: 66, rainDamage: 16, rainSpread: 190,
       crapsWindup: 0.55, crapsRows: 2, crapsGap: 0.75, crapsSpeed: 290, crapsHole: 150,
+      safeEvery: 15, safeDice: 0.75, safeWindup: 0.5, safeTime: 2.4, safeSpeed: 250, safeDelay: 0.7, safeRadius: 92, safeDamage: 22, safeStun: 1.8, // bring him under it
       counterTime: 1.2, counterCooldown: 4.5, counterSightRange: 620, randomCounterEvery: 9,
       reflectDamage: 14, reflectChargedDamage: 32, reflectSpeed: 640,
     },
@@ -256,6 +259,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       stoneWindup: 0.5, stones: 5, stoneDelay: 0.95, stoneRadius: 58, stoneDamage: 14, stoneTime: 4, stoneTick: 6,
       slamWindup: 0.65, slamSpeed: 330, slamReach: 480, slamDamage: 15,
       towelWindup: 0.4, towelBeats: 4, towelGap: 0.8, towelThick: 88, towelSpace: 215, towelDelay: 0.95, towelDamage: 12, // stripes, down then across
+      saunaEvery: 6, saunaWindup: 0.5, saunaTime: 2.6, saunaDamage: 24, // only the cold pools are safe
     },
   },
   // Headliner. Dazzling (armoured) unless she is standing in the spotlight. She cannot bear anyone else in it.
@@ -295,6 +299,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       bombs: 9, bombRadius: 62, bombDelay: 1.0, bombDamage: 16, laserTime: 3, laserTurn: 1.1, laserDamage: 20, laserWidth: 24, laserLength: 1100,
       ringDamage: 14, coinSpeed: 280, coinDamage: 11, fallRows: 5, fallGap: 0.75, fallHole: 145, lineBeats: 5, lineGap: 0.75, lineDelay: 0.9,
       dealRows: 2, dealGap: 0.9, dealSpeed: 270, dealHole: 160,
+      plinkoWaves: 2, plinkoGap: 1.6, plinkoSpace: 300, plinkoRow: 118, plinkoStep: 72, plinkoBeat: 0.22, plinkoDelay: 0.9, plinkoRadius: 50, plinkoDamage: 15, // THE BIG DROP
     },
   },
   // SUPER BOSS. Only shows up if you pull the wrong lever.

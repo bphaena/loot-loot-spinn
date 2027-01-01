@@ -18,6 +18,7 @@ import { type Enemy, type Player, type Prop, type World, type Zone } from '../si
 import { type Lamp, paintFloor } from './floorPaint';
 import { GLOWS, paletteOf } from './sets';
 import { Lighting } from './lighting';
+import { bossMarks } from './bossView';
 import { gunKey, gunTint } from './overlays';
 import { css, Ui } from './ui';
 
@@ -26,7 +27,7 @@ const W = 1280, H = 720, A = TILE / S;
 type Img = Phaser.GameObjects.Image;
 interface View { spr: Img; shadow?: Img; glow?: Img; gun?: Img; aura?: Img }
 const ADD = Phaser.BlendModes.ADD;
-const INK: Record<string, number> = { blast: 0xff3b3b, puddle: 0xff5ad1, cloud: 0x9aff6a, fire: 0xff7a2e, stone: 0xff7a2e, claw: 0xff3b3b, steam: 0xc8f0ff, bomb: 0xffd23e, hat: 0xc08cff };
+const INK: Record<string, number> = { blast: 0xff3b3b, puddle: 0xff5ad1, cloud: 0x9aff6a, fire: 0xff7a2e, stone: 0xff7a2e, claw: 0xff3b3b, steam: 0xc8f0ff, bomb: 0xffd23e, hat: 0xc08cff, safe: 0xff3b3b, ball: 0xff7a2e };
 const GLOWING: Record<string, number> = { reflect: 0xffd23e, curse: 0xb04dff, rail: 0x2ee6d6, shell: 0x35d455, seven: 0xff3b3b, note: 0xff5ad1, sound: 0xff5ad1, glitter: 0xffb0f0, dove: 0xffffff };
 /** Pictures that point the way they fly. The rest tumble. */
 const POINTS = new Set(['bullet', 'rail', 'pill', 'shell', 'knife', 'spray', 'sound', 'dove', 'feather', 'zap', 'towel']);
@@ -358,6 +359,7 @@ export class WorldView {
         if (z.look === 'claw') { const y = z.y - 30 - z.delay * 380; u.g.lineStyle(6, 0x8a8a9a, 1).lineBetween(z.x, y - 700, z.x, y); u.g.lineStyle(9, 0xffd23e, 1).lineBetween(z.x, y, z.x - 34, y + 22).lineBetween(z.x, y, z.x + 34, y + 22).lineBetween(z.x - 34, y + 22, z.x - 16, y + 44).lineBetween(z.x + 34, y + 22, z.x + 16, y + 44); }
         if (z.burst) u.image(z.x, z.y - 10 - z.delay * 420, `proj_${z.burst.kind}`, 6 - z.delay, 0xffffff, time / 90);
         else if (z.look === 'bomb') u.image(z.x, z.y - 8, 'icon_bomb', 2.4 + Math.sin(time / 40) * 0.3);
+        if (z.look === 'ball' && z.delay < 0.3) u.image(z.x, z.y - 10 - Math.sin((z.delay / 0.3) * 2.2) * 46, 'proj_ball', 5, 0xffe88a, time / 90);
         if (z.look === 'hat') u.image(z.x, z.y, 'prop_hat', 2);
         if (z.look === 'stone') u.image(z.x, z.y - z.delay * 300, 'icon_bomb', 2.4, 0x7a5a4a);
       } else {
@@ -366,6 +368,7 @@ export class WorldView {
         if (z.look === 'fire' || z.look === 'stone') for (let i = 0; i < 4; i++) u.image(z.x + Math.cos(i * 1.6 + z.id) * z.r * 0.5, z.y + Math.sin(i * 1.6 + z.id) * z.r * 0.4 - ((time / 9 + i * 13) % 22), 'icon_flame', 1.4).setAlpha(0.8);
       }
     }
+    bossMarks(time, w, g, u);
     // roulette floor
     const r = f.roulette;
     if (r) {
