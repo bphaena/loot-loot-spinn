@@ -7,7 +7,7 @@
 
 import { CHIP_DENOMS } from '../data/balance';
 import { WEAPON_BASES } from '../data/weapons';
-import { CABINETS, FACES, finPic, FLOORS, PROPS, prizeCrate, shieldPic, SHOTS, WALLS } from './places';
+import { CABINETS, FACES, finPic, FLOORS, LIVE_PICS, PROPS, prizeCrate, shieldPic, SHOTS, WALLS } from './places';
 import { SPRITES } from './cast';
 import { icon, ICON_NAMES } from './icons';
 import * as D from './draw';
@@ -110,6 +110,7 @@ function build(): Record<string, ImageAsset> {
   for (const [id, draw] of Object.entries(WALLS)) m[`tile_${id}_wall`] = gen(16, 16, draw);
   for (const [id, draw] of Object.entries(FACES)) m[`tile_${id}_wallface`] = gen(16, 16, draw);
   for (const [id, draw] of Object.entries(CABINETS)) m[`mach_${id}`] = gen(28, 42, draw);
+  for (const [id, q] of Object.entries(LIVE_PICS)) m[`live_${id}`] = gen(q.w, q.h, q.draw);
   for (const [id, q] of Object.entries(PROPS)) m[`prop_${id}`] = gen(q.w, q.h, q.draw);
   for (const [id, [w, h, draw]] of Object.entries(SHOTS)) m[`proj_${id}`] = gen(w, h, draw);
   for (const id of ICON_NAMES) m[`icon_${id}`] = gen(16, 16, icon(id));

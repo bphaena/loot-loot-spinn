@@ -4,11 +4,12 @@
 
 import { econ, price } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { BELLS, BONUS, BUFFET, DOUBLE, GUNSMITH, MACHINES, PLINKO, POTS, SEVENS, TURBO, VAULT, WHEEL, type PotId } from '../data/machines';
+import { BELLS, BONUS, BUFFET, DOUBLE, GETAWAY, GUNSMITH, MACHINES, PLINKO, POTS, RATS, SEVENS, TURBO, VAULT, WHEEL, type PotId } from '../data/machines';
 import { CORE_PARTS, GEAR_TUNING, PARTS } from '../data/weapons';
 import { charmStats, charmTier, gunStats, refreshPlayer } from './charms';
 import { blocked, bossPick, charmPick, dist, healPlayer, hint, newId, rngOf, say } from './core';
 import { spawnEnemy } from './ai';
+import { dig, liveSkip, newDive, newDrive, newRace, stepRace, throwCheese } from './liveGames';
 import { refreshGear, rollGear, rollPart, rollTier } from './gear';
 import { inBossRoom, isSafeTile, sideRoomAt, tileAtWorld } from './map';
 import type { Rng } from './rng';
@@ -57,7 +58,7 @@ function pay(w: World, p: Player, m: Machine, cost: number): boolean {
   if (m.free > 0) { m.free--; m.paid = 0; if (m.hot > 0) { m.hot--; m.golden = true; } return true; }
   if (rngOf(w).chance(charmStats(p).free)) { m.paid = 0; w.events.push({ type: 'text', x: p.x, y: p.y - 60, text: 'ON THE HOUSE!', color: 0x9aff6a }); return true; }
   if (p.chips < cost) { w.events.push({ type: 'sound', name: 'deny' }); return false; }
-  p.chips -= cost; m.paid = cost; m.paidSpins++; m.heat++;
+  p.chips -= cost; m.paid = cost; m.paidSpins++; m.heat++; m.put += cost;
   feedPots(w, m, cost);
   return true;
 }
@@ -82,11 +83,17 @@ export function machineAction(w: World, p: Player, prop: Prop, op: string, n = 0
   const m = prop.machine!;
   const rng = rngOf(w);
   const deny = () => w.events.push({ type: 'sound', name: 'deny' });
+  if (m.phase === 'spin' && (m.show?.kind === 'dumpster' || m.show?.kind === 'getaway' || m.show?.kind === 'rats')) {
+    // the live games listen while they run. F means: take the money
+    if (op === 'dig') dig(w, m, n); else if (op === 'cheese') throwCheese(w, m); else if (op === 'skip') liveSkip(w, m, rng);
+    return;
+  }
   if (op === 'skip') { if (m.phase === 'spin') m.busy = Math.min(m.busy, 0.01); return; }
   if (m.phase === 'spin') return;
   if (op === 'bet') { m.bet = Math.max(0, Math.min(MACHINES[m.kind].bets.length - 1, m.bet + n)); m.canHold = false; w.events.push({ type: 'sound', name: 'lock' }); return; }
   if (op === 'wager') { m.wager = (['chips', 'blood', 'gun'] as const)[n]; w.events.push({ type: 'sound', name: 'lock' }); return; }
   if (op === 'risk') { m.risk = Math.max(0, Math.min(2, n)); w.events.push({ type: 'sound', name: 'lock' }); return; }
+  if (op === 'sel' && m.kind === 'rats') { if (RATS.field[n]) { m.sel = n; w.events.push({ type: 'sound', name: 'lock' }); } return; }
   if (op === 'sel') { if (p.weapon.parts[n]) { m.sel = n; w.events.push({ type: 'sound', name: 'lock' }); } return; }
   if (op === 'lock') {
     if (m.phase === 'offer' || !p.weapon.parts[n]) return;
@@ -214,6 +221,15 @@ function spin(w: World, p: Player, prop: Prop, rng: Rng): void {
       start(w, p, prop, show, 0.8 + show.spins.length * VAULT.spinTime + (show.grand ? 1.5 : 0.4));
       return;
     }
+    // the live games: the round starts here and ends when you say so, or when it goes wrong
+    case 'dumpster': if (pay(w, p, m, cost)) start(w, p, prop, newDive(rng, m.risk, luck, m.golden), 1); return;
+    case 'getaway': {
+      if (!pay(w, p, m, cost)) return;
+      const show = newDrive(rng, luck, m.golden);
+      start(w, p, prop, show, GETAWAY.intro + Math.log(show.crash) / GETAWAY.climb);
+      return;
+    }
+    case 'rats': if (pay(w, p, m, cost)) start(w, p, prop, newRace(m.sel, m.golden), 1); return;
   }
 }
 
@@ -337,6 +353,8 @@ export function stepMachines(w: World, dt: number): void {
   for (const prop of w.floor.props) {
     const m = prop.machine;
     if (!m || m.phase !== 'spin') continue;
+    if (m.show?.kind === 'dumpster' && m.show.hit < 0) continue; // waiting for you to pick a bag
+    if (m.show?.kind === 'rats' && m.show.winner < 0) { stepRace(w, m, m.show, dt, rngOf(w)); continue; }
     m.busy -= dt * (m.fast ? TURBO : 1);
     if (m.busy > 0) continue;
     m.busy = 0; m.phase = 'result';
@@ -367,7 +385,9 @@ function giveGun(w: World, p: Player, title: string, bonus: number): void {
 function finish(w: World, p: Player, m: Machine): void {
   const show = m.show!, E = econ(w.floorIndex), full = MACHINES[m.kind].bets[m.bet] * E;
   // wins are a multiple of what you actually put in, so discounts can never turn a machine into a cash printer
-  const bet = m.paid > 0 ? Math.min(m.paid, full) : full;
+  let bet = m.paid > 0 ? Math.min(m.paid, full) : full;
+  // a golden live round pays on your average bet, so small bets cannot buy a huge free one
+  if (m.golden && (show.kind === 'dumpster' || show.kind === 'getaway' || show.kind === 'rats')) { bet = Math.min(full, m.put / BONUS[m.kind].need); m.put = 0; }
   switch (show.kind) {
     case 'double': {
       if (show.won) { win(w, p, m, show.stake); m.stake = show.stake * 2; m.doubled++; m.won = m.stake; m.good = m.doubled >= 3 ? 3 : m.doubled >= 2 ? 2 : 1; m.msg = m.doubled >= DOUBLE.max ? `${m.stake} CHIPS. The dealer has gone home.` : `DOUBLED! ${m.stake} CHIPS`; if (m.doubled >= DOUBLE.max) m.stake = 0; }
@@ -460,6 +480,35 @@ function finish(w: World, p: Player, m: Machine): void {
       if (!good) lost(w, p, m); else m.dry = 0;
       m.good = show.grand || show.pay >= 5 ? 3 : show.pay >= 1.5 || show.charms || show.guns ? 2 : good ? 1 : 0;
       m.msg = show.grand ? 'THE GRAND!!!' : `${Math.round(bet * show.pay)} chips` + (show.charms ? ` + ${show.charms} CHARM${show.charms > 1 ? 'S' : ''}` : '') + (show.guns ? ' + a GUN' : '');
+      break;
+    }
+    case 'dumpster': {
+      if (show.hit >= 0 && show.bags[show.hit] === 'coon') { lost(w, p, m); m.msg = 'RACCOON! It took everything. It has a family.'; break; }
+      win(w, p, m, bet * show.mult); m.dry = 0;
+      if (show.charm) giveCharms(w, p, 'FOUND IN THE TRASH: PICK A CHARM', 0.5 + m.bet * 0.8);
+      m.good = show.mult >= 8 ? 3 : show.mult >= 2.5 || show.charm ? 2 : 1;
+      m.msg = `${m.won} chips` + (show.charm ? ' + a CHARM' : '');
+      break;
+    }
+    case 'getaway': {
+      if (show.crash >= GETAWAY.cap && !show.bail) show.bail = GETAWAY.cap; // you actually made it to Mexico
+      if (!show.bail) { lost(w, p, m); m.msg = show.crash <= 1 ? 'The car would not start.' : `BUSTED at x${show.crash.toFixed(2)}`; break; }
+      win(w, p, m, bet * show.bail); m.dry = 0;
+      const charm = show.bail >= GETAWAY.charmAt, gun = show.bail >= GETAWAY.gunAt;
+      if (charm) giveCharms(w, p, 'THE GETAWAY: PICK A CHARM', 0.8 + m.bet * 0.8);
+      if (gun) giveGun(w, p, 'IN THE TRUNK: PICK A GUN', 0.8 + m.bet * 0.5);
+      m.good = show.bail >= 8 ? 3 : show.bail >= 2.5 ? 2 : 1;
+      m.msg = `${m.won} chips` + (charm ? ' + a CHARM' : '') + (gun ? ' + a GUN' : '');
+      break;
+    }
+    case 'rats': {
+      const rat = RATS.field[show.winner];
+      if (show.winner !== show.pick) { lost(w, p, m); m.msg = `${rat.name} wins. Yours found a crumb.`; break; }
+      win(w, p, m, bet * rat.pays); m.dry = 0;
+      const charm = show.winner === RATS.charmRat;
+      if (charm) giveCharms(w, p, 'GARY DID IT: PICK A CHARM', 0.8 + m.bet * 0.8);
+      m.good = rat.pays >= 8 ? 3 : rat.pays >= 3 ? 2 : 1;
+      m.msg = `${m.won} chips` + (charm ? ' + a CHARM' : '');
       break;
     }
   }
