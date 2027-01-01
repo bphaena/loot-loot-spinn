@@ -1,6 +1,7 @@
 // Turns the manifest into things Phaser and the speakers can use.
 
 import Phaser from 'phaser';
+import { finish, finishFor } from './finish';
 import { IMAGES, SOUNDS, type SynthNote } from './manifest';
 
 /** Call in a scene's preload(): queues any file-based images. */
@@ -18,8 +19,12 @@ export function createAssets(scene: Phaser.Scene): void {
     const ctx = canvas.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     a.draw(ctx);
-    const tex = scene.textures.addCanvas(key, canvas);
-    if (a.smooth) tex?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    const how = finishFor(key);
+    if (how === 'none' || scene.game.renderer.type !== Phaser.WEBGL) { scene.textures.addCanvas(key, canvas); continue; }
+    const tex = scene.textures.addCanvas(key, finish(canvas, how))!;
+    // the picture is finer now, but everything else in the game still thinks of it as its old size
+    tex.source[0].width = a.w; tex.source[0].height = a.h; tex.get().setSize(a.w, a.h);
+    tex.setFilter(Phaser.Textures.FilterMode.LINEAR); tex.setWrap(Phaser.Textures.WrapMode.CLAMP_TO_EDGE);
   }
 }
 
@@ -50,7 +55,11 @@ export function unlockAudio(): void {
     if (ac.state === 'suspended') void ac.resume();
   } catch { /* no sound available: the game still works */ }
 }
-export function toggleMute(): boolean { muted = !muted; return muted; }
+/** Everything on -> music off -> everything off -> ... Returns 0, 1 or 2. */
+let soundMode = 0;
+export function cycleSound(): number { soundMode = (soundMode + 1) % 3; muted = soundMode === 2; return soundMode; }
+/** For the band (music.ts). */
+export const audio = (): { ac: AudioContext; master: GainNode; noise: AudioBuffer } | null => (ac && master && noiseBuf ? { ac, master, noise: noiseBuf } : null);
 
 export function playSound(scene: Phaser.Scene, key: string): void {
   const a = SOUNDS[key];

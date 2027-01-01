@@ -1,116 +1,116 @@
+// The title screen is the opening of the story: you get thrown out of the casino, into the trash, onto a gun.
+// The long version plays once. After that you are one key press from the front door.
+
 import Phaser from 'phaser';
-import { createAssets, playSound, preloadAssets, unlockAudio } from '../assets/loader';
+import { createAssets, cycleSound, playSound, preloadAssets, unlockAudio } from '../assets/loader';
+import { musicOn, setMusic } from '../assets/music';
 import { CLASSES } from '../data/classes';
-import { INK } from '../assets/paint';
-import { addBackdrop } from './backdrop';
-import { addFeedbackButton, setFeedbackInfo } from './feedback';
+import { GUN_FOUND, INTRO, SPEAKERS, type Line } from '../data/story';
+import { Alley, TRASH } from './alley';
+import { addFeedbackButton, feedbackOpen, setFeedbackInfo } from './feedback';
 import { RES } from './main';
-import { fitCamera, FONT, TITLE_FONT } from './ui';
+import { firstTime, save, store } from './save';
+import { css, fitCamera, FONT, Ui, wrapText } from './ui';
 
-export const CONTROLS = [
-  'WASD move', 'MOUSE aim', 'CLICK shoot', 'R reload', 'SHIFT dash', 'SPACE parry', 'Q switch gun', 'E use', 'RIGHT CLICK throw chip', 'TAB pause + controls',
-];
-
-// the intro: when each word drops, where it lands, and when the characters slide in (seconds)
-const WORD_AT = [0.35, 0.8, 1.25], WORD_Y = [70, 176, 282], MENU_AT = 2.5;
+let lastClass = 'kenny';
 
 export class TitleScene extends Phaser.Scene {
-  private words: Phaser.GameObjects.Text[] = [];
-  private menu!: Phaser.GameObjects.Container; // everything but the name: it slides in once the intro is over
-  private introT = 0; // seconds since the screen opened
-  private landed = 0;
-  private heroes: { im: Phaser.GameObjects.Image; id: string; hot: boolean }[] = [];
+  private ui!: Ui; private alley!: Alley;
+  private lines: Line[] = []; private lineT = 0;
+  private phase: 'story' | 'thrown' | 'ready' | 'leaving' = 'story';
+  private menuT = 0; private gunT = -1; private wasDown = false; private pick = 'kenny';
+
   constructor() { super('Title'); }
   preload() { preloadAssets(this); }
 
   create() {
-    createAssets(this);
-    fitCamera(this, RES);
-    const cx = 640;
-    setFeedbackInfo(() => 'title screen');
-    addFeedbackButton(this, 16, 14);
+    createAssets(this); fitCamera(this, RES);
+    this.alley = new Alley(this); this.ui = new Ui(this, 100, 0);
+    this.pick = lastClass; this.menuT = 0; this.gunT = -1; this.lineT = 0; this.lines = [];
+    setFeedbackInfo(() => 'title screen'); addFeedbackButton(this, 16, 14);
     // the beta link says so, so nobody mistakes it for the main game
     const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
-    if (env.VITE_CHANNEL === 'beta') this.add.text(1264, 14, `BETA  test build\n${env.VITE_BUILT ?? ''}`, { fontFamily: FONT, fontSize: '15px', color: '#ffffff', stroke: INK, strokeThickness: 5, align: 'right' }).setOrigin(1, 0).setDepth(1000);
-    addBackdrop(this, 0x2ab4ff, 0x58c8ff);
-    this.introT = 0; this.landed = 0;
-    // LOOT / LOOT / SPINN, stacked. They drop in one at a time (see update).
-    const colors = ['#ffd21a', '#ff3cb4', '#3dff6a'];
-    this.words = ['LOOT', 'LOOT', 'SPINN'].map((wd, i) => this.add.text(cx, WORD_Y[i], wd, { fontFamily: TITLE_FONT, fontSize: '104px', color: colors[i], stroke: INK, strokeThickness: 22 })
-      .setShadow(0, 9, INK, 0, true, false).setPadding(10, 0, 10, 14).setOrigin(0.5).setDepth(10 + i).setVisible(false));
-    this.menu = this.add.container(0, 400).setDepth(20);
-    const put = <T extends Phaser.GameObjects.GameObject>(o: T): T => { this.menu.add(o); return o; };
-    // a click or a key hurries the intro along
-    const skip = () => { if (this.introT < MENU_AT) this.introT = MENU_AT; };
-    this.input.on('pointerdown', skip); this.input.keyboard?.on('keydown', skip);
-    // pick who to play: click a card, or press 1 / 2 / 3
-    put(this.add.text(cx, 382, 'WHO ARE YOU PLAYING?', { fontFamily: TITLE_FONT, fontSize: '20px', color: '#ffffff', stroke: INK, strokeThickness: 8 }).setOrigin(0.5));
-    const ids = Object.keys(CLASSES).filter((id) => CLASSES[id].playable);
-    const cardW = 372, gap = 18, x0 = cx - (ids.length * cardW + (ids.length - 1) * gap) / 2;
-    const tints = [0xffc21a, 0xff5ac0, 0x3fd85a];
-    this.heroes = [];
-    let started = false;
-    const go = (id: string) => { if (started) return; started = true; unlockAudio(); playSound(this, 'buy'); this.scene.start('Game', { classId: id }); };
-    ids.forEach((id, i) => {
-      const k = CLASSES[id], x = x0 + i * (cardW + gap), y = 408, col = tints[i % tints.length];
-      const frame = put(this.add.graphics()), hero = { im: put(this.add.image(x + 58, y + 122, `char_${id}_0`).setOrigin(0.5, 1).setScale(2)), id, hot: false };
-      const paint = (hot: boolean) => {
-        hero.hot = hot; frame.clear();
-        const up = hot ? 5 : 2;
-        frame.fillStyle(0x1e0a5a, 1).fillRoundedRect(x - up - 3, y - up - 3, cardW + up * 2 + 6, 196 + up * 2 + 11, 22);
-        frame.fillStyle(0xffffff, 1).fillRoundedRect(x - up, y - up, cardW + up * 2, 196 + up * 2, 19);
-        frame.fillStyle(col, 1).fillRoundedRect(x + 4, y + 4, cardW - 8, 188, 14);
-        frame.fillStyle(0xffffff, hot ? 0.95 : 0.75).fillRoundedRect(x + 12, y + 12, 94, 114, 10);
-        frame.fillStyle(0x1e0a5a, 0.25).fillEllipse(x + 58, y + 119, 58, 12);
-      };
-      paint(false);
-      this.heroes.push(hero);
-      const box = put(this.add.zone(x, y, cardW, 196).setOrigin(0).setInteractive({ useHandCursor: true }));
-      box.on('pointerover', () => paint(true));
-      box.on('pointerout', () => paint(false));
-      box.on('pointerdown', () => go(id));
-      put(this.add.text(x + 120, y + 10, k.name.toUpperCase(), { fontFamily: TITLE_FONT, fontSize: '28px', color: '#ffffff', stroke: INK, strokeThickness: 7 }));
-      put(this.add.text(x + cardW - 16, y + 14, `${i + 1}`, { fontFamily: TITLE_FONT, fontSize: '22px', color: INK }).setOrigin(1, 0).setAlpha(0.8));
-      put(this.add.text(x + 120, y + 44, k.className, { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: INK }));
-      put(this.add.text(x + 120, y + 68, k.blurb, { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: INK, wordWrap: { width: cardW - 134 } }));
-      put(this.add.text(x + 16, y + 131, k.how.join(' '), { fontFamily: FONT, fontSize: '12.5px', fontStyle: 'bold', color: INK, lineSpacing: 1, wordWrap: { width: cardW - 30 } }));
-      this.input.keyboard?.on(`keydown-${['ONE', 'TWO', 'THREE'][i]}`, () => go(id));
-    });
-    put(this.add.graphics()).fillStyle(0xffffff, 0.92).fillRoundedRect(cx - 586, 622, 1172, 36, 12);
-    put(this.add.text(cx, 640, CONTROLS.join('     '), { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: INK, align: 'center', wordWrap: { width: 1240 } }).setOrigin(0.5));
-    const start = put(this.add.text(cx, 688, 'CLICK a character, or press 1 / 2 / 3', { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#ffffff', stroke: INK, strokeThickness: 7 }).setOrigin(0.5));
-    this.tweens.add({ targets: start, alpha: 0.3, duration: 500, yoyo: true, repeat: -1 });
-    this.input.keyboard?.once('keydown-ENTER', () => go(ids[0]));
+    if (env.VITE_CHANNEL) this.add.text(1264, 14, `${env.VITE_CHANNEL === 'beta' ? 'BETA  test build' : env.VITE_CHANNEL}\n${env.VITE_BUILT ?? ''}`, { fontFamily: FONT, fontSize: '15px', color: '#ff5ad1', align: 'right' }).setOrigin(1, 0).setDepth(1000);
+    this.input.keyboard!.addCapture('SPACE');
+    const on = (keys: string, fn: () => void) => { for (const k of keys.split(',')) this.input.keyboard!.on(`keydown-${k}`, (ev: KeyboardEvent) => { if (!ev.repeat) { unlockAudio(); fn(); } }); };
+    on('SPACE,ENTER', () => (this.phase === 'ready' ? this.go() : this.skip()));
+    on('ESC', () => this.skip());
+    on('A,LEFT', () => this.choose(-1)); on('D,RIGHT', () => this.choose(1));
+    ['kenny', 'slick', 'jimmy'].forEach((id, i) => on(['ONE', 'TWO', 'THREE'][i], () => { if (this.phase === 'ready') this.select(id); else this.skip(); }));
+    on('M', () => musicOn(cycleSound() === 0));
+    if (save.intro) this.toss(true); else { this.phase = 'story'; this.lines = INTRO[this.pick].slice(); this.alley.hero.setVisible(false); }
   }
 
-  update(time: number, deltaMs: number) {
-    // the intro runs on its own clock, and a slow first frame cannot swallow it
-    const t = (this.introT += Math.min(120, deltaMs) / 1000);
-    this.words.forEach((word, i) => {
-      const k = (t - WORD_AT[i]) / 0.24;
-      if (k < 0) return;
-      word.setVisible(true);
-      if (k < 1) { word.setY(WORD_Y[i] - (1 - k * k) * 420).setScale(1.5 - 0.5 * k); return; }
-      if (this.landed === i) { this.landed++; this.land(i); }
-      const since = t - WORD_AT[i] - 0.24, squash = Math.exp(-since * 7) * Math.cos(since * 26) * 0.32;
-      const pulse = 1 + Math.max(0, Math.sin(t * 4.2 - i * 0.9)) * 0.05 * Math.min(1, since);
-      // SPINN does what it says
-      const spin = i === 2 ? Phaser.Math.Clamp((since - 0.15) / 0.6, 0, 1) : 0;
-      word.setY(WORD_Y[i] + squash * 30).setScale((1 + squash) * pulse, (1 - squash) * pulse).setAngle(360 * (1 - Math.pow(1 - spin, 3)));
-    });
-    const m = Phaser.Math.Clamp((t - MENU_AT) / 0.45, 0, 1), back = 1 + 2.2 * Math.pow(m - 1, 3) + 1.2 * Math.pow(m - 1, 2);
-    this.menu.setY(400 * (1 - back));
-    // everyone breathes; the one you point at walks on the spot
-    this.heroes.forEach((h, i) => h.im.setTexture(`char_${h.id}_${h.hot ? 1 + (Math.floor(time / 110) % 4) : 0}`).setScale(2, 2 * (1 + Math.sin(time / 280 + i) * 0.012)));
+  private ids = Object.keys(CLASSES).filter((id) => CLASSES[id].playable);
+  private choose(d: number): void { if (this.phase === 'ready') this.select(this.ids[(this.ids.indexOf(this.pick) + d + this.ids.length) % this.ids.length]); }
+  private select(id: string): void {
+    if (id === this.pick) return;
+    this.pick = lastClass = id; this.lines = firstTime(`intro-${id}`) ? INTRO[id].slice() : []; this.lineT = 0;
+    this.toss(true);
+  }
+  private skip(): void {
+    if (this.phase === 'story') { this.lines = []; this.toss(false); } else if (this.lines.length) { this.lines.shift(); this.lineT = 0; }
+  }
+  private toss(fast: boolean): void {
+    this.phase = 'thrown'; this.gunT = -1;
+    if (!save.intro) { save.intro = true; firstTime(`intro-${this.pick}`); store(); }
+    this.alley.throwOut(`char_${this.pick}_0`, () => { this.phase = 'ready'; this.gunT = 0; playSound(this, 'pickup'); }, fast);
+  }
+  private go(): void {
+    if (this.phase !== 'ready') return;
+    this.phase = 'leaving'; lastClass = this.pick; playSound(this, 'equip');
+    this.alley.storm(`char_${this.pick}`, () => this.scene.start('Game', { classId: this.pick }));
   }
 
-  /** A word hits the ground: chips fly out from under it. */
-  private land(i: number) {
-    for (let k = 0; k < 14; k++) {
-      const side = k % 2 ? 1 : -1, im = this.add.image(640 + side * (120 + Math.random() * 80), WORD_Y[i] + 30, `chip_${(k + i) % 6}`).setScale(2).setDepth(9);
-      const ms = 500 + Math.random() * 350;
-      this.tweens.add({ targets: im, x: im.x + side * (90 + Math.random() * 300), angle: side * 500, duration: ms });
-      this.tweens.add({ targets: im, y: im.y - 40 - Math.random() * 130, duration: ms * 0.4, ease: 'Quad.out', onComplete: () => this.tweens.add({ targets: im, y: im.y + 260, alpha: 0, duration: ms * 0.6, ease: 'Quad.in', onComplete: () => im.destroy() }) });
+  update(time: number, ms: number) {
+    const dt = Math.min(0.1, ms / 1000), u = this.ui, ptr = this.input.activePointer, down = ptr.leftButtonDown();
+    setMusic('alley');
+    u.mx = ptr.x / RES; u.my = ptr.y / RES; u.click = down && !this.wasDown && !feedbackOpen(); this.wasDown = down;
+    if (u.click) unlockAudio();
+    this.alley.update(time, dt);
+    u.begin();
+    if (this.phase === 'story') u.rect(0, 0, 1280, 720, 0x05030a, Math.min(0.72, 0.4 + this.lines.length * 0.1));
+    this.menuT += this.phase === 'story' ? 0 : dt;
+    // story lines
+    const l = this.lines[0];
+    if (l) {
+      this.lineT += dt;
+      const typed = Math.floor(this.lineT * 42), who = SPEAKERS[l.who], text = wrapText(l.text, 52), full = this.phase === 'story', y = full ? 300 : 392, x = full ? 250 : 480;
+      if (typed < l.text.length && typed % 3 === 0) playSound(this, 'talk');
+      u.rect(x, y, 780, 116, 0x0a0610, 0.94); u.frame(x, y, 780, 116, parseInt(who.color.slice(1), 16), 4);
+      u.image(x + 66, y + 58, `char_${l.who}_${typed < l.text.length ? Math.floor(time / 110) % 2 : 0}`, 3.8); u.text(x + 130, y + 14, who.name, 18, who.color); u.text(x + 130, y + 42, text.join('\n').slice(0, typed), 19, '#ffffff');
+      if (full) u.text(640, 690, 'SPACE or click to skip', 14, '#c8b8e0', 0.5, 0.5);
+      if (this.lineT > l.text.length / 42 + 1.5 + l.text.length * 0.012) { this.lines.shift(); this.lineT = 0; if (full && !this.lines.length) this.toss(false); }
+      if (full && u.click) { this.skip(); }
     }
+    // the gun in the trash
+    if (this.gunT >= 0 && this.phase !== 'leaving') {
+      this.gunT += dt;
+      const k = Math.min(1, this.gunT * 1.6), gy = TRASH.y - 70 - k * 90 + Math.sin(time / 300) * 5;
+      u.glow(TRASH.x + 80, gy, 100 * k, 0xffe8a0, 0.8); u.image(TRASH.x + 80, gy, 'gun_pistol', 6 * k, 0xc8c8d0, Math.sin(time / 500) * 0.08);
+      if (this.gunT < 4.5) u.text(TRASH.x + 80, gy - 48, GUN_FOUND, 15, '#ffffff', 0.5, 0.5, Math.min(1, (4.5 - this.gunT) * 2));
+    }
+    if (this.phase !== 'story') this.menu(u, time);
+    u.end();
+  }
+
+  private menu(u: Ui, time: number): void {
+    const k = Math.min(1, this.menuT * 3), out = this.phase === 'leaving';
+    [['LOOT', '#ffd23e'], ['LOOT', '#ff5ad1'], ['SPINN', '#2ee6d6']].forEach(([s, c], i) => u.loud(168 + i * 236 + (i === 2 ? 26 : 0), 116 - (1 - k) * 180, s, 112, c).setRotation(-0.03 + Math.sin(time / 700 + i) * 0.015).setScale(1 + Math.sin(time / 350 + i) * 0.015));
+    u.text(56, 192, 'They took your ten million and threw you out with the trash. Go back in. Climb. Get BIG CASINO.', 15, '#ffffff', 0, 0.5, k);
+    if (out) return;
+    const y = 604;
+    this.ids.forEach((id, i) => {
+      const c = CLASSES[id], x = 24 + i * 282, on = id === this.pick, hot = u.over(x, y, 272, 104), col = [0xff8a5a, 0x8ab4ff, 0x9aff6a][i];
+      u.rect(x, y, 272, 104, on ? 0x2a1a40 : hot ? 0x221634 : 0x100a1a, 0.94); u.frame(x, y, 272, 104, on ? 0xffd23e : col, on ? 5 : 2, on ? 1 : 0.6);
+      u.image(x + 40, y + 54, `char_${id}_${on ? 1 + (Math.floor(time / 160) % 2) : 0}`, 3); u.text(x + 78, y + 10, `[${i + 1}] ${c.name}`, 18, '#ffffff'); u.text(x + 78, y + 32, `${c.className}${save.best[id] ? `   best: floor ${save.best[id]}` : ''}`, 12, css(col)); u.wrap(x + 78, y + 50, 190, c.blurb, 12, '#e0d8f0');
+      if (hot && u.click && this.phase === 'ready') this.select(id);
+    });
+    const c = CLASSES[this.pick];
+    u.rect(876, y - 92, 380, 84, 0x100a1a, 0.88); u.wrap(888, y - 84, 360, c.how.join(' '), 13, '#ffffff');
+    const hot = u.over(876, y, 380, 104), p = 0.5 + Math.sin(time / 200) * 0.5;
+    u.g.fillStyle(0xffd23e, 0.2 + p * 0.3).fillRoundedRect(870, y - 6, 392, 116, 16); u.g.fillStyle(hot ? 0xff5a4a : 0xe02838, 1).fillRoundedRect(876, y, 380, 104, 12); u.g.fillStyle(0xffffff, 0.2).fillRoundedRect(884, y + 6, 364, 24, 8);
+    u.loud(1066, y + 44, save.runs ? 'GO BACK IN' : 'PRESS START', 46, '#ffffff'); u.text(1066, y + 82, 'SPACE   (A / D: who are you?)', 13, '#ffe8c0', 0.5, 0.5);
+    if (hot && u.click) this.go();
   }
 }

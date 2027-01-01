@@ -1,19 +1,26 @@
 // The game simulation: create a run, then call step() 60 times a second with each player's input.
 // Nothing in here touches the screen, the keyboard or the mouse.
 
-import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, DEBUFFS, DROPS, ENDLESS, JACKPOT, JIMMY, KILL_REWARD, PARRY, SLICK, PLAYER, POPULATION, STASH, TILE, WEAPON_SLOTS } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, DEBUFFS, DROPS, econ, ELITES, ENDLESS, JACKPOT, JIMMY, KILL_REWARD, LAP, PARRY, SLICK, PLAYER, POPULATION, price, TILE, WEAPON_SLOTS } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { floorAt, THEMES } from '../data/floors';
-import { GEAR_TUNING, WEAPON_BASES } from '../data/weapons';
-import {
-  addCount, blocked, chipIdxForValue, classFireRateMult, classSpeedMult, damagePlayer, dist, enemyRadius, explodeAt, healPlayer, hurtEnemy, moveBody, newId, parryRadius, parrySuccess, rngOf,
-  spawnPickup, spawnProjectile, completeObjective, dropChips, hitCrack, luck,
-} from './core';
+import { floorDef, stopOf, THEMES, themeChoices } from '../data/floors';
+import { HOUSE_RULES } from '../data/rules';
+import { MACHINES } from '../data/machines';
+import { SAMPLES, sampleById } from '../data/samples';
+import { GEAR_TUNING, PARTS, SLOT_NAMES, WEAPON_BASES, type EffectiveStats } from '../data/weapons';
+import { spawnEnemy } from './ai';
 import { blackjackMove, leaveTable } from './blackjack';
-import { separateEnemies, spawnEnemy, stepEnemy } from './enemies';
-import { applySpin, effectiveStats, gearName, makeGear, rollGear, rollSpin, spinCost, toggleLock } from './gear';
-import { buildFloor, center, elevatorOf, inBossRoom, inVault, isSafeTile, randomOpenSpot, tileAtWorld, tileHeight } from './map';
-import { T_SOLID, type Action, type Gear, type InputCmd, type Player, type Projectile, type Prop, type World } from './types';
+import { charmStats, fireRateMult, giveCharm, gunStats, has, speedMult } from './charms';
+import { boardCoaster, ridePlayer, stepCoaster } from './coaster';
+import { blocked, chipIdxForValue, completeObjective, dist, enemyRadius, explodeAt, healPlayer, hurtEnemy, moveBody, newId, rngOf, spawnPickup, spawnProjectile, untouchable } from './core';
+import { afterDeaths, separateEnemies, stepEnemy } from './enemies';
+import { stepBeams, stepPets, stepPickups, stepProjectiles, stepShockwaves, stepZones } from './flying';
+import { effectiveStats, gearName, makeGear, refreshGear } from './gear';
+import { machineAction, newPots, spotNear, stepMachines } from './machines';
+import { buildFloor, center, elevatorOf, isSafeTile, randomOpenSpot, sideRoomAt, tileAtWorld } from './map';
+import { Rng } from './rng';
+import { stepBossRoom, stepDirector, stepRoulette, stepSideRooms, stepSpots } from './rooms';
+import { T_COLD, type Action, type Gear, type InputCmd, type Player, type Projectile, type Prop, type World } from './types';
 
 export const STEP = 1 / 60;
 
@@ -21,9 +28,10 @@ export function createWorld(seed: number, classIds: string[] = ['kenny']): World
   const w: World = {
     seed, time: 0, nextId: 1, floorIndex: 0, floor: null as never,
     players: [], enemies: [], projectiles: [], pickups: [], shockwaves: [], zones: [], beams: [],
-    jackpot: { value: 0, target: JACKPOT.startTarget, count: 0 },
+    visited: [], side: null, beaten: 0, frozen: false,
+    jackpot: { value: 0, target: JACKPOT.startTarget, count: 0 }, pots: newPots(new Rng(seed * 31 + 7)),
     events: [], status: 'playing', endT: 0,
-    stats: { kills: 0, chipsEarned: 0, jackpots: 0, spins: 0, features: 0, hands: 0, parries: 0 },
+    stats: { kills: 0, chipsEarned: 0, jackpots: 0, spins: 0, features: 0, hands: 0, parries: 0, biggestWin: 0, losses: 0 },
   };
   classIds.forEach((c, i) => w.players.push(makePlayer(w, i, c)));
   enterFloor(w, 0);
@@ -42,31 +50,43 @@ function makePlayer(w: World, id: number, classId: string): Player {
     count: 0, focusOn: false, focusMax: 0, focusGot: 0, focusUses: 0, parryCdMax: PARRY.window + PARRY.cooldown, abilityKind: '', abilityT: 0,
     buzz: 0, cravingT: JIMMY.cravingTime, withdrawal: false,
     dead: false, menu: null, kills: 0, shots: 0, inSafeRoom: false, scrounging: false, bjBetIdx: BLACKJACK.defaultBetIdx, bj: null,
+    charms: {}, charmVer: 0, bonusHp: 0, losses: 0, picks: [], shotN: 0, fresh: false, streak: 0, streakT: 0, pokerT: 0, calmT: 0, moveT: 0,
+    orbitA: 0, petT: 0, botT: 0, regenT: 0, dashHit: [], kx: 0, ky: 0, sample: '', sampleT: 0, lit: false, hatT: 0, seenT: 0,
   };
 }
 
-export function enterFloor(w: World, index: number): void {
+/** Arrive on a floor. `theme` is where the player chose to go; without it one of the possible themes is picked. */
+export function enterFloor(w: World, index: number, theme?: string): void {
   const rng = rngOf(w);
-  const def = floorAt(index, ENDLESS.levelsPerLap);
   for (const p of w.players) { leaveTable(w, p); p.bj = null; }
+  if (stopOf(index) === 0) w.visited = [];
+  const choices = themeChoices(index, w.visited);
+  const th = theme && (choices.includes(theme) || !choices.length) ? theme : rng.pick(choices);
+  w.visited.push(th);
+  const def = floorDef(index, th, ENDLESS);
   w.floorIndex = index;
   w.floor = buildFloor(def, index, rng, { next: () => newId(w) });
-  w.enemies = []; w.projectiles = []; w.pickups = []; w.shockwaves = []; w.zones = []; w.beams = [];
+  w.enemies = []; w.projectiles = []; w.pickups = []; w.shockwaves = []; w.zones = []; w.beams = []; w.side = null;
   const f = w.floor;
+  // endless mode: a House Rule on every floor where people fight
+  if (index >= LAP && (def.kind === 'fight' || def.kind === 'penthouse')) f.rule = rng.pick(HOUSE_RULES).id;
+  // where the elevator will offer to go from here: never more than two, never the same place twice
+  f.next = themeChoices(index + 1, stopOf(index + 1) === 0 ? [] : w.visited);
+  while (f.next.length > 2) f.next.splice(rng.int(0, f.next.length - 1), 1);
   w.players.forEach((p, i) => {
     p.x = f.spawn.x + (i - (w.players.length - 1) / 2) * 40; p.y = f.spawn.y;
-    p.menu = null; p.chargeT = 0; p.inSafeRoom = false; p.dashT = 0; p.parryT = 0; p.slowT = 0; p.weakT = 0; p.gunCharge = 0;
+    p.menu = null; p.chargeT = 0; p.inSafeRoom = false; p.dashT = 0; p.parryT = 0; p.slowT = 0; p.weakT = 0; p.gunCharge = 0; p.kx = p.ky = 0;
     p.focusOn = false; p.focusUses = 0; p.abilityT = 0; p.abilityKind = ''; p.parryCd = Math.min(p.parryCd, 0);
-    p.cravingT = JIMMY.cravingTime;
-    if (def.kind !== 'fight') p.withdrawal = false; // rest floors are a breather for Jimmy too
+    p.cravingT = JIMMY.cravingTime; p.sampleT = 0; p.lit = false; p.aim = -Math.PI / 2;
+    if (def.kind === 'rest' || def.kind === 'club') p.withdrawal = false; // rest floors are a breather for Jimmy too
   });
   f.spawnT = DROPS.mercyAmmoEvery;
 
-  if (def.kind === 'fight') {
+  if (def.kind === 'fight' || def.kind === 'penthouse') {
     populate(w);
     f.enemyTotal = w.enemies.length;
     // Jimmy can never bring more buzz onto a floor than the floor has enemies
-    for (const p of w.players) p.buzz = Math.min(p.buzz, f.enemyTotal);
+    for (const p of w.players) p.buzz = Math.min(p.buzz, Math.max(12, f.enemyTotal));
   } else completeObjective(w); // safe floors: the elevator is already open
   w.events.push({ type: 'floor', index });
 }
@@ -74,13 +94,12 @@ export function enterFloor(w: World, index: number): void {
 /** Place every enemy the floor will ever have. Nothing respawns. */
 function populate(w: World): void {
   const rng = rngOf(w);
-  const f = w.floor, def = f.def;
-  const level = def.level ?? 1;
-  const place = (type: string, cx: number, cy: number, i: number, n: number, radius: number, lvl: number) => {
+  const f = w.floor, def = f.def, level = def.level;
+  const place = (type: string, cx: number, cy: number, i: number, n: number, radius: number, lvl: number, elite = '') => {
     const a = (i / Math.max(1, n)) * Math.PI * 2;
     let x = cx + Math.cos(a) * radius, y = cy + Math.sin(a) * radius;
     if (blocked(f, x, y, ENEMIES[type].radius + 2, 0, true)) { x = cx; y = cy; }
-    return spawnEnemy(w, type, x, y, lvl);
+    return spawnEnemy(w, type, x, y, lvl, elite);
   };
 
   // D4 — security is always posted outside a bathroom
@@ -93,49 +112,28 @@ function populate(w: World): void {
   const br = f.bossRoom;
   if (br && def.boss) {
     const cx = (br.tx + br.tw / 2) * TILE, cy = (br.ty + br.th / 2 - 1) * TILE;
-    const boss = spawnEnemy(w, def.boss, cx, cy, def.bossLevel ?? level);
-    boss.bossRoom = true;
-    if (def.boss === 'groom') {
-      const n = def.partySize ?? 4;
-      for (let i = 0; i < n; i++) place('bachelor', cx, cy, i, n, 90, level).bossRoom = true;
-    }
-  }
-
-  // Loot in the dead ends and the vault. It waits there for as long as it takes.
-  for (const s of f.stashes) {
-    const from = w.pickups.length;
-    if (s.vault) {
-      dropChips(w, s.x, s.y, STASH.vaultChips + STASH.vaultChipsPerLevel * (level - 1), 90);
-      // the best of a few rolls, so breaking in is never for a plain grey gun if it can be helped
-      let gun = rollGear(newId(w), rng, luck(w, STASH.vaultLuck));
-      for (let k = 1; k < STASH.vaultRolls; k++) { const g = rollGear(newId(w), rng, luck(w, STASH.vaultLuck)); if (g.rarity > gun.rarity) gun = g; }
-      spawnPickup(w, 'gear', s.x, s.y, 0, gun, 0);
-    } else {
-      dropChips(w, s.x, s.y, STASH.nookChips + STASH.nookChipsPerLevel * (level - 1), 60);
-      if (rng.chance(0.5)) spawnPickup(w, 'health', s.x, s.y, DROPS.healthAmount, undefined, 60); else spawnPickup(w, 'ammo', s.x, s.y, 1, undefined, 60);
-    }
-    for (const pk of w.pickups.slice(from)) pk.keep = true;
+    spawnEnemy(w, def.boss, cx, cy, level).bossRoom = true;
+    if (def.boss === 'groom') for (let i = 0; i < 4; i++) place('bachelor', cx, cy, i, 4, 90, level).bossRoom = true;
+    if (def.boss === 'bigcasino') for (let i = 0; i < ENEMIES.bigcasino.ai.guards; i++) place('riot', cx, cy + 60, i, 2, 110, level).bossRoom = true;
   }
 
   // Ordinary packs, spread across the hall and away from where you arrive
-  const pool = THEMES[def.theme].enemyPool.filter((id) => (ENEMIES[id].minLevel ?? 1) <= level);
+  const pool = THEMES[def.theme].pool, ids = Object.keys(pool);
   const centers: { x: number; y: number }[] = [];
-  // the maze's rooms first (that is where there is space for a fight), in random order; then anywhere
-  const rooms = f.rooms.map((r) => ({ r, k: rng.next() })).sort((a, b) => a.k - b.k).map((q) => q.r);
-  for (let k = 0; k < (def.packs ?? 0) && pool.length > 0; k++) {
+  const packs = Math.round(def.packs * (f.rule === 'crowd' ? 1.5 : 1));
+  const eliteOdds = (POPULATION.eliteChance + POPULATION.eliteChancePerFloor * w.floorIndex) * (f.rule === 'elite' ? 3 : 1) * (w.floorIndex === 0 ? 0 : 1);
+  for (let k = 0; k < packs && ids.length > 0; k++) {
     for (let tries = 0; tries < 80; tries++) {
-      const r = tries < 20 ? rooms[0] : undefined;
-      const s = r ? { x: center(r.tx + rng.int(2, Math.max(2, r.tw - 3))), y: center(r.ty + rng.int(1, Math.max(1, r.th - 2))) } : randomOpenSpot(f, rng);
-      if (tries >= 20) rooms.shift();
+      const s = randomOpenSpot(f, rng);
       if (dist(s.x, s.y, f.spawn.x, f.spawn.y) < POPULATION.minDistFromSpawn) continue;
       if (centers.some((c) => dist(c.x, c.y, s.x, s.y) < POPULATION.packSpacing)) continue;
       if (blocked(f, s.x, s.y, 20, 0, true)) continue;
       if (br && dist(s.x, s.y, br.doorX, br.doorY) < POPULATION.packSpacing) continue; // leave the boss room door clear
       centers.push(s);
-      const n = rng.int(POPULATION.packMin, POPULATION.packMax);
+      const n = rng.int(def.packMin, def.packMax);
       for (let i = 0; i < n; i++) {
-        const type = rng.weighted(pool, (id) => ENEMIES[id].spawnWeight);
-        place(type, s.x, s.y, i, n, 46, level + (rng.chance(POPULATION.eliteChance) ? 1 : 0));
+        const type = rng.weighted(ids, (id) => pool[id]);
+        place(type, s.x, s.y, i, n, 46, level + (rng.chance(POPULATION.levelUpChance) ? 1 : 0), rng.chance(eliteOdds) ? rng.pick(Object.keys(ELITES).filter((id) => id !== 'champ')) : '');
       }
       break;
     }
@@ -144,8 +142,19 @@ function populate(w: World): void {
 
 // ---------------------------------------------------------------- step
 
+/** Is this player busy with a machine, a menu or a prize? */
+const busy = (p: Player) => !!p.menu || p.picks.length > 0;
+
 export function step(w: World, inputs: Record<number, InputCmd>, dt = STEP): void {
   if (w.status !== 'playing') { w.endT -= dt; }
+  // While everyone is at a machine, in a menu or choosing a prize, the fight waits. The machines keep spinning.
+  const alive = w.players.filter((p) => !p.dead);
+  w.frozen = w.status === 'playing' && alive.length > 0 && alive.every(busy);
+  if (w.frozen) {
+    for (const p of alive) { const cmd = inputs[p.id]; if (cmd) stepMenus(w, p, cmd); }
+    stepMachines(w, dt);
+    return;
+  }
   w.time += dt;
   w.floor.time += dt;
   for (const p of w.players) {
@@ -153,17 +162,24 @@ export function step(w: World, inputs: Record<number, InputCmd>, dt = STEP): voi
     if (cmd) stepPlayer(w, p, cmd, dt);
   }
   if (w.status === 'playing') {
-    stepBossRoom(w, dt);
-    stepDirector(w, dt);
-    for (const e of w.enemies) if (!e.dead) stepEnemy(w, e, dt);
-    separateEnemies(w);
+    if (w.floor.coaster) stepCoaster(w, dt);
+    else {
+      stepBossRoom(w, dt);
+      stepSideRooms(w, dt);
+      stepRoulette(w, dt);
+      stepSpots(w, dt);
+      stepDirector(w, dt);
+      for (const e of w.enemies.slice()) if (!e.dead) stepEnemy(w, e, dt);
+      separateEnemies(w);
+    }
   }
   stepProjectiles(w, dt);
   stepShockwaves(w, dt);
   stepZones(w, dt);
   stepBeams(w, dt);
   stepPickups(w, dt);
-  stepProps(w, dt);
+  stepMachines(w, dt);
+  afterDeaths(w);
   w.enemies = w.enemies.filter((e) => !e.dead);
   w.projectiles = w.projectiles.filter((p) => !p.dead);
   w.pickups = w.pickups.filter((p) => !p.dead);
@@ -190,7 +206,7 @@ function stepSlick(w: World, p: Player, cmd: InputCmd, dt: number): void {
     p.parryT = p.focusMax;
     p.focusOn = true; p.focusGot = 0;
     w.events.push({ type: 'sound', name: 'parrySwing' });
-    if (f.def.kind === 'fight') {
+    if (f.def.kind === 'fight' || f.def.kind === 'penthouse') {
       p.focusUses++;
       if (p.focusUses % SLICK.heatLimit === 0) callSecurity(w, p);
     }
@@ -204,7 +220,7 @@ function stepSlick(w: World, p: Player, cmd: InputCmd, dt: number): void {
     const spent = Math.min(p.count, Math.max(1, Math.round(p.count * (p.abilityT / SLICK.chargeTime))));
     p.count -= spent;
     if (p.abilityKind === 'burst') {
-      const st = effectiveStats(p.weapon);
+      const st = gunStats(p);
       const per = Math.max(SLICK.burstMinPerCount, st.damage * st.pellets * SLICK.burstPerCount);
       explodeAt(w, p.x, p.y, SLICK.burstRadius, spent * per, p);
       w.events.push({ type: 'spend', x: p.x, y: p.y, kind: 'burst', amount: Math.round(spent * per) });
@@ -217,21 +233,13 @@ function stepSlick(w: World, p: Player, cmd: InputCmd, dt: number): void {
   }
 }
 
-/** Slick has leaned on Focus too much on this floor: three guards come for him and do not give up. */
+/** Slick has leaned on Focus too much on this floor: guards come for him and do not give up. */
 function callSecurity(w: World, p: Player): void {
-  const rng = rngOf(w), f = w.floor;
-  const inRoom = inBossRoom(f, p.x, p.y);
   for (let i = 0; i < SLICK.guards; i++) {
-    let x = p.x, y = p.y;
-    for (let tries = 0; tries < 60; tries++) {
-      const a = rng.range(0, Math.PI * 2), r = rng.range(tries < 40 ? 340 : 140, 520);
-      const cx = p.x + Math.cos(a) * r, cy = p.y + Math.sin(a) * r;
-      if (blocked(f, cx, cy, ENEMIES.security.radius + 4, 0, true) || isSafeTile(tileAtWorld(f, cx, cy)) || inVault(f, cx, cy) || inBossRoom(f, cx, cy) !== inRoom) continue;
-      x = cx; y = cy; break;
-    }
-    const e = spawnEnemy(w, 'security', x, y, f.def.level ?? 1);
+    const s = spotNear(w, p, 340, 520, ENEMIES.security.radius);
+    const e = spawnEnemy(w, 'security', s.x, s.y, w.floor.def.level);
     e.hunt = true; e.angry = true; e.state = 'chase';
-    w.events.push({ type: 'security', x, y });
+    w.events.push({ type: 'security', x: s.x, y: s.y });
   }
   w.events.push({ type: 'text', x: p.x, y: p.y - 70, text: 'SECURITY IS ON TO YOU!', color: 0xff5a5a });
 }
@@ -239,7 +247,7 @@ function callSecurity(w: World, p: Player): void {
 /** D16 — Jimmy. The craving counts down on fight floors; a kill resets it (see killEnemy). */
 function stepJimmy(w: World, p: Player, dt: number): void {
   const f = w.floor;
-  if (f.def.kind !== 'fight' || p.withdrawal || p.menu) return; // menus stop the clock
+  if ((f.def.kind !== 'fight' && f.def.kind !== 'penthouse') || p.withdrawal || p.menu) return; // menus stop the clock
   const inBossFight = f.bossAwake && !f.objectiveDone;
   p.cravingT -= dt * (inBossFight ? JIMMY.bossFightRate : 1);
   if (p.cravingT > 0) return;
@@ -249,50 +257,50 @@ function stepJimmy(w: World, p: Player, dt: number): void {
   w.events.push({ type: 'withdrawal', x: p.x, y: p.y });
 }
 
+/** Things a player can do whether or not the world is waiting for them. */
+function stepMenus(w: World, p: Player, cmd: InputCmd): void {
+  if (p.menu) {
+    const prop = w.floor.props.find((q) => q.id === p.menu!.propId);
+    if (!prop || dist(p.x, p.y, prop.x, prop.y) > PLAYER.interactRadius + 60) closeMenu(w, p);
+  }
+  if (cmd.switchWeapon && p.stash && p.burstLeft === 0 && !w.floor.coaster && !spinning(w, p)) switchWeapon(w, p);
+  for (const a of cmd.actions) doAction(w, p, a);
+  if (cmd.interact && !p.picks.length) interact(w, p);
+}
+/** The gun is inside a machine right now, so it cannot be swapped. */
+function spinning(w: World, p: Player): boolean {
+  const m = p.menu && w.floor.props.find((q) => q.id === p.menu!.propId)?.machine;
+  return !!m && (m.phase === 'spin' || m.phase === 'offer');
+}
+
 function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
-  p.invuln -= dt; p.hurtT -= dt; p.fireCd -= dt; p.throwCd -= dt; p.jackpotT -= dt;
+  p.invuln -= dt; p.hurtT -= dt; p.fireCd -= dt; p.throwCd -= dt; p.jackpotT -= dt; p.pokerT -= dt; p.sampleT -= dt; p.seenT += dt;
   p.dashCd -= dt; p.parryCd -= dt; p.parryFlash -= dt; p.slowT -= dt; p.weakT -= dt; p.switchT -= dt; p.tickT -= dt;
   if (p.parryT > 0) p.parryT -= dt;
   if (p.boostT > 0) { p.boostT -= dt; if (p.boostT <= 0) p.boostStacks = 0; }
+  if (p.streakT > 0) { p.streakT -= dt; if (p.streakT <= 0) p.streak = 0; }
   if (p.dead || w.status !== 'playing') { p.moving = false; p.chargeT = 0; p.dashT = 0; p.parryT = 0; return; }
-  const f = w.floor;
+  const f = w.floor, stats = charmStats(p);
   const boost = p.boostStacks / KILL_REWARD.maxStacks;
+  const free = !busy(p);
 
-  // --- move, dash
-  let mx = cmd.moveX, my = cmd.moveY;
-  const ml = Math.hypot(mx, my);
-  p.moving = ml > 0.1;
-  if (p.moving) { mx /= ml; my /= ml; }
   if (Math.hypot(cmd.aimX - p.x, cmd.aimY - p.y) > 4) p.aim = Math.atan2(cmd.aimY - p.y, cmd.aimX - p.x);
-  if (cmd.dash && p.dashCd <= 0 && p.dashT <= 0 && !p.menu) {
-    // dash the way you are moving, or the way you are aiming if standing still
-    p.dashX = p.moving ? mx : Math.cos(p.aim); p.dashY = p.moving ? my : Math.sin(p.aim);
-    p.dashT = DASH.time; p.dashCd = DASH.cooldown;
-    p.invuln = Math.max(p.invuln, DASH.invuln);
-    w.events.push({ type: 'dash', x: p.x, y: p.y });
-  }
-  if (p.dashT > 0) {
-    p.dashT -= dt;
-    // dashing into a cracked wall smashes it
-    hitCrack(w, p.x + p.dashX * (PLAYER.radius + 14), p.y + p.dashY * (PLAYER.radius + 14), true);
-    moveBody(f, p, p.dashX * DASH.speed * dt, p.dashY * DASH.speed * dt, PLAYER.radius, 0, false);
-  } else if (p.moving) {
-    const speed = PLAYER.speed * classSpeedMult(p) * (1 + KILL_REWARD.speedBonus * boost) * (p.chargeT > 0 || p.gunCharge > 0 ? 0.75 : 1) * (p.slowT > 0 ? DEBUFFS.slowMult : 1);
-    moveBody(f, p, mx * speed * dt, my * speed * dt, PLAYER.radius, 0, false);
-  }
+  if (f.coaster) ridePlayer(w, p, cmd, dt);
+  else movePlayer(w, p, cmd, dt, boost, free, stats.dashCd);
 
   // --- parry
+  const st = gunStats(p);
   if (p.classId === 'slick') stepSlick(w, p, cmd, dt);
-  else if (cmd.parry && p.parryCd <= 0 && !p.menu) {
-    p.parryT = PARRY.window;
+  else if (cmd.parry && p.parryCd <= 0 && free) {
+    p.parryT = PARRY.window * (st.parryBonus > 0 ? 1.35 : 1);
     p.parryCd = p.parryCdMax = PARRY.window + PARRY.cooldown;
     w.events.push({ type: 'sound', name: 'parrySwing' });
   }
   if (p.classId === 'jimmy') stepJimmy(w, p, dt);
+  if (!f.coaster) stepPets(w, p, dt);
 
   // --- bathrooms: safe room + Pac-Man wrap (D3)
-  const tile = tileAtWorld(f, p.x, p.y);
-  p.inSafeRoom = isSafeTile(tile);
+  p.inSafeRoom = isSafeTile(tileAtWorld(f, p.x, p.y));
   const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
   const here = f.wraps.find((wr) => wr.tx === tx && wr.ty === ty);
   if (here) {
@@ -310,23 +318,61 @@ function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
   if (cmd.chipNext) p.chipIdx = (p.chipIdx + 1) % CHIP_DENOMS.length;
   if (cmd.chipPrev) p.chipIdx = (p.chipIdx + CHIP_DENOMS.length - 1) % CHIP_DENOMS.length;
 
-  // --- second weapon slot
-  if (cmd.switchWeapon && p.stash && p.burstLeft === 0) switchWeapon(w, p);
+  stepMenus(w, p, cmd);
+  if (w.floor !== f) return; // rode the elevator
+  stepGun(w, p, cmd, dt, boost, free);
 
-  // --- menus (gear slot machine, cashier)
-  if (p.menu) {
-    const prop = f.props.find((q) => q.id === p.menu!.propId);
-    if (!prop || dist(p.x, p.y, prop.x, prop.y) > PLAYER.interactRadius + 40) closeMenu(w, p);
+  // --- chips as a weapon (D21): hold to wind up, release to throw
+  if (cmd.throwHeld && free && p.throwCd <= 0 && p.chips > 0 && !f.coaster) p.chargeT += dt;
+  else if (p.chargeT > 0) { throwChip(w, p); p.chargeT = 0; }
+}
+
+function movePlayer(w: World, p: Player, cmd: InputCmd, dt: number, boost: number, free: boolean, dashCd: number): void {
+  const f = w.floor;
+  let mx = cmd.moveX, my = cmd.moveY;
+  const ml = Math.hypot(mx, my);
+  p.moving = ml > 0.1 && free;
+  if (ml > 0.1) { mx /= ml; my /= ml; }
+  const chased = (w.floor.bossAwake && !w.floor.objectiveDone) || w.enemies.some((e) => !e.dead && e.state !== 'idle' && e.state !== 'guard' && e.state !== 'return' && !ENEMIES[e.type].prop && Math.abs(e.x - p.x) < 620 && Math.abs(e.y - p.y) < 480);
+  p.calmT = chased || w.floor.coaster ? 0 : p.calmT + dt;
+  p.moveT = p.moving || p.dashT > 0 ? p.moveT + dt : 0;
+  // being shoved or reeled in
+  if (Math.abs(p.kx) + Math.abs(p.ky) > 4) {
+    moveBody(f, p, p.kx * dt, p.ky * dt, PLAYER.radius, 0, false);
+    const fr = Math.pow(0.006, dt); p.kx *= fr; p.ky *= fr;
   }
-  for (const a of cmd.actions) doAction(w, p, a);
-  if (cmd.interact) interact(w, p);
+  if (cmd.dash && p.dashCd <= 0 && p.dashT <= 0 && free) {
+    // dash the way you are moving, or the way you are aiming if standing still
+    p.dashX = p.moving ? mx : Math.cos(p.aim); p.dashY = p.moving ? my : Math.sin(p.aim);
+    p.dashT = DASH.time; p.dashCd = DASH.cooldown * dashCd; p.dashHit = []; p.kx = p.ky = 0;
+    p.invuln = Math.max(p.invuln, DASH.invuln);
+    w.events.push({ type: 'dash', x: p.x, y: p.y });
+  }
+  if (p.dashT > 0) {
+    p.dashT -= dt;
+    moveBody(f, p, p.dashX * DASH.speed * dt, p.dashY * DASH.speed * dt, PLAYER.radius, 0, false);
+    // steak knives and cocktail umbrellas
+    const st = gunStats(p), cut = st.dashHit + has(p, 'umbrella') * 1.8;
+    if (cut > 0) for (const e of w.enemies) {
+      if (e.dead || untouchable(e) || p.dashHit.includes(e.id) || dist(e.x, e.y, p.x, p.y) > enemyRadius(e) + 30) continue;
+      p.dashHit.push(e.id);
+      hurtEnemy(w, e, st.damage * st.pellets * cut, p, st.critBonus, st.critDamage);
+      w.events.push({ type: 'sound', name: 'knife' });
+    }
+  } else if (p.moving) {
+    const cold = tileAtWorld(f, p.x, p.y) === T_COLD;
+    const speed = PLAYER.speed * speedMult(p) * (p.calmT > PLAYER.calmAfter ? PLAYER.calmSpeed : 1) * (1 + KILL_REWARD.speedBonus * boost) * (p.chargeT > 0 || p.gunCharge > 0 ? 0.75 : 1) * (p.slowT > 0 || cold ? DEBUFFS.slowMult : 1);
+    moveBody(f, p, mx * speed * dt, my * speed * dt, PLAYER.radius, 0, false);
+  }
+}
 
-  // --- gun
+function stepGun(w: World, p: Player, cmd: InputCmd, dt: number, boost: number, free: boolean): void {
   const base = WEAPON_BASES[p.weapon.baseId];
-  const st = effectiveStats(p.weapon);
+  const st = gunStats(p);
   if (p.mag > st.magSize) p.mag = st.magSize;
   if (!cmd.fire && p.bloom > 0) p.bloom = Math.max(0, p.bloom - (base.bloom?.recover ?? 1) * dt);
-  const ready = !p.menu && p.switchT <= 0;
+  const ready = free && p.switchT <= 0;
+  const rate = st.fireRate * fireRateMult(p) * (1 + KILL_REWARD.fireRateBonus * boost) * (1 + st.streak * p.streak);
   if (p.burstLeft > 0) {
     // the rest of a burst fires by itself
     p.burstT -= dt;
@@ -336,11 +382,7 @@ function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
   } else if (p.reloadT > 0) {
     p.gunCharge = 0;
     p.reloadT -= dt;
-    if (p.reloadT <= 0) {
-      if (p.scrounging) p.mag = st.magSize; // out of spare ammo: a slow, free magazine of loose rounds
-      else { const take = Math.min(st.magSize - p.mag, p.reserve); p.mag += take; p.reserve -= take; }
-      p.scrounging = false;
-    }
+    if (p.reloadT <= 0) reloaded(w, p, st);
   } else if ((cmd.reload && p.mag < st.magSize && (p.reserve > 0 || p.mag === 0)) || (p.mag === 0 && cmd.fire && p.gunCharge <= 0)) {
     p.scrounging = p.reserve === 0;
     p.reloadT = st.reloadTime * (p.scrounging ? DROPS.scroungeReloadMult : 1);
@@ -348,53 +390,69 @@ function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
     w.events.push({ type: 'sound', name: 'reload' });
   } else if (base.charge) {
     // charge guns: hold to charge, release to fire
-    if (cmd.fire && ready && p.mag > 0 && p.fireCd <= 0) p.gunCharge = Math.min(base.charge.time, p.gunCharge + dt);
+    if (cmd.fire && ready && p.mag > 0 && p.fireCd <= 0) p.gunCharge = Math.min(base.charge.time, p.gunCharge + dt * Math.sqrt(rate / base.fireRate));
     else if (p.gunCharge > 0) {
       const k = p.gunCharge / base.charge.time;
-      p.fireCd = 1 / (st.fireRate * classFireRateMult(p) * (1 + KILL_REWARD.fireRateBonus * boost));
+      p.fireCd = 1 / rate;
       fireGun(w, p, st, base.charge.minMult + (1 - base.charge.minMult) * k, k >= 1);
       p.gunCharge = 0;
     }
   } else if (cmd.fire && p.fireCd <= 0 && ready && p.mag > 0) {
-    p.fireCd = 1 / (st.fireRate * classFireRateMult(p) * (1 + KILL_REWARD.fireRateBonus * boost));
+    p.fireCd = 1 / rate;
     fireGun(w, p, st, 1);
     if (base.burst) { p.burstLeft = base.burst.count - 1; p.burstT = base.burst.gap; }
   }
   p.weapon.mag = p.mag; p.weapon.reserve = p.reserve;
-
-  // --- chips as a weapon (D21): hold to wind up, release to throw
-  if (cmd.throwHeld && !p.menu && p.throwCd <= 0 && p.chips > 0) {
-    p.chargeT += dt;
-  } else if (p.chargeT > 0) {
-    throwChip(w, p);
-    p.chargeT = 0;
-  }
 }
 
-function fireGun(w: World, p: Player, st: ReturnType<typeof effectiveStats>, mult: number, full = false): void {
+function reloaded(w: World, p: Player, st: EffectiveStats): void {
+  const empty = p.mag === 0;
+  if (p.scrounging) p.mag = st.magSize; // out of spare ammo: a slow, free magazine of loose rounds
+  else { const take = Math.min(st.magSize - p.mag, p.reserve); p.mag += take; p.reserve -= take; }
+  p.scrounging = false; p.fresh = true;
+  if (!empty) return;
+  if (st.reloadHeal > 0) healPlayer(p, st.reloadHeal);
+  if (st.reloadBlast > 0) explodeAt(w, p.x, p.y, 130, st.damage * st.pellets * st.reloadBlast * 2, p);
+}
+
+function fireGun(w: World, p: Player, st: EffectiveStats, mult: number, full = false): void {
   const rng = rngOf(w);
-  const base = WEAPON_BASES[p.weapon.baseId];
-  p.mag--; p.shots++;
-  if (!st.broken) {
+  const base = WEAPON_BASES[p.weapon.baseId], ride = !!w.floor.coaster;
+  if (!ride) p.mag--;
+  p.shots++; p.shotN++;
+  if (ride) w.floor.coaster!.shots++;
+  // what the parts do to this one shot
+  let big = 1;
+  if (st.every7 > 0 && p.shotN >= 7) { p.shotN = 0; big *= st.every7; }
+  if (st.lastShot > 0 && p.mag === 0) big *= st.lastShot;
+  if (p.fresh) { if (st.firstShot > 0) big *= st.firstShot; big *= 1 + 1.2 * has(p, 'ace'); }
+  p.fresh = false;
+  mult *= big;
+  const coin = Math.max(1, Math.round(econ(w.floorIndex)));
+  if (st.coinOp > 0 && p.chips >= coin) { p.chips -= coin; mult *= 1 + st.coinOp; }
+  if (st.gamble > 0) mult *= rng.range(0.6, st.gamble);
+  if (!st.broken && !ride) {
     // scaled by magazine size so every kind of gun lasts about the same number of magazines
     p.weapon.durability = Math.max(0, p.weapon.durability - GEAR_TUNING.wearPerShot * st.wearMult * (12 / base.magSize));
-    if (p.weapon.durability <= 0) w.events.push({ type: 'text', x: p.x, y: p.y - 50, text: 'GUN BROKEN!', color: 0xff5a5a });
+    if (p.weapon.durability <= 0) w.events.push({ type: 'text', x: p.x, y: p.y - 50, text: 'GUN BROKEN! (Gunsmith, 7s or the cashier fix it)', color: 0xff5a5a });
   }
   const mx = p.x + Math.cos(p.aim) * 18, my = p.y + Math.sin(p.aim) * 18;
   const spread = st.spread + p.bloom;
   if (base.bloom) p.bloom = Math.min(base.bloom.max, p.bloom + base.bloom.perShot);
-  const kind: Projectile['kind'] = base.explode ? 'shell' : base.charge ? 'rail' : base.id === 'cards' ? 'pcard' : 'bullet';
-  for (let i = 0; i < st.pellets; i++) {
-    const a = p.aim + rng.range(-spread, spread);
+  const kind: Projectile['kind'] = base.id === 'saw' ? 'saw' : base.id === 'bubbly' ? 'spray' : base.id === 'mic' ? 'sound' : base.explode ? 'shell' : base.charge ? 'rail' : base.id === 'cards' ? 'pcard' : 'bullet';
+  const volleys = 1 + (rng.chance(st.double) ? 1 : 0);
+  for (let v = 0; v < volleys; v++) for (let i = 0; i < st.pellets; i++) {
+    const a = p.aim + rng.range(-spread, spread) + (v ? 0.09 * (rng.chance(0.5) ? 1 : -1) : 0);
     const speed = st.bulletSpeed * (st.pellets > 1 ? rng.range(0.85, 1.1) : 1);
     spawnProjectile(w, {
       kind, look: base.id, fromPlayer: true, ownerId: p.id, x: mx, y: my,
       vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-      damage: st.damage * mult, radius: st.bulletRadius, life: st.range, pierce: st.pierce, bounces: st.bounces,
-      knockback: st.knockback, explode: st.explodeRadius, charged: full,
+      damage: st.damage * mult, radius: st.bulletRadius * (big > 1.5 ? 1.6 : 1), life: st.range * (st.boomerang ? 1.2 : 1), pierce: st.pierce, bounces: st.bounces,
+      knockback: st.knockback, explode: st.explodeRadius, charged: full, fx: st, homing: st.homing, boomerang: st.boomerang, rehit: base.rehit ?? 0, rehitT: base.rehit ?? 0, grow: base.grow ?? 0,
     });
   }
   w.events.push({ type: 'shot', x: mx, y: my, weapon: p.weapon.baseId });
+  if (big > 1.5) w.events.push({ type: 'sound', name: 'bigShot' });
 }
 
 function throwChip(w: World, p: Player): void {
@@ -403,14 +461,14 @@ function throwChip(w: World, p: Player): void {
   while (idx > 0 && CHIP_DENOMS[idx].value > p.chips) idx--;
   const d = CHIP_DENOMS[idx];
   if (d.value > p.chips) return;
-  const charged = p.chargeT >= CHIP_THROW.chargeTime;
+  const charged = p.chargeT >= CHIP_THROW.chargeTime, nod = has(p, 'bobble');
   p.chips -= d.value;
   p.throwCd = CHIP_THROW.cooldown;
   const speed = CHIP_THROW.speed * (charged ? CHIP_THROW.chargedSpeedMult : 1);
   spawnProjectile(w, {
     kind: 'chip', fromPlayer: true, ownerId: p.id, x: p.x + Math.cos(p.aim) * 16, y: p.y + Math.sin(p.aim) * 16,
     vx: Math.cos(p.aim) * speed, vy: Math.sin(p.aim) * speed,
-    damage: d.damage * (charged ? CHIP_THROW.chargedDamageMult : 1), radius: 6, life: CHIP_THROW.range,
+    damage: d.damage * (1 + CHIP_THROW.perFloor * w.floorIndex) * (charged ? CHIP_THROW.chargedDamageMult : 1) * (1 + nod), radius: 6, life: CHIP_THROW.range,
     pierce: charged ? CHIP_THROW.chargedPierce : 0, chipValue: d.value, chipIdx: idx, charged,
   });
   w.events.push({ type: 'chipThrow', x: p.x, y: p.y, charged });
@@ -427,47 +485,67 @@ function switchWeapon(w: World, p: Player): void {
 
 function equip(p: Player, g: Gear): void {
   p.weapon = g;
-  p.mag = Math.min(g.mag, effectiveStats(g).magSize); p.reserve = g.reserve;
-  p.reloadT = 0; p.scrounging = false; p.gunCharge = 0; p.bloom = 0; p.burstLeft = 0;
+  p.mag = Math.min(g.mag, gunStats(p).magSize); p.reserve = g.reserve;
+  p.reloadT = 0; p.scrounging = false; p.gunCharge = 0; p.bloom = 0; p.burstLeft = 0; p.streak = 0; p.fresh = false;
   p.switchT = WEAPON_SLOTS.switchTime;
 }
 
+export interface Target { prop?: Prop; pickupId?: number; label: string }
 /** What is the player standing next to that E would use? Also used by the screen to show the prompt. */
-export function interactTarget(w: World, p: Player): { prop?: Prop; gearPickupId?: number; label: string } | null {
-  let best: { prop?: Prop; gearPickupId?: number; label: string } | null = null, bd = Infinity;
+export function interactTarget(w: World, p: Player): Target | null {
+  let best: Target | null = null, bd = Infinity;
+  if (w.floor.coaster) return null;
   for (const q of w.pickups) {
-    if (q.kind !== 'gear' || q.dead) continue;
-    const d = dist(p.x, p.y, q.x, q.y);
-    if (d < 44 && d < bd) { bd = d; best = { gearPickupId: q.id, label: p.stash ? `swap your ${gearName(p.weapon)} for the ${gearName(q.gear!)}` : `pick up the ${gearName(q.gear!)} (second slot)` }; }
+    if ((q.kind !== 'gear' && q.kind !== 'prize') || q.dead) continue;
+    const d = dist(p.x, p.y, q.x, q.y) - 60; // loot at your feet always wins over a machine beside you
+    if (d >= -12 || d >= bd) continue;
+    bd = d;
+    best = q.kind === 'prize' ? { pickupId: q.id, label: `open the ${q.pick!.title}` } : { pickupId: q.id, label: p.stash ? `swap your ${gearName(p.weapon)} for the ${gearName(q.gear!)}` : `pick up the ${gearName(q.gear!)} (second slot)` };
   }
   for (const q of w.floor.props) {
     const d = dist(p.x, p.y, q.x, q.y) - 20;
     if (d > PLAYER.interactRadius || d >= bd) continue;
-    if (q.kind === 'slot') { bd = d; best = { prop: q, label: 'use the GEAR SLOT MACHINE' }; }
-    else if (q.kind === 'cashier') { bd = d; best = { prop: q, label: 'talk to the CASHIER' }; }
-    else if (q.kind === 'blackjack') { bd = d; best = { prop: q, label: 'play BLACKJACK' }; }
-    else if (q.kind === 'elevator' && q.open) { bd = d; best = { prop: q, label: w.floor.def.kind === 'club' ? 'use the ELEVATOR: cash out, or keep climbing' : 'ride the elevator UP' }; }
+    let label = '';
+    if (q.machine) label = `play ${MACHINES[q.machine.kind].name}`;
+    else if (q.kind === 'cashier') label = 'talk to the CASHIER';
+    else if (q.kind === 'blackjack') label = 'play BLACKJACK';
+    else if (q.kind === 'buffetTable' && !q.used) label = 'EAT until it stops being fun (full heal)';
+    else if (q.kind === 'samples' && !q.used) label = 'take a FREE SAMPLE. It is probably fine';
+    else if (q.kind === 'coaster' && !q.used) label = 'RIDE the High Roller Coaster (one ride)';
+    else if (q.kind === 'elevator' && q.open) label = w.floor.def.kind === 'club' ? 'use the ELEVATOR: cash out, or keep climbing' : w.floor.next.length > 1 ? 'choose the NEXT FLOOR' : 'ride the elevator UP';
+    if (label) { bd = d; best = { prop: q, label }; }
   }
   return best;
 }
 
 function interact(w: World, p: Player): void {
-  if (p.menu) { closeMenu(w, p); return; }
+  if (p.menu) { if (!spinning(w, p)) closeMenu(w, p); return; }
   const t = interactTarget(w, p);
   if (!t) return;
-  if (t.gearPickupId !== undefined) {
-    const pk = w.pickups.find((q) => q.id === t.gearPickupId)!;
-    swapWeapon(w, p, pk.gear!);
+  if (t.pickupId !== undefined) {
+    const pk = w.pickups.find((q) => q.id === t.pickupId)!;
+    if (pk.kind === 'prize') { p.picks.push(pk.pick!); w.events.push({ type: 'sound', name: 'prize' }); } else takeGun(w, p, pk.gear!);
     pk.dead = true;
     return;
   }
   const prop = t.prop!;
-  if (prop.kind === 'slot' || prop.kind === 'cashier' || prop.kind === 'blackjack') {
+  if (prop.kind === 'machine' || prop.kind === 'cashier' || prop.kind === 'blackjack') {
     p.menu = { kind: prop.kind, propId: prop.id };
     w.events.push({ type: 'sound', name: 'menu' });
-  } else if (prop.kind === 'elevator') {
+  } else if (prop.kind === 'buffetTable') {
+    prop.used = true;
+    healPlayer(p, 9999);
+    w.events.push({ type: 'text', x: p.x, y: p.y - 60, text: 'WORTH IT', color: 0x9aff6a }); w.events.push({ type: 'sound', name: 'eat' });
+  } else if (prop.kind === 'samples') {
+    prop.used = true;
+    const s = rngOf(w).weighted(SAMPLES, (q) => q.w);
+    p.sample = s.id; p.sampleT = s.time;
+    if (s.id === 'heal') healPlayer(p, p.maxHp * 0.4);
+    w.events.push({ type: 'text', x: p.x, y: p.y - 60, text: sampleById(s.id)!.label, color: s.good ? 0x9aff6a : 0xff8a8a }); w.events.push({ type: 'sound', name: s.good ? 'pickup' : 'deny' });
+  } else if (prop.kind === 'coaster') { prop.used = true; boardCoaster(w, p); }
+  else if (prop.kind === 'elevator') {
     // from the Ballers Club you choose: cash out and end the run, or keep climbing (endless mode)
-    if (w.floor.def.kind === 'club') { p.menu = { kind: 'elevator', propId: prop.id }; w.events.push({ type: 'sound', name: 'menu' }); }
+    if (w.floor.def.kind === 'club' || w.floor.next.length > 1) { p.menu = { kind: 'elevator', propId: prop.id }; w.events.push({ type: 'sound', name: 'menu' }); }
     else enterFloor(w, w.floorIndex + 1);
   }
 }
@@ -477,8 +555,8 @@ function closeMenu(w: World, p: Player): void {
   p.menu = null;
 }
 
-/** Pick a gun up off the floor. With a free slot you keep both; otherwise the gun in your hands is dropped. */
-function swapWeapon(w: World, p: Player, g: Gear): void {
+/** Take a gun. With a free slot you keep both; otherwise the gun in your hands is dropped. */
+export function takeGun(w: World, p: Player, g: Gear): void {
   const old = p.weapon;
   old.mag = p.mag; old.reserve = p.reserve;
   if (!p.stash) p.stash = old;
@@ -490,8 +568,31 @@ function swapWeapon(w: World, p: Player, g: Gear): void {
   w.events.push({ type: 'pickup', kind: 'gear', value: g.rarity, playerId: p.id });
 }
 
+function takePick(w: World, p: Player, index: number): void {
+  const pick = p.picks[0];
+  if (!pick || index > 3 || index < 0) return;
+  const o = index === 3 ? null : pick.options[index];
+  if (index < 3 && !o) return;
+  p.picks.shift();
+  if (!o) p.chips += pick.chips;
+  else if (o.kind === 'charm') giveCharm(p, o.id);
+  else if (o.kind === 'gun') takeGun(w, p, o.gear);
+  else if (o.kind === 'chips') p.chips += o.n;
+  else {
+    p.weapon.parts[o.slot] = o.part; refreshGear(p.weapon);
+    p.mag = Math.min(p.mag, gunStats(p).magSize);
+    w.events.push({ type: 'text', x: p.x, y: p.y - 60, text: `${SLOT_NAMES[o.slot]}: ${PARTS[o.part.id].name}`, color: PARTS[o.part.id].color });
+  }
+  w.events.push({ type: 'prizeTaken', option: o });
+}
+
+export const cashierPrice = (w: World, p: Player, item: 'health' | 'ammo' | 'repair' | 'swap'): number =>
+  price((item === 'health' ? CASHIER.healthPrice : item === 'ammo' ? CASHIER.ammoPrice : item === 'repair' ? CASHIER.repairPrice : CASHIER.swapPrice) * charmStats(p).price, w.floorIndex);
+
 function doAction(w: World, p: Player, a: Action): void {
-  if (a.type === 'closeMenu') { closeMenu(w, p); return; }
+  if (a.type === 'pick') { takePick(w, p, a.index); return; }
+  if (p.picks.length) return; // choose first
+  if (a.type === 'closeMenu') { if (!spinning(w, p)) closeMenu(w, p); return; }
   if (!p.menu) return;
   const prop = w.floor.props.find((q) => q.id === p.menu!.propId);
   if (!prop) return;
@@ -499,301 +600,30 @@ function doAction(w: World, p: Player, a: Action): void {
   if (a.type === 'elevator') {
     if (p.menu.kind !== 'elevator') return;
     p.menu = null;
-    if (a.choice === 'cashOut') { w.status = 'won'; w.endT = 0.8; }
-    else enterFloor(w, w.floorIndex + 1);
-    return;
-  }
-  if (a.type === 'lock' && p.menu.kind === 'slot') {
-    if ((prop.spinT ?? 0) > 0) return;
-    toggleLock(p.weapon, a.what, a.index);
-    w.events.push({ type: 'sound', name: 'lock' });
-  } else if (a.type === 'spin' && p.menu.kind === 'slot') {
-    // D25 — the equipped weapon is "in" the machine; pay chips, the reels spin
-    if ((prop.spinT ?? 0) > 0) return;
-    const cost = spinCost(p.weapon);
-    if (p.chips < cost) return void deny();
+    if (a.choice === 'cashOut') { if (w.floor.def.kind === 'club') { w.status = 'won'; w.endT = 0.8; } }
+    else enterFloor(w, w.floorIndex + 1, a.theme && w.floor.next.includes(a.theme) ? a.theme : w.floor.next[0]);
+  } else if (a.type === 'm' && prop.machine) machineAction(w, p, prop, a.op, a.n ?? 0);
+  else if (a.type === 'blackjack' && p.menu.kind === 'blackjack') blackjackMove(w, p, a.move);
+  else if (a.type === 'swapPart' && p.menu.kind === 'cashier') {
+    // trade one part between your two guns
+    const g = p.weapon, o = p.stash, cost = cashierPrice(w, p, 'swap');
+    if (!o || !g.parts[a.slot] || !o.parts[a.slot] || p.chips < cost) return void deny();
     p.chips -= cost;
-    w.stats.spins++;
-    prop.pending = rollSpin(p.weapon, rngOf(w));
-    prop.spinT = GEAR_TUNING.spinTime;
-    prop.spinPlayer = p.id;
-    w.events.push({ type: 'spinStart', propId: prop.id });
-  } else if (a.type === 'blackjack' && p.menu.kind === 'blackjack') {
-    blackjackMove(w, p, a.move);
+    [g.parts[a.slot], o.parts[a.slot]] = [o.parts[a.slot], g.parts[a.slot]];
+    refreshGear(g); refreshGear(o);
+    p.mag = Math.min(p.mag, gunStats(p).magSize);
+    w.events.push({ type: 'sound', name: 'buy' });
   } else if (a.type === 'buy' && p.menu.kind === 'cashier') {
     // D20 — chips for health, ammo and durability repairs
-    const st = effectiveStats(p.weapon);
-    if (a.item === 'health') {
-      if (p.chips < CASHIER.healthPrice || p.hp >= p.maxHp) return void deny();
-      p.chips -= CASHIER.healthPrice; healPlayer(p, CASHIER.healthAmount);
-    } else if (a.item === 'ammo') {
-      if (p.chips < CASHIER.ammoPrice) return void deny();
-      p.chips -= CASHIER.ammoPrice; p.reserve += st.magSize * CASHIER.ammoMags;
+    const cost = cashierPrice(w, p, a.item);
+    if (p.chips < cost || (a.item === 'health' && p.hp >= p.maxHp) || (a.item === 'repair' && p.weapon.durability >= GEAR_TUNING.maxDurability)) return void deny();
+    p.chips -= cost;
+    if (a.item === 'health') healPlayer(p, CASHIER.healthAmount);
+    else if (a.item === 'ammo') {
+      p.reserve += gunStats(p).magSize * CASHIER.ammoMags;
       if (p.stash) p.stash.reserve += effectiveStats(p.stash).magSize * CASHIER.ammoMags; // both guns are topped up
-    } else {
-      const cost = repairCost(p.weapon);
-      if (cost <= 0 || p.chips < cost) return void deny();
-      p.chips -= cost; p.weapon.durability = GEAR_TUNING.maxDurability;
-    }
+    } else p.weapon.durability = GEAR_TUNING.maxDurability;
     w.events.push({ type: 'sound', name: 'buy' });
-  }
-}
-
-export function repairCost(g: Gear): number {
-  return Math.ceil((GEAR_TUNING.maxDurability - g.durability) * CASHIER.repairPricePerPoint);
-}
-
-// ---------------------------------------------------------------- everything else
-
-function stepProps(w: World, dt: number): void {
-  for (const prop of w.floor.props) {
-    if (prop.kind !== 'slot' || !prop.spinT || prop.spinT <= 0) continue;
-    prop.spinT -= dt;
-    if (prop.spinT <= 0) {
-      prop.spinT = 0;
-      const p = w.players.find((q) => q.id === prop.spinPlayer);
-      const r = prop.pending;
-      prop.pending = null;
-      if (p && r) {
-        applySpin(p.weapon, r);
-        p.mag = Math.min(p.mag, effectiveStats(p.weapon).magSize);
-        prop.lastFeature = r.feature;
-        if (r.feature) w.stats.features++;
-        w.events.push({ type: 'spinEnd', propId: prop.id, feature: r.feature });
-      }
-    }
-  }
-}
-
-/** Safety net: during a boss fight, a player with no spare ammo gets an ammo box now and then. */
-function stepDirector(w: World, dt: number): void {
-  const f = w.floor;
-  if (!f.bossAwake || f.objectiveDone) return;
-  f.spawnT -= dt;
-  if (f.spawnT > 0) return;
-  f.spawnT = DROPS.mercyAmmoEvery;
-  const needy = w.players.find((p) => !p.dead && p.reserve === 0 && inBossRoom(f, p.x, p.y));
-  if (needy && !w.pickups.some((k) => k.kind === 'ammo' && inBossRoom(f, k.x, k.y))) {
-    const pk = spawnPickup(w, 'ammo', needy.x, needy.y, 1, undefined, 260);
-    pk.age = -0.6; // give it a moment to scatter before it can be grabbed
-  }
-}
-
-/** The boss fight starts when a player walks properly into the boss room. The doorway seals until it is over. */
-function stepBossRoom(w: World, dt: number): void {
-  const f = w.floor, br = f.bossRoom;
-  if (!br || f.objectiveDone) return;
-  if (f.bossAwake) { f.fightT += dt; return; }
-  const first = w.players.find((p) => !p.dead && inBossRoom(f, p.x, p.y) && p.y < (br.ty + br.th - 1) * TILE);
-  if (!first) return;
-  f.bossAwake = true; f.fightT = 0;
-  for (const i of f.gate) f.tiles[i] = T_SOLID;
-  f.gateClosed = true;
-  // nobody gets left outside
-  for (const p of w.players) if (!p.dead && p !== first && !inBossRoom(f, p.x, p.y)) { p.x = first.x; p.y = first.y; p.menu = null; }
-  const boss = w.enemies.find((e) => e.bossRoom && (ENEMIES[e.type].boss || ENEMIES[e.type].miniBoss));
-  for (const e of w.enemies) if (e.bossRoom) e.angry = true;
-  w.events.push({ type: 'bossRoomEntered', boss: boss?.type ?? 'groom' });
-}
-
-function stepProjectiles(w: World, dt: number): void {
-  const f = w.floor;
-  for (const pr of w.projectiles) {
-    if (pr.dead) continue;
-    if (pr.homing > 0 && !pr.fromPlayer) {
-      // steer gently toward the nearest player
-      let tgt: Player | null = null, bd = Infinity;
-      for (const p of w.players) { const d = dist(pr.x, pr.y, p.x, p.y); if (!p.dead && !p.inSafeRoom && d < bd) { bd = d; tgt = p; } }
-      if (tgt) {
-        const cur = Math.atan2(pr.vy, pr.vx), want = Math.atan2(tgt.y - pr.y, tgt.x - pr.x);
-        let da = want - cur; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
-        const na = cur + Math.max(-pr.homing * dt, Math.min(pr.homing * dt, da)), sp = Math.hypot(pr.vx, pr.vy);
-        pr.vx = Math.cos(na) * sp; pr.vy = Math.sin(na) * sp;
-      }
-    }
-    const wasSafe = isSafeTile(tileAtWorld(f, pr.x, pr.y));
-    const ox = pr.x, oy = pr.y;
-    pr.x += pr.vx * dt; pr.y += pr.vy * dt;
-    pr.life -= dt;
-    const t = tileAtWorld(f, pr.x, pr.y);
-    // safe rooms: nothing flies in or out
-    if (isSafeTile(t) !== wasSafe) { endProjectile(w, pr, ox, oy); continue; }
-    if (tileHeight(t) > 20) {
-      if (pr.fromPlayer && hitCrack(w, pr.x, pr.y, pr.charged)) { endProjectile(w, pr, ox, oy); continue; }
-      if (pr.bounces > 0) {
-        pr.bounces--;
-        // work out which side we hit and flip that direction
-        if (tileHeight(tileAtWorld(f, ox + pr.vx * dt, oy)) > 20) pr.vx = -pr.vx;
-        if (tileHeight(tileAtWorld(f, ox, oy + pr.vy * dt)) > 20) pr.vy = -pr.vy;
-        pr.x = ox; pr.y = oy;
-      } else { endProjectile(w, pr, ox, oy); continue; }
-    }
-    if (pr.life <= 0) { endProjectile(w, pr, pr.x, pr.y); continue; }
-
-    if (pr.fromPlayer) {
-      const owner = w.players.find((p) => p.id === pr.ownerId) ?? null;
-      for (const e of w.enemies) {
-        if (e.dead || pr.hit.includes(e.id)) continue;
-        const def = ENEMIES[e.type];
-        if (dist(pr.x, pr.y, e.x, e.y - 6) > pr.radius + enemyRadius(e) + 4) continue;
-        if (e.type === 'pitboss' && e.state === 'counter') {
-          // D29 — countered! The hit is thrown straight back.
-          const ai = def.ai;
-          const tgt = owner ?? w.players[0];
-          const d = dist(e.x, e.y, tgt.x, tgt.y) || 1;
-          spawnProjectile(w, {
-            kind: 'reflect', x: e.x, y: e.y, vx: ((tgt.x - e.x) / d) * ai.reflectSpeed, vy: ((tgt.y - e.y) / d) * ai.reflectSpeed,
-            damage: pr.charged ? ai.reflectChargedDamage : ai.reflectDamage, radius: 7, life: 2,
-          });
-          w.events.push({ type: 'counter', x: e.x, y: e.y });
-          pr.dead = true;
-          break;
-        }
-        if (pr.explode > 0) { endProjectile(w, pr, pr.x, pr.y); break; }
-        const st = owner ? effectiveStats(owner.weapon) : null;
-        const gun = pr.kind !== 'chip' && !pr.parried;
-        hurtEnemy(w, e, pr.damage, owner, gun && st ? st.critBonus : 0);
-        if (owner && st && gun && st.vampire > 0) healPlayer(owner, st.vampire);
-        if (pr.knockback > 0 && !def.boss && !def.miniBoss) {
-          const sp = Math.hypot(pr.vx, pr.vy) || 1;
-          e.kx += (pr.vx / sp) * pr.knockback; e.ky += (pr.vy / sp) * pr.knockback;
-        }
-        pr.hit.push(e.id);
-        if (pr.pierce > 0) pr.pierce--; else { pr.dead = true; break; }
-      }
-    } else {
-      for (const p of w.players) {
-        if (p.dead || p.inSafeRoom) continue;
-        const d = dist(pr.x, pr.y, p.x, p.y);
-        if (p.parryT > 0 && !pr.unblockable && p.classId === 'slick' && d < parryRadius(p) + pr.radius) {
-          // Slick's Focus soaks the shot up instead of sending it back
-          addCount(p, 1);
-          pr.dead = true;
-          w.events.push({ type: 'absorb', x: pr.x, y: pr.y });
-          break;
-        }
-        if (p.parryT > 0 && !pr.unblockable && d < parryRadius(p) + pr.radius) {
-          // parried: the shot is sent back where the player is aiming, faster and much harder
-          const sp = Math.hypot(pr.vx, pr.vy) * PARRY.reflectSpeedMult;
-          const st = effectiveStats(p.weapon);
-          pr.fromPlayer = true; pr.ownerId = p.id; pr.parried = true; pr.homing = 0; pr.effect = '';
-          pr.vx = Math.cos(p.aim) * sp; pr.vy = Math.sin(p.aim) * sp;
-          pr.damage = Math.max(pr.damage * PARRY.reflectDamageMult, st.damage * st.pellets * PARRY.reflectWeaponMult);
-          pr.life = 1.2; pr.bounces = 0; pr.hit = [];
-          parrySuccess(w, p, false);
-          break;
-        }
-        if (d > pr.radius + PLAYER.radius) continue;
-        if (damagePlayer(w, p, pr.damage)) {
-          if (pr.effect === 'slow') p.slowT = Math.max(p.slowT, 2.5);
-          if (pr.effect === 'weak') p.weakT = Math.max(p.weakT, 6);
-          pr.dead = true; break;
-        }
-      }
-    }
-  }
-}
-
-function endProjectile(w: World, pr: Projectile, x: number, y: number): void {
-  pr.dead = true;
-  if (pr.explode > 0 && pr.fromPlayer) explodeAt(w, x, y, pr.explode, pr.damage, w.players.find((p) => p.id === pr.ownerId) ?? null);
-  // a thrown chip that missed lands on the floor and can be picked back up
-  // (only chips a player actually paid for: the High Roller's chip rings are worth nothing and leave nothing)
-  if (pr.kind === 'chip' && pr.chipValue > 0 && pr.hit.length === 0) {
-    const pk = spawnPickup(w, 'chips', x, y, pr.chipValue, undefined, 0);
-    pk.vx = 0; pk.vy = 0;
-  }
-}
-
-function stepShockwaves(w: World, dt: number): void {
-  for (const s of w.shockwaves) {
-    s.r += s.speed * dt;
-    if (s.r >= s.maxR) { s.dead = true; continue; }
-    for (const p of w.players) {
-      if (p.dead || p.inSafeRoom || s.hit.includes(p.id)) continue;
-      const d = dist(s.x, s.y, p.x, p.y);
-      // the wave rolls along the floor: parry it, or dash through it
-      if (Math.abs(d - s.r) > 16) continue;
-      if (p.parryT > 0) { s.hit.push(p.id); parrySuccess(w, p, false); }
-      else if (damagePlayer(w, p, s.damage)) s.hit.push(p.id);
-    }
-  }
-}
-
-/** Warning circles on the floor that go off, and the puddles / clouds they leave behind. */
-function stepZones(w: World, dt: number): void {
-  for (const z of w.zones) {
-    const inside = (p: Player) => !p.dead && !p.inSafeRoom && dist(z.x, z.y, p.x, p.y) < z.r + PLAYER.radius - 4;
-    const debuff = (p: Player) => {
-      if (z.effect === 'slow') p.slowT = Math.max(p.slowT, z.effectTime);
-      if (z.effect === 'weak') p.weakT = Math.max(p.weakT, z.effectTime);
-    };
-    if (z.delay > 0) {
-      z.delay -= dt;
-      if (z.delay > 0) continue;
-      w.events.push({ type: 'zone', x: z.x, y: z.y, look: z.look });
-      for (const p of w.players) if (inside(p) && damagePlayer(w, p, z.damage)) debuff(p);
-      if (z.life <= 0) z.dead = true;
-      continue;
-    }
-    z.life -= dt;
-    if (z.life <= 0) { z.dead = true; continue; }
-    for (const p of w.players) {
-      if (!inside(p) || p.dashT > 0) continue;
-      debuff(p);
-      if (z.tick > 0) damagePlayer(w, p, z.tick * PLAYER.hurtInvuln, true);
-    }
-  }
-}
-
-/** Laser beams: a thin warning line first, then they burn whatever they sweep across. Walls block them. */
-function stepBeams(w: World, dt: number): void {
-  const f = w.floor;
-  for (const b of w.beams) {
-    const owner = w.enemies.find((e) => e.id === b.ownerId && !e.dead);
-    if (!owner) { b.dead = true; continue; }
-    if (b.delay > 0) b.delay -= dt;
-    else { b.life -= dt; b.angle += b.turn * dt; if (b.life <= 0) { b.dead = true; continue; } }
-    const ox = owner.x, oy = owner.y, cx = Math.cos(b.angle), cy = Math.sin(b.angle);
-    b.reach = b.length;
-    for (let d = 24; d < b.length; d += 12) if (tileHeight(tileAtWorld(f, ox + cx * d, oy + cy * d)) > 20) { b.reach = d; break; }
-    if (b.delay > 0) continue;
-    for (const p of w.players) {
-      if (p.dead || p.inSafeRoom) continue;
-      const along = Math.max(0, Math.min(b.reach, (p.x - ox) * cx + (p.y - oy) * cy));
-      if (dist(p.x, p.y, ox + cx * along, oy + cy * along) < b.width / 2 + PLAYER.radius - 3) damagePlayer(w, p, b.damage);
-    }
-  }
-}
-
-function stepPickups(w: World, dt: number): void {
-  for (const pk of w.pickups) {
-    pk.age = pk.keep ? Math.min(1, pk.age + dt) : pk.age + dt;
-    const fr = Math.pow(0.02, dt);
-    pk.vx *= fr; pk.vy *= fr;
-    const nx = pk.x + pk.vx * dt, ny = pk.y + pk.vy * dt;
-    if (tileHeight(tileAtWorld(w.floor, nx, ny)) < 20) { pk.x = nx; pk.y = ny; } else { pk.vx = 0; pk.vy = 0; }
-    if (pk.kind === 'gear') continue; // gear is picked up with E
-    if (pk.age > DROPS.pickupLife) { pk.dead = true; continue; }
-    if (pk.age < 0.35) continue;
-    for (const p of w.players) {
-      if (p.dead) continue;
-      const d = dist(pk.x, pk.y, p.x, p.y);
-      if (d < PLAYER.pickupRadius) {
-        pk.dead = true;
-        if (pk.kind === 'chips') { p.chips += pk.value; w.stats.chipsEarned += pk.value; }
-        else if (pk.kind === 'health') healPlayer(p, pk.value);
-        else if (pk.kind === 'ammo') {
-          p.reserve += Math.round(effectiveStats(p.weapon).magSize * DROPS.ammoBoxMags);
-          if (p.stash) p.stash.reserve += Math.round(effectiveStats(p.stash).magSize * DROPS.ammoBoxMags); // both guns
-        }
-        w.events.push({ type: 'pickup', kind: pk.kind, value: pk.value, playerId: p.id });
-        break;
-      } else if (d < PLAYER.magnetRadius) {
-        const pull = 420 * dt;
-        pk.x += ((p.x - pk.x) / d) * pull; pk.y += ((p.y - pk.y) / d) * pull;
-      }
-    }
   }
 }
 
