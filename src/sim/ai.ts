@@ -118,9 +118,9 @@ export const zone = zoneAt;
 
 // Patterns that use the whole boss room. Every one shows a warning first and always leaves a way through.
 
-/** The boss room in pixels (or a box around the boss, if he was let out on the open floor). */
+/** The boss room (or this guest's challenge room) in pixels (or a box around the boss, if he was let out on the open floor). */
 export function arena(w: World, e: Enemy): { x0: number; y0: number; x1: number; y1: number } {
-  const b = e.bossRoom ? w.floor.bossRoom : undefined;
+  const b = e.bossRoom ? w.floor.bossRoom : w.floor.sideRooms.find((r) => r.id === e.room);
   return b ? { x0: b.tx * TILE, y0: b.ty * TILE, x1: (b.tx + b.tw) * TILE, y1: (b.ty + b.th) * TILE } : { x0: e.x - 620, y0: e.y - 460, x1: e.x + 620, y1: e.y + 460 };
 }
 const box = (w: World, x0: number, y0: number, x1: number, y1: number, delay: number, damage: number, look: Zone['look']) => {

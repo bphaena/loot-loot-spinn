@@ -6,7 +6,7 @@ import { CHIP_DENOMS, CHIP_THROW, ELITES, PARRY, SLICK, TILE } from '../data/bal
 import { ENEMIES } from '../data/enemies';
 import { BONUS, MACHINES } from '../data/machines';
 import { RARITIES, rarityInk } from '../data/rarities';
-import { SIDE_GAMES } from '../data/rooms';
+import { lightRadius, SIDE_GAMES } from '../data/rooms';
 import { WEAPON_BASES } from '../data/weapons';
 import { gunStats } from '../sim/charms';
 import { armour, chipIdxForValue, parryRadius } from '../sim/core';
@@ -303,15 +303,16 @@ export class WorldView {
       if (counter) { g.lineStyle(5, 0xffd23e, 0.9).strokeCircle(e.x, e.y - 40, 62 + Math.sin(time / 50) * 5); u.text(e.x, top - 8, 'COUNTER STANCE: DO NOT SHOOT', 17, '#ffd23e', 0.5, 1); }
       else if (e.stunT > 0) u.text(e.x, top + 2, '★ STUNNED ★', 14, '#8ad8ff', 0.5, 1);
       else if (cantParry) u.text(e.x, top + 4, "!! CAN'T PARRY: DASH !!", 16, '#d08aff', 0.5, 1);
-      else if (winding && !(e.type === 'statue')) u.loud(e.x, top + 4, '!', 38, '#ff3b3b', 0.5, 1);
+      else if (winding && !(e.type === 'statue')) u.loud(e.x, top + (e.card ? -46 : 4), '!', 38, '#ff3b3b', 0.5, 1);
       else if (e.state === 'dazed') u.text(e.x, top + 2, '@_@', 14, '#9a9aff', 0.5, 1);
       if (machine) this.reels(time, e, v);
       if (e.type === 'target') return;
       if (e.card) {
         // the 21 Club: what this guest is worth
-        const room = w.floor.sideRooms.find((q) => q.id === e.room), sum = (room?.sum ?? 0) + e.card, y = top - 24 + Math.sin(time / 200 + e.id) * 3, ink = sum === 21 ? 0xffd23e : sum > 21 ? 0xff5a5a : 0xffffff;
+        const room = w.floor.sideRooms.find((q) => q.id === e.room), sum = (room?.sum ?? 0) + e.card, C = SIDE_GAMES.club21, swapping = !!room && room.stage > 0 && room.t % C.swapEvery > C.swapEvery - C.swapWarn, y = top - 24 + Math.sin(time / (swapping ? 28 : 200) + e.id) * (swapping ? 5 : 3), ink = sum === 21 ? 0xffd23e : sum > 21 ? 0xff5a5a : 0xffffff;
         if (sum === 21) u.glow(e.x, y, 44, 0xffd23e, 0.7);
         g.fillStyle(0x0a0610, 1).fillRoundedRect(e.x - 17, y - 22, 34, 44, 6); g.fillStyle(ink, 1).fillRoundedRect(e.x - 14, y - 19, 28, 38, 4);
+        if (swapping) g.lineStyle(4, 0x5af0ff, 1).strokeRoundedRect(e.x - 19, y - 24, 38, 48, 7); // about to change owners
         u.loud(e.x, y, String(e.card), 25, '#16101c').setStroke('#ffffff', 0); 
       }
       if (def.boss) { if (!e.bossRoom || w.floor.bossAwake) { const t = bossTrick(w, e); if (t && !counter) u.text(e.x, e.y + 26, t.open ? '▼ NOW! ▼' : t.text, t.open ? 20 : 12, t.open ? (Math.floor(time / 90) % 2 ? '#ffe14a' : '#ffffff') : '#b8b8d8', 0.5, 0); } return; }
@@ -425,7 +426,7 @@ export class WorldView {
     }
     for (const room of w.floor.sideRooms) if (room.light) {
       // THE HOT SEAT
-      const l = room.light, R = SIDE_GAMES.hotseat.radius, im = this.lights[n] ?? (this.lights[n] = this.scene.add.image(0, 0, 'fx_glow').setBlendMode(ADD).setDepth(0.9)); n++;
+      const l = room.light, R = lightRadius(room.fill), im = this.lights[n] ?? (this.lights[n] = this.scene.add.image(0, 0, 'fx_glow').setBlendMode(ADD).setDepth(0.9)); n++;
       im.setPosition(l.x, l.y).setScale(R / 18).setTint(0xfff2a0).setAlpha(0.95).setVisible(true);
       g.fillStyle(0xfff2a0, 0.22 + Math.sin(time / 200) * 0.05).fillCircle(l.x, l.y, R); g.lineStyle(5, 0xffd23e, 0.9).strokeCircle(l.x, l.y, R);
       g.lineStyle(10, 0x9aff6a, 0.9).beginPath().arc(l.x, l.y, R + 10, -Math.PI / 2, -Math.PI / 2 + 6.283 * room.fill).strokePath();

@@ -188,3 +188,13 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - Four floors got a second palette instead of a new look: blue Penny Slots, cherry-blossom Spa, big-top Magic Show, copper Counting Room. The original colours still turn up about half the time.
 - Centrepieces are flat paint, never obstacles. The pale ones are faded into the floor so white shots still show up on them.
 - New furniture joins the old lists (gumball machine, mannequin, stone lantern, mirror ball, shark tank, skeleton, birdcage, open safe). It blocks the way exactly like the furniture it stands in for.
+
+## Bigger maps, harder challenge rooms (owner asked 2027-01-01: "EXPAND the map sizes and challenge rooms so they're actually difficult and spacious")
+- Fight floors have about 1.75 times the floor space, with the same layouts and looks. The mazes stay out. Boss rooms, the rest floor, the penthouse and the roof keep their size.
+- Packs grew with the space, and some of them now guard slot machines, so the extra room has a point.
+- Every guest drops less (`dropScale` 0.55 to 0.32). Without that, more guests meant twice the charms and the bosses fell over.
+- Challenge rooms went from 22 x 14 to 32 x 20. Same four games; each got one or two new twists instead of being replaced.
+- A strong gun used to finish the VIP Room in about 11 seconds without a scratch. Guests in challenge rooms now have a limit on how fast they can lose health (`grit` in `src/data/rooms.ts`).
+- The Hot Seat has a 90 second limit, so nobody can stand there collecting chips for ever.
+- Pharma Reps come one at a time in challenge rooms and are never the Bouncer: two of them healed each other for ever and the door never opened.
+- Runs are about 40% longer. Fewer floors would bring that back; ask the owner.

@@ -1,9 +1,10 @@
 // Challenge rooms, and the big whole-room attacks the bosses use: hard, but there is always a way through.
 import { describe, expect, it } from 'vitest';
 import { ENEMIES } from '../src/data/enemies';
-import { SIDE_GAMES, type SideKind } from '../src/data/rooms';
+import { lightRadius, SIDE_GAMES, type SideKind } from '../src/data/rooms';
 import { checker, columns, curtain, lanes, march } from '../src/sim/ai';
-import { hurtEnemy } from '../src/sim/core';
+import { hurtEnemy, rngOf } from '../src/sim/core';
+import { sideRoomAt, SIDE_SIZE } from '../src/sim/map';
 import { Rng } from '../src/sim/rng';
 import { canMake, dealHand, patchColor } from '../src/sim/rooms';
 import { createWorld, enterFloor } from '../src/sim/sim';
@@ -63,6 +64,46 @@ describe('THE 21 CLUB', () => {
   });
 });
 
+describe('challenge rooms are big and hard', () => {
+  it('every one is bigger than the screen, and every fight floor has room for all of its rooms', () => {
+    expect(SIDE_SIZE.w * 48).toBeGreaterThan(1280); expect(SIDE_SIZE.h * 48).toBeGreaterThan(720);
+    let missing = 0;
+    for (let seed = 1; seed <= 12; seed++) { const w = createWorld(seed); for (const i of [0, 1, 2, 3, 5, 6, 7, 8]) { enterFloor(w, i); const r = w.floor.sideRooms; missing += w.floor.def.sideRooms - r.length; expect(new Set(r.map((q) => q.kind)).size).toBe(r.length); expect(r.length).toBeGreaterThanOrEqual(1); } }
+    expect(missing).toBeLessThanOrEqual(6);
+  });
+  it('no gun melts a guest in there, and the same guest outside goes down in one', () => {
+    const { w, p, r } = room('vip'), e = mine(w, r)[0]; e.shield = 0;
+    for (let i = 0; i < 20; i++) hurtEnemy(w, e, 1e9, p);
+    expect(e.dead).toBe(false); let t = 0; while (!e.dead && t < 10) { run(w, 0.1); t += 0.1; hurtEnemy(w, e, 1e9, p); }
+    expect(t).toBeGreaterThan(0.8); expect(t).toBeLessThan(5);
+    const out = mine(w, r)[0]; out.shield = 0; out.room = -1; hurtEnemy(w, out, 1e9, p); expect(out.dead).toBe(true);
+  });
+  it('the bouncers are never both healers, and somebody out of bullets is thrown some', () => {
+    for (let k = 0; k < 12; k++) {
+      const { w, r } = room('vip'); w.seed = k; w.floor.def = { ...w.floor.def, theme: 'clinic' }; r.stage = SIDE_GAMES.vip.rounds.length - 2; w.enemies = [];
+      for (let i = 0; i < k; i++) rngOf(w).next();
+      run(w, 0.05); expect(mine(w, r).filter((e) => e.elite === 'champ').length).toBe(2); expect(mine(w, r).filter((e) => e.type === 'rep').length).toBeLessThanOrEqual(1); expect(mine(w, r).some((e) => e.elite === 'champ' && e.type === 'rep')).toBe(false);
+    }
+    const { w, p } = room('vip'); w.pickups = []; p.reserve = 0; p.x += 200; let ammo = false;
+    for (let i = 0; i < 100 && !ammo; i++) { p.reserve = 0; run(w, 0.1); ammo = w.pickups.some((q) => q.kind === 'ammo'); } expect(ammo).toBe(true);
+  });
+  it('a guest knocked into the doorway comes back into the room', () => {
+    const { w, r } = room('vip'), e = mine(w, r)[0]; e.stunT = 9; e.x = r.doorX; e.y = r.doorY; run(w, 0.05);
+    expect(sideRoomAt(w.floor, e.x, e.y)).toBe(r);
+  });
+  it('THE 21 CLUB: after the first hand the cards change owners, but never change', () => {
+    const { w, r } = room('club21'); r.stage = 1; for (const e of mine(w, r)) e.stunT = 99;
+    const before = mine(w, r).map((e) => e.card); run(w, SIDE_GAMES.club21.swapEvery + 0.1); const after = mine(w, r).map((e) => e.card);
+    expect(after).not.toEqual(before); expect([...after].sort()).toEqual([...before].sort());
+  });
+  it('THE HOT SEAT: the light closes in, drinks are thrown, and hiding gets you booed off', () => {
+    const { w, p, r } = room('hotseat'); expect(lightRadius(1)).toBeLessThan(lightRadius(0)); let drinks = 0;
+    p.x = (r.tx + 1.5) * 48; p.y = (r.ty + 1.5) * 48;
+    for (let i = 0; i < SIDE_GAMES.hotseat.limit + 2 && r.state === 'active'; i++) { r.fill = 0; p.x = (r.tx + 1.5) * 48; p.y = (r.ty + 1.5) * 48; run(w, 1); drinks += w.zones.length; }
+    expect(drinks).toBeGreaterThan(10); expect(r.state).toBe('lost'); expect(mine(w, r).length).toBe(0);
+  });
+});
+
 describe('the other challenge rooms', () => {
   it('THE HOT SEAT: the bar only fills in the light, the light moves, and they keep coming', () => {
     const { w, p, r } = room('hotseat'); p.x = r.light!.x; p.y = r.light!.y;
@@ -82,7 +123,7 @@ describe('the other challenge rooms', () => {
     }
     expect(r.state).toBe('won'); expect(small).toBe(2); expect(fast).toBeLessThan(slow * 0.7);
   });
-  it('VIP ROOM: three rounds, and the bouncer in the last one', () => {
+  it('VIP ROOM: four rounds, and the bouncer in the last one', () => {
     const { w, p, r } = room('vip'); let bouncer = false;
     for (let i = 0; i < 100 && r.state === 'active'; i++) { bouncer ||= mine(w, r).some((e) => e.elite === 'champ'); for (const e of mine(w, r)) beat(w, p, e); run(w, 0.1); }
     expect(r.state).toBe('won'); expect(bouncer).toBe(true);

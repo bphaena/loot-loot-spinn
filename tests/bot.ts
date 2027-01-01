@@ -4,6 +4,7 @@
 import { TILE } from '../src/data/balance';
 import { ENEMIES } from '../src/data/enemies';
 import { MACHINES } from '../src/data/machines';
+import { lightRadius } from '../src/data/rooms';
 import { damageMult, charmCount } from '../src/sim/charms';
 import { gunPower } from '../src/sim/gear';
 import { driveMult } from '../src/sim/liveGames';
@@ -115,6 +116,7 @@ export class Bot {
     // where a shot will be when we could be there
     const shots = w.projectiles.filter((q) => !q.fromPlayer && d(q) < 460);
     const inWay = (x: number, y: number) => { const at = Math.hypot(x - p.x, y - p.y) / 205; let n = 0; for (const q of shots) for (const t of [at, at + 0.2, at + 0.4]) { const u = Math.max(0, t - q.wait); if (Math.hypot(q.x + q.vx * u - x, q.y + q.vy * u - y) < q.radius + 22) { n++; break; } } return n; };
+    const stage = room?.state === 'active' ? room.light : null;
     this.dodge.t -= 1 / 60;
     if (this.dodge.t <= 0) {
       this.dodge = { x: 0, y: 0, t: 0.32 - 0.24 * s };
@@ -124,7 +126,7 @@ export class Bot {
         for (const r2 of [45, 95, 150, 210, 275]) for (let k = 0; k < 16; k++) {
           const a = (k / 16) * 6.283, x = p.x + Math.cos(a) * r2, y = p.y + Math.sin(a) * r2;
           if (tileHeight(tileAt(f, Math.floor(x / TILE), Math.floor(y / TILE))) > 0) continue;
-          const c = bad(x, y) * 10 + r2 / 40;
+          const c = bad(x, y) * 10 + r2 / 40 + (stage && Math.hypot(x - stage.x, y - stage.y) > lightRadius(room!.fill) - 10 ? 8 : 0); // on stage, stay in the light if you can
           if (c < best) { best = c; this.dodge.x = Math.cos(a); this.dodge.y = Math.sin(a); }
         }
       }
@@ -221,8 +223,9 @@ export class Bot {
     const heart = w.pickups.filter((k) => k.kind !== 'gear' && k.kind !== 'prize' && k.age > 0.3 && d(k) < 330 && (k.kind !== 'health' || p.hp < p.maxHp - 5)).sort((a, b) => d(a) - d(b))[0];
     if (heart) return { x: heart.x, y: heart.y, key: 'pick' + heart.id };
     if (!this.o.noSpins) {
-      const m = f.props.filter((q) => q.machine && this.wants(w, q.machine.kind, q.id) && (!sideRoomAt(f, q.x, q.y) || sideRoomAt(f, q.x, q.y)!.state === 'won')).sort((a, b) => d(a) - d(b))[0];
-      if (m && (d(m) < (this.key.startsWith('m') ? 1800 : 1500) || f.def.kind !== 'fight')) return at(m, 'm');
+      const on = (q: { id: number }) => this.key === 'm' + idx + ':' + q.id; // once on the way to one, see it through, even if the way there leads round the back of a room
+      const m = f.props.filter((q) => q.machine && this.wants(w, q.machine.kind, q.id) && (!sideRoomAt(f, q.x, q.y) || sideRoomAt(f, q.x, q.y)!.state === 'won')).sort((a, b) => (on(a) ? -1 : on(b) ? 1 : d(a) - d(b)))[0];
+      if (m && (d(m) < 1500 || on(m) || f.def.kind !== 'fight')) return at(m, 'm');
     }
     const table = f.props.find((q) => q.kind === 'buffetTable' && !q.used);
     if (table && p.hp < p.maxHp * 0.7) return at(table, 'eat');

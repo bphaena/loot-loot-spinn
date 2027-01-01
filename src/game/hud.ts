@@ -7,7 +7,7 @@ import { CHARMS } from '../data/charms';
 import { COASTER } from '../data/coaster';
 import { ENEMIES } from '../data/enemies';
 import { rarityInk } from '../data/rarities';
-import { SIDE_GAMES } from '../data/rooms';
+import { lightRadius, SIDE_GAMES } from '../data/rooms';
 import { ruleById } from '../data/rules';
 import { sampleById } from '../data/samples';
 import { PARTS } from '../data/weapons';
@@ -30,6 +30,7 @@ export class Hud {
   private miniG: Phaser.GameObjects.Graphics;
   private explored = new Uint8Array(0);
   private exploreT = 0;
+  private mini = 2; // dots on screen for each tile on the map
   private bossFound = false;
   private shownHp = 100; private chipPop = 0; private lastChips = 0; private shownChips = 0; private bossHp = 1;
 
@@ -43,9 +44,10 @@ export class Hud {
     if (tex.exists('minimap')) tex.remove('minimap');
     this.explored = new Uint8Array(f.w * f.h); this.bossFound = f.def.kind === 'penthouse'; this.exploreT = 0;
     if (f.def.kind !== 'fight') return;
+    this.mini = Math.min(2, 244 / f.w); // big floors still fit in the corner
     const mc = document.createElement('canvas'); mc.width = f.w; mc.height = f.h;
     this.miniTex = tex.addCanvas('minimap', mc)!;
-    this.miniImg = this.scene.add.image(W - 20 - f.w * 2, 46, 'minimap').setOrigin(0).setScale(2).setScrollFactor(0).setDepth(100000.5).setAlpha(0.92);
+    this.miniImg = this.scene.add.image(W - 20 - f.w * this.mini, 46, 'minimap').setOrigin(0).setScale(this.mini).setScrollFactor(0).setDepth(100000.5).setAlpha(0.92);
   }
 
   /** Mark the tiles around the player as seen and paint them onto the minimap. */
@@ -136,7 +138,7 @@ export class Hud {
         u.loud(640, 112, `${room.sum}`, 60, room.sum > 15 ? '#ffd23e' : '#ffffff'); u.text(640, 150, crew ? 'THE PIT CREW IS HERE' : `you need exactly 21. That is ${21 - room.sum} more`, 14, crew ? '#ff8a8a' : '#ffffff', 0.5, 0.5);
         u.text(640, 170, `HAND ${Math.min(G.club21.hands, room.stage + 1)} OF ${G.club21.hands}     BUSTS ${room.busts} / ${G.club21.maxBusts}`, 12, '#c8b8e0', 0.5, 0.5);
       } else if (room.kind === 'vip') u.loud(640, 100, `ROUND ${Math.min(G.vip.rounds.length, room.stage + 1)} OF ${G.vip.rounds.length}`, 32, '#ffd23e');
-      else if (room.kind === 'hotseat') { u.bar(440, 92, 400, 22, room.fill, room.light && Math.hypot(p.x - room.light.x, p.y - room.light.y) < G.hotseat.radius ? 0xffe14a : 0x8a7aa0); u.text(640, 103, 'STAY IN THE LIGHT', 14, '#ffffff', 0.5, 0.5); }
+      else if (room.kind === 'hotseat') { u.bar(440, 92, 400, 22, room.fill, room.light && Math.hypot(p.x - room.light.x, p.y - room.light.y) < lightRadius(room.fill) ? 0xffe14a : 0x8a7aa0); u.text(640, 103, `STAY IN THE LIGHT     ${Math.max(0, Math.ceil(G.hotseat.limit - room.t))}s`, 14, '#ffffff', 0.5, 0.5); }
       else u.text(640, 190, `${Math.max(0, room.wave)} balls left`, 14, '#ffd23e', 0.5, 0.5);
     }
     const r = f.roulette;
@@ -198,8 +200,8 @@ export class Hud {
   private map(time: number, w: World, p: Player): void {
     const f = w.floor, mg = this.miniG.clear();
     if (!this.miniImg) return;
-    const x0 = this.miniImg.x, y0 = this.miniImg.y, at = (x: number, y: number): [number, number] => [x0 + (x / TILE) * 2, y0 + (y / TILE) * 2], seen = (x: number, y: number) => !!this.explored[Math.floor(y / TILE) * f.w + Math.floor(x / TILE)];
-    this.u.rect(x0 - 4, y0 - 4, f.w * 2 + 8, f.h * 2 + 8, 0x0b0710, 0.8); this.u.frame(x0 - 4, y0 - 4, f.w * 2 + 8, f.h * 2 + 8, 0x4a3a6a, 2);
+    const k = this.mini, x0 = this.miniImg.x, y0 = this.miniImg.y, at = (x: number, y: number): [number, number] => [x0 + (x / TILE) * k, y0 + (y / TILE) * k], seen = (x: number, y: number) => !!this.explored[Math.floor(y / TILE) * f.w + Math.floor(x / TILE)];
+    this.u.rect(x0 - 4, y0 - 4, f.w * k + 8, f.h * k + 8, 0x0b0710, 0.8); this.u.frame(x0 - 4, y0 - 4, f.w * k + 8, f.h * k + 8, 0x4a3a6a, 2);
     for (const q of f.props) {
       if (!seen(q.x, q.y)) continue;
       const [x, y] = at(q.x, q.y);
@@ -207,10 +209,10 @@ export class Hud {
       else if (q.kind === 'cashier') mg.fillStyle(0x35d455, 1).fillRect(x - 3, y - 3, 6, 6);
       else if (q.kind === 'elevator') mg.fillStyle(q.open ? 0x35d455 : 0xff5a5a, 1).fillTriangle(x - 5, y + 4, x + 5, y + 4, x, y - 5);
     }
-    for (const k of w.pickups) if ((k.kind === 'prize' || k.kind === 'gear') && seen(k.x, k.y)) { const [x, y] = at(k.x, k.y); mg.fillStyle(0xff5ad1, 1).fillRect(x - 2.5, y - 2.5, 5, 5); }
+    for (const q of w.pickups) if ((q.kind === 'prize' || q.kind === 'gear') && seen(q.x, q.y)) { const [x, y] = at(q.x, q.y); mg.fillStyle(0xff5ad1, 1).fillRect(x - 2.5, y - 2.5, 5, 5); }
     for (const e of w.enemies) if (e.angry && !ENEMIES[e.type].prop) { const [x, y] = at(e.x, e.y); mg.fillStyle(0xff3b3b, 1).fillRect(x - 1.5, y - 1.5, 3, 3); }
     const [x, y] = at(p.x, p.y); mg.fillStyle(0xffffff, 1).fillCircle(x, y, 3.4 + Math.sin(time / 150) * 0.8);
-    this.u.text(x0 + f.w, y0 + f.h * 2 + 8, 'gold: slots  red: boss', 10, '#a898c0', 0.5, 0);
+    this.u.text(x0 + (f.w * k) / 2, y0 + f.h * k + 8, 'gold: slots  red: boss', 10, '#a898c0', 0.5, 0);
   }
 
   /** Arrows at the edge of the screen: the nearest machine you can afford, loot, the boss door, the open elevator. */
