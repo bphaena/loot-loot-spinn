@@ -16,6 +16,7 @@ import { railY } from '../sim/map';
 import { patchColor } from '../sim/rooms';
 import { type Enemy, type Player, type Prop, type World, type Zone } from '../sim/types';
 import { type Lamp, paintFloor } from './floorPaint';
+import { GLOWS, paletteOf } from './sets';
 import { Lighting } from './lighting';
 import { gunKey, gunTint } from './overlays';
 import { css, Ui } from './ui';
@@ -143,11 +144,12 @@ export class WorldView {
   /** Everything that gives off light. */
   private shine(time: number, w: World): void {
     const L = this.light, f = w.floor;
-    L.begin(this.scene.cameras.main, f.def.theme);
+    L.begin(this.scene.cameras.main, paletteOf(w));
     L.lamps(time, this.lamps);
     for (const p of w.players) { L.add(p.x, p.y - 14, 330, 0xffe8c8, 0.5); if (p.jackpotT > 0) L.add(p.x, p.y, 380, 0xffd23e, 0.6); }
     for (const e of w.enemies) if (!e.dead) { const boss = ENEMIES[e.type].boss; L.add(e.x, e.y - 20, boss ? 300 : 95, e.elite ? ELITES[e.elite].color : 0xffe4d8, boss ? 0.6 : 0.4); }
     for (const p of f.props) {
+      if (p.look && GLOWS[p.look]) L.add(p.x, p.y - 24, 170, GLOWS[p.look], 0.45);
       if (p.machine) { const d = MACHINES[p.machine.kind], free = p.machine.free > 0; L.add(p.x, p.y - 10, free ? 300 : 230, free && Math.floor(time / 180) % 2 ? 0xffffff : d.color, 0.7 + Math.sin(time / 220 + p.id) * 0.12); }
       else if (p.kind === 'elevator') L.add(p.x, p.y + 20, 200, p.open ? 0x35ff70 : 0xff4040, 0.6); else if (p.kind === 'cashier') L.add(p.x, p.y, 260, 0xffe0a0, 0.6);
       else if (p.kind === 'bossSign') L.add(p.x, p.y + 20, 220, 0xff3b3b, 0.7); else if (p.kind === 'sideSign' || p.kind === 'gold' || p.kind === 'coaster') L.add(p.x, p.y + 20, 180, p.kind === 'gold' ? 0xffd23e : 0xff5ad1, 0.6);

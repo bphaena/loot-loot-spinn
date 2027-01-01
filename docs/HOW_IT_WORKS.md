@@ -230,6 +230,8 @@ Firing a gun does not shake the screen (the owner found it tiring); only being h
 - All randomness comes from one **seeded** generator, so the same seed and the same inputs always give the same run. That is what makes the automated tests repeatable.
 - Menus are simulation actions too ("spin", "buy health"), so the result of a spin is decided by the rules, not by the screen.
 
+**Sets and second palettes** (`src/game/sets.ts`): every themed floor has one big painted centrepiece (a giant roulette wheel, a toy-town road rug, raked sand, a light-up dance floor, a royal flush, an eye test, a star chart, a giant banknote, and a picnic blanket on the rest floor). It is flat paint, so it changes nothing about where you can walk; bigger floors get more of them. The Penny Slots, the Spa, the Magic Show and the Counting Room each have a second set of colours, worn about half the time and fixed for the whole run. Each themed floor also has one extra piece of furniture, listed in its `decor` in `src/data/floors.ts`.
+
 **Floors and themes:** the run is a list of floor descriptions in `src/data/floors.ts` (type, theme, size, enemy level, number of packs, which boss is in the boss room). Changing the run's length or which boss is where is a one-line edit there. A theme names which tiles to paint with and which enemies spawn. New sin industries are added as new themes and new entries in that list.
 
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).

@@ -185,3 +185,8 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - The Hot Seat has a 90 second limit, so nobody can stand there collecting chips for ever.
 - Pharma Reps come one at a time in challenge rooms and are never the Bouncer: two of them healed each other for ever and the door never opened.
 - Runs are about 40% longer. Fewer floors would bring that back; ask the owner.
+
+## New sets and palettes (2027-01-01; owner: "a new set here, a new color pallet there", "keep it small")
+- Four floors got a second palette instead of a new look: blue Penny Slots, cherry-blossom Spa, big-top Magic Show, copper Counting Room. The original colours still turn up about half the time.
+- Centrepieces are flat paint, never obstacles. The pale ones are faded into the floor so white shots still show up on them.
+- New furniture joins the old lists (gumball machine, mannequin, stone lantern, mirror ball, shark tank, skeleton, birdcage, open safe). It blocks the way exactly like the furniture it stands in for.
