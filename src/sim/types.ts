@@ -156,7 +156,7 @@ export interface Enemy {
   open: number; // armoured bosses: seconds left of being vulnerable
   room: number; // side room it belongs to (-1 = none)
   count: number; // spare counter
-  recent: number; // bosses: damage taken over about the last second
+  recent: number; // bosses and challenge-room guests: damage taken over about the last second
   list: number[]; // spare list (reels, order of the shells...)
   card: number; // the 21 Club: the card this guest is wearing
   hunt?: boolean; // security called on Slick: never gives up the chase
@@ -332,7 +332,7 @@ export interface SideRoom {
   stage: number; // which round it is on
   busts: number; // the 21 Club: times over 21
   fill: number; // THE HOT SEAT: 0 to 1
-  wave: number; // roulette: balls still to come
+  wave: number; // roulette: balls still to come. THE HOT SEAT: seconds to the next thrown drink
   spawnT: number;
   light: { x: number; y: number; vx: number; vy: number } | null; // THE HOT SEAT
   t: number;

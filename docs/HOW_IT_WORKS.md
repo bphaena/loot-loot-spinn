@@ -22,13 +22,16 @@ You won ten million chips. **Big Casino** called it a "machine malfunction" and 
 - On a fight floor: fight, collect chips, play machines, find the boss room. Its door seals until the fight is over. Beating the boss opens the elevator.
 - **Enemies never respawn**, so the chips on a floor are limited. You do not have to clear a floor.
 - Bosses deal less damage on floors 1 to 3 (56%, 70% and 85% of full) so a new player gets far enough to learn. Ordinary guests do not go easy on you.
-- **Floors are big**: 96 x 64 squares on floor 1 up to 122 x 80 (the screen shows about 27 x 15). Boss rooms are 34 x 22 to 42 x 28. When nobody is after you, you walk 65% faster.
+- **Floors are big**: 126 x 84 squares on floor 1 up to 162 x 106 (the screen shows about 27 x 15). Boss rooms are 34 x 22 to 42 x 28. When nobody is after you, you walk 80% faster.
+- **Some packs stand guard over a slot machine**, with two extra guests and, from floor 2, an elite among them. The higher you climb, the further a pack's call for help carries.
+- Each guest drops less than before the maps grew, because there are about 1.3 to 1.9 times as many of them.
 - **Big Casino heckles you** over the speakers as you arrive.
 - The world **freezes while you play a machine**, so you can enjoy the spin.
 - The full intro plays once. After that a run starts with one key press.
 
 ### How long it takes
 Measured with a playing bot, not with people, in small samples:
+- **Since the maps grew a second time**, a run to the roof by a bot that cannot die takes 52 to 61 minutes of play, not counting time at the machines. It was 37 to 42 before. The figures below are from before that.
 - **Strong play** wins about half its runs, in 36 to 50 minutes. Losses are spread over floors 1 to 8.
 - **Going straight for the bosses with few spins** wins less often and still takes about 40 minutes. The 20-30 minute perfect run the owner asked for was reached before the maps were made twice as big; it is not reached now.
 - **Slow, thorough play** takes 62 to 74 minutes.
@@ -171,12 +174,12 @@ Every boss has a trick, and shooting alone is slow. The boss bar always says wha
 
 ## 8. Special rooms
 
-Walk in, the door locks, beat the game, take the prize.
+Walk in, the door locks, beat the game, take the prize. Floor 1 has two, other fight floors up to three. Every room is 32 x 20 squares, bigger than the screen. Guests in there are tougher the higher you climb, and **no gun can melt them**: each can only lose about half their health a second (elites a third, the Bouncer a twelfth). Run out of spare bullets and somebody throws you some.
 
-- **The 21 Club:** every guest wears a card. Beat cards that add up to **exactly 21**. Go over and it is a bust: the pit crew comes in. Three hands, three busts and you are out. No busts pays double.
-- **Live Roulette:** be on the colour that is called when the ball lands. Ten balls, faster and faster, and the squares shrink.
-- **VIP Room:** three rounds of elites, and THE BOUNCER in the last one.
-- **The Hot Seat:** stand in the moving spotlight until the bar is full. Step out and it drains, and guests keep coming.
+- **The 21 Club:** every guest wears a card. Beat cards that add up to **exactly 21**. Go over and it is a bust: the pit crew comes in. Three hands, three busts and you are out. After the first hand the cards **swap owners** every 7 seconds (they shake and turn blue first) and the dealer deals rows of cards across the room, with gaps to slip through. No busts pays double.
+- **Live Roulette:** be on the colour that is called when the ball lands. Fourteen balls, faster and faster, and the squares shrink.
+- **VIP Room:** four rounds of elites, and THE BOUNCER in the last one. From floor 6 he brings his brother. Two charms and a gift bag.
+- **The Hot Seat:** stand in the moving spotlight until the bar is full. The light **shrinks** as the bar fills, the crowd **throws drinks** at you, guests keep coming, and stepping out drains the bar. After 90 seconds you are booed off.
 - **Floor features:** hot tubs heal but slow you, disco lights, gift bags, free samples that are mostly good for you, magic hats.
 - **Bathrooms:** safe, guarded, and the doors wrap around like Pac-Man.
 - **Blackjack** on the rest floor and the roof. Naturals pay 3 to 2, the dealer stands on 17.

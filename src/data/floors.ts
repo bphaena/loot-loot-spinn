@@ -57,6 +57,7 @@ export interface FloorDef {
   hpMult: number; damageMult: number; // endless mode
   maxBathrooms: number; // D3: up to two
   packs: number; packMin: number; packMax: number; // enemies are finite: nothing respawns
+  guards: number; // how many of those packs stand guard over a slot machine, bigger than the rest
   boss?: string;
   sideRooms: number;
   extraMachines: number; // on top of one LUCKY 7s and one GUNSMITH
@@ -99,17 +100,17 @@ export function floorDef(index: number, theme: string, endless: { hpGrowth: numb
   const base = {
     theme, title: `Floor ${n} — ${th.name}`, level: [1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 9][s] + lapOfIndex(index) * 8,
     hpMult: Math.pow(endless.hpGrowth, past), damageMult: Math.pow(endless.damageGrowth, past) * (EASE_IN[index] ?? 1),
-    maxBathrooms: 0, packs: 0, packMin: 3, packMax: 5, sideRooms: 0, extraMachines: 0, partitions: 0, boss: th.boss,
+    maxBathrooms: 0, packs: 0, guards: 0, packMin: 3, packMax: 5, sideRooms: 0, extraMachines: 0, partitions: 0, boss: th.boss,
   };
   if (theme === 'rest') return { ...base, kind: 'rest', width: 48, height: 31, objective: 'Nobody will bother you here. Eat, spin, ride the rollercoaster. Elevator when ready' };
   if (theme === 'club') return { ...base, kind: 'club', title: n === LAP ? 'The Roof — The Ballers Club' : `Floor ${n} — The Ballers Club`, width: 50, height: 31, objective: 'It is all yours. CASH OUT at the top, or keep climbing' };
   if (theme === 'penthouse') return { ...base, kind: 'penthouse', width: 62, height: 62, objective: 'One last spin. Then go get him' };
   if (theme === 'coaster') return { ...base, kind: 'coaster', title: th.name, width: 250, height: 28, objective: 'Shoot everything that is not somebody\'s grandma' };
-  const size: [number, number] = s === 0 ? [96, 64] : s <= 3 ? [110, 74] : s <= 7 ? [118, 80] : [122, 80];
-  const packs = s === 0 ? 10 : 11 + s;
+  const size: [number, number] = s === 0 ? [126, 84] : s <= 3 ? [146, 98] : s <= 7 ? [156, 106] : [162, 106];
+  const packs = s === 0 ? 14 : Math.round((11 + s) * 1.4);
   return {
     ...base, kind: 'fight', width: size[0], height: size[1], objective: 'Find the BOSS ROOM and clear it to unlock the elevator',
-    maxBathrooms: 2, packs, packMin: 4, packMax: s === 0 ? 6 : s <= 3 ? 6 : 7,
-    sideRooms: s === 0 ? 1 : 2, extraMachines: s === 0 ? 2 : 4, partitions: Math.round((size[0] * size[1]) / 260),
+    maxBathrooms: 2, packs, guards: s === 0 ? 1 : 4 + Math.floor(s / 4), packMin: s === 0 ? 4 : 5, packMax: s === 0 ? 6 : s <= 3 ? 7 : 9,
+    sideRooms: s === 0 ? 2 : 3, extraMachines: s === 0 ? 3 : 6, partitions: Math.round((size[0] * size[1]) / 260),
   };
 }

@@ -45,7 +45,7 @@ export function sideRoomAt(f: Floor, x: number, y: number): SideRoom | null {
   return f.sideRooms.find((r) => tx >= r.tx && tx < r.tx + r.tw && ty >= r.ty && ty < r.ty + r.th) ?? null;
 }
 
-export const SIDE_SIZE = { w: 22, h: 14 };
+export const SIDE_SIZE = { w: 32, h: 20 };
 /** The rollercoaster track: how far down the floor it runs at each point along it. */
 export function railY(x: number): number {
   const t = x / TILE;
@@ -178,8 +178,9 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
 
     // Side rooms: walk in, the door locks, beat its game, take the prize.
     const kinds: SideRoom['kind'][] = ['club21', 'roulette', 'vip', 'hotseat'];
-    for (let i = 0; i < def.sideRooms; i++) {
-      const kind = index === 0 ? rng.pick(['club21', 'hotseat'] as SideRoom['kind'][]) : kinds.splice(rng.int(0, kinds.length - 1), 1)[0];
+    for (let i = 0; i < def.sideRooms && kinds.length; i++) {
+      const gentle = kinds.filter((k) => k === 'club21' || k === 'hotseat'); // what floor 1 can have
+      const kind = index === 0 && gentle.length ? kinds.splice(kinds.indexOf(rng.pick(gentle)), 1)[0] : kinds.splice(rng.int(0, kinds.length - 1), 1)[0];
       for (let tries = 0; tries < 400; tries++) {
         const tw = SIDE_SIZE.w, th = SIDE_SIZE.h, tx = rng.int(3, w - 4 - tw), ty = rng.int(4, h - 5 - th);
         let ok = true;
@@ -195,9 +196,12 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
         for (const g of room.gate) tiles[g] = T_SIDE;
         floor.sideRooms.push(room);
         addProp('sideSign', dx - 1, dy, false, { room: room.id });
-        if (kind === 'vip') addMachine(index >= 2 && rng.chance(0.6) ? 'vault' : nextMachine(), tx + Math.floor(tw / 2) - 1, south ? ty : ty + 1);
-        else if (kind === 'club21') for (const yy of [4, th - 5]) { table(tx + 4, ty + yy); table(tx + tw - 6, ty + yy); }
-        else if (kind === 'hotseat') for (const [x, y] of [[5, 4], [tw - 6, 4], [5, th - 5], [tw - 6, th - 5]]) wall(tx + x, ty + y);
+        /** the same thing in all four corners, this far in */
+        const four = (dx: number, dy: number, put: (x: number, y: number) => void) => { for (const x of [tx + dx, tx + tw - 1 - dx]) for (const y of [ty + dy, ty + th - 1 - dy]) put(x, y); };
+        if (kind === 'vip') { four(7, 6, (x, y) => block(x > dx ? x - 1 : x, y > ty + th / 2 ? y - 1 : y)); four(12, 4, wall); }
+        if (kind === 'vip') addMachine(index >= 2 && rng.chance(0.6) ? 'vault' : nextMachine(), south ? tx + Math.floor(tw / 2) - 1 : tx + 4, ty); // never in the doorway
+        else if (kind === 'club21') { four(4, 4, (x, y) => table(x > dx ? x - 1 : x, y)); four(11, 6, (x, y) => table(x > dx ? x - 1 : x, y)); }
+        else if (kind === 'hotseat') { four(5, 4, wall); four(11, 7, wall); }
         break;
       }
     }
@@ -250,6 +254,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
       else if (theme.gimmick === 'gold' && roll < theme.tableChance + theme.decorChance + 0.09) addProp('gold', tx, ty, true, { hp: 5 });
     }
     // What makes this floor different
+    const roomy = (w * h) / 8100, lots = (n: number) => Math.round(n * roomy); // more of everything on a bigger floor
     const open = (r: number): { x: number; y: number } | null => {
       for (let i = 0; i < 200; i++) {
         const tx = rng.int(5, w - 6), ty = rng.int(6, h - 9);
@@ -260,14 +265,14 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
       return null;
     };
     if (theme.gimmick === 'tubs') {
-      for (let i = 0; i < 9; i++) { const s = open(1); if (s) floor.spots.push({ kind: 'tub', ...s, r: 74, left: 45, vx: 0, vy: 0 }); }
-      for (let i = 0; i < 14; i++) { const s = open(1); if (s) floor.spots.push({ kind: 'vent', ...s, r: 66, left: rng.range(2, 7), vx: 0, vy: 0 }); }
+      for (let i = 0; i < lots(9); i++) { const s = open(1); if (s) floor.spots.push({ kind: 'tub', ...s, r: 74, left: 45, vx: 0, vy: 0 }); }
+      for (let i = 0; i < lots(14); i++) { const s = open(1); if (s) floor.spots.push({ kind: 'vent', ...s, r: 66, left: rng.range(2, 7), vx: 0, vy: 0 }); }
     } else if (theme.gimmick === 'lights') {
-      for (let i = 0; i < 10; i++) { const s = open(1); if (s) { const a = rng.range(0, 6.28); floor.spots.push({ kind: 'light', ...s, r: 96, left: 0, vx: Math.cos(a) * 34, vy: Math.sin(a) * 34 }); } }
+      for (let i = 0; i < lots(10); i++) { const s = open(1); if (s) { const a = rng.range(0, 6.28); floor.spots.push({ kind: 'light', ...s, r: 96, left: 0, vx: Math.cos(a) * 34, vy: Math.sin(a) * 34 }); } }
     } else if (theme.gimmick === 'samples') {
-      for (let i = 0; i < 6; i++) { const s = open(1); if (s) addProp('samples', Math.floor(s.x / TILE), Math.floor(s.y / TILE)); }
+      for (let i = 0; i < lots(6); i++) { const s = open(1); if (s) addProp('samples', Math.floor(s.x / TILE), Math.floor(s.y / TILE)); }
     } else if (theme.gimmick === 'hats') {
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < lots(4); i++) {
         const a = open(1), b = open(1);
         if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) < 700) continue;
         const ha = addProp('hat', Math.floor(a.x / TILE), Math.floor(a.y / TILE), false), hb = addProp('hat', Math.floor(b.x / TILE), Math.floor(b.y / TILE), false);

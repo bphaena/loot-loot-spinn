@@ -3,9 +3,9 @@
 
 import { DROPS, econ, TILE } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { SIDE_GAMES } from '../data/rooms';
+import { lightRadius, SIDE_GAMES } from '../data/rooms';
 import { THEMES } from '../data/floors';
-import { spawnEnemy, sound } from './ai';
+import { curtain, spawnEnemy, sound } from './ai';
 import { houseLoses } from './bosses';
 import { blocked, bossPick, charmPick, damagePlayer, dist, healPlayer, rngOf, spawnPickup, spawnPrize, zoneAt } from './core';
 import { charmTier } from './charms';
@@ -30,14 +30,15 @@ export function stepBossRoom(w: World, dt: number): void {
   w.events.push({ type: 'bossRoomEntered', boss: boss?.type ?? 'groom' });
 }
 
-/** Safety net: during a boss fight, a player with no spare ammo gets an ammo box now and then. */
+/** Safety net: during a boss fight or a challenge room, a player with no spare ammo gets an ammo box now and then. */
 export function stepDirector(w: World, dt: number): void {
   const f = w.floor;
-  if (!f.bossAwake || f.objectiveDone) return;
+  const fighting = (p: Player) => (f.bossAwake && !f.objectiveDone && inBossRoom(f, p.x, p.y)) || sideRoomAt(f, p.x, p.y)?.state === 'active';
+  if (!w.players.some((p) => !p.dead && fighting(p))) return;
   f.spawnT -= dt;
   if (f.spawnT > 0) return;
   f.spawnT = DROPS.mercyAmmoEvery;
-  const needy = w.players.find((p) => !p.dead && p.reserve === 0 && inBossRoom(f, p.x, p.y));
+  const needy = w.players.find((p) => !p.dead && p.reserve === 0 && fighting(p));
   if (needy && !w.pickups.some((k) => k.kind === 'ammo')) {
     const pk = spawnPickup(w, 'ammo', needy.x, needy.y, 1, undefined, 260);
     pk.age = -0.6; // give it a moment to scatter before it can be grabbed
@@ -52,7 +53,9 @@ function gates(w: World, r: SideRoom, shut: boolean): void { for (const i of r.g
 function fill(w: World, r: SideRoom, n: number, elite: string, cards: number[] = []): void {
   const rng = rngOf(w), f = w.floor, pool = THEMES[f.def.theme].pool, ids = Object.keys(pool);
   for (let i = 0; i < n; i++) {
-    const type = rng.weighted(ids, (id) => pool[id]);
+    // one Pharma Rep at a time, and never as the bouncer: two of them heal each other for ever
+    const reps = elite === 'champ' || w.enemies.some((e) => e.room === r.id && !e.dead && e.type === 'rep');
+    const type = rng.weighted(reps ? ids.filter((id) => id !== 'rep') : ids, (id) => pool[id]);
     let x = center(r.tx + Math.floor(r.tw / 2)), y = center(r.ty + Math.floor(r.th / 2));
     for (let k = 0; k < 60; k++) {
       const sx = center(rng.int(r.tx + 1, r.tx + r.tw - 2)), sy = center(rng.int(r.ty + 1, r.ty + r.th - 2));
@@ -60,10 +63,15 @@ function fill(w: World, r: SideRoom, n: number, elite: string, cards: number[] =
       x = sx; y = sy; break;
     }
     const e = spawnEnemy(w, type, x, y, f.def.level, elite === 'mix' ? rng.pick(['comped', 'wired', 'explosive', 'insured']) : elite);
+    if (!ENEMIES[type].prop) e.hp = e.maxHp = Math.round(e.hp * (SIDE_GAMES.tough + SIDE_GAMES.toughPerFloor * Math.min(w.floorIndex, 10)));
     e.room = r.id; e.angry = true; e.state = 'chase'; e.cd = 0.9 + rng.next(); e.card = cards[i] ?? 0;
     w.events.push({ type: 'security', x, y });
   }
 }
+/** Extra guests in every wave, the higher you climb. */
+const more = (w: World): number => Math.min(SIDE_GAMES.moreMax, Math.floor(w.floorIndex / SIDE_GAMES.moreEvery));
+/** What a trap in a challenge room does to you on this floor. */
+const sting = (w: World, base: number): number => base * (1 + 0.09 * (w.floor.def.level - 1)) * w.floor.def.damageMult;
 const poof = (w: World, list: Enemy[]): void => { for (const e of list) { e.dead = true; w.events.push({ type: 'kill', x: e.x, y: e.y, enemy: 'poof' }); } };
 
 /** Cards for one hand of the 21 Club: three of them always make 21. */
@@ -94,18 +102,23 @@ export function stepSideRooms(w: World, dt: number): void {
       gates(w, r, true);
       for (const q of w.players) if (!q.dead && !inside(q)) { q.x = p.x; q.y = p.y; q.menu = null; }
       sound(w, 'gate'); say(G[r.kind].title, 0xffe14a);
-      if (r.kind === 'club21') fill(w, r, G.club21.guests[0], '', dealHand(rng, G.club21.guests[0]));
-      else if (r.kind === 'vip') fill(w, r, G.vip.rounds[0], 'comped');
-      else if (r.kind === 'hotseat') r.light = { x: mid.x, y: mid.y, vx: 0, vy: 0 };
+      if (r.kind === 'club21') fill(w, r, G.club21.guests[0] + more(w), '', dealHand(rng, G.club21.guests[0] + more(w)));
+      else if (r.kind === 'vip') fill(w, r, G.vip.rounds[0] + more(w), 'comped');
+      else if (r.kind === 'hotseat') { r.light = { x: mid.x, y: mid.y, vx: 0, vy: 0 }; r.wave = 3; }
       else {
-        f.roulette = { tx: r.tx, ty: r.ty, tw: r.tw, th: r.th, t: G.roulette.period + 1, period: G.roulette.period, call: rng.chance(0.5) ? 1 : 0, damage: G.roulette.damage * (1 + 0.09 * (f.def.level - 1)) * f.def.damageMult, flash: 0, patch: PATCH };
-        r.wave = G.roulette.balls; fill(w, r, G.roulette.waves[r.wave], '');
+        f.roulette = { tx: r.tx, ty: r.ty, tw: r.tw, th: r.th, t: G.roulette.period + 1, period: G.roulette.period, call: rng.chance(0.5) ? 1 : 0, damage: sting(w, G.roulette.damage), flash: 0, patch: PATCH };
+        r.wave = G.roulette.balls; fill(w, r, G.roulette.waves[r.wave] + more(w), '');
       }
       continue;
     }
     if (r.state !== 'active') continue;
     r.t += dt;
     const mine = w.enemies.filter((e) => e.room === r.id && !e.dead);
+    // nobody gets knocked into the doorway and left there, out of reach, with the room waiting for them
+    for (const e of mine) {
+      const q = ENEMIES[e.type].radius + 2, x = Math.max(r.tx * TILE + q, Math.min((r.tx + r.tw) * TILE - q, e.x)), y = Math.max(r.ty * TILE + q, Math.min((r.ty + r.th) * TILE - q, e.y));
+      if (Math.abs(x - e.x) + Math.abs(y - e.y) > q) { e.x = x; e.y = y; }
+    }
     const over = (won: boolean) => {
       r.state = won ? 'won' : 'lost'; gates(w, r, false); sound(w, won ? 'prize' : 'deny'); r.light = null; f.roulette = f.bossAwake ? f.roulette : null;
       say(won ? G[r.kind].won : G[r.kind].lost, won ? 0x9aff6a : 0xff8a8a);
@@ -117,14 +130,22 @@ export function stepSideRooms(w: World, dt: number): void {
       if (r.sum === 21) {
         poof(w, mine); r.sum = 0; r.stage++;
         if (r.stage >= G.club21.hands) { over(true); prize(r.busts ? 1 : 2); if (!r.busts) say('NOT ONE BUST! DOUBLE PRIZE!', 0xffd23e, 100); continue; }
-        say('21!', 0xffd23e, 100); sound(w, 'winBig'); fill(w, r, G.club21.guests[r.stage], '', dealHand(rng, G.club21.guests[r.stage]));
+        say('21!', 0xffd23e, 100); sound(w, 'winBig'); fill(w, r, G.club21.guests[r.stage] + more(w), '', dealHand(rng, G.club21.guests[r.stage] + more(w)));
       } else if (r.sum > 21) {
         poof(w, table); r.busts++; r.sum = 0; sound(w, 'deny');
         if (r.busts >= G.club21.maxBusts) { poof(w, mine.filter((e) => !e.dead)); over(false); continue; }
         say('BUST! PIT CREW!', 0xff5a5a, 100); fill(w, r, G.club21.crew + r.stage, 'mix');
-      } else if (!table.length && !crew) fill(w, r, G.club21.guests[r.stage], '', r.sum ? [] : dealHand(rng, G.club21.guests[r.stage]));
+      } else if (!table.length && !crew) fill(w, r, G.club21.guests[r.stage] + more(w), '', r.sum ? [] : dealHand(rng, G.club21.guests[r.stage] + more(w)));
       // nobody left who can make 21? The dealer hits, with exactly what is missing (one card, or two if one is not enough)
       else if (table.length && !canMake(table.map((e) => e.card), 21 - r.sum)) { const need = 21 - r.sum; const one = need <= 11 ? need : rng.int(need - 11, 10), cards = one === need ? [one] : [one, need - one]; fill(w, r, cards.length, '', cards); say('DEALER HITS', 0x5af0ff, 100); }
+      // after the first hand the cards change owners every so often (the cards on the table stay the same, so 21 stays possible)
+      const tick = (every: number) => Math.floor(r.t / every) !== Math.floor((r.t - dt) / every);
+      if (r.state === 'active' && r.stage > 0 && table.every((e) => !e.dead)) {
+        if (table.length > 1 && tick(G.club21.swapEvery)) { const first = table[0].card; table.forEach((e, i) => { e.card = table[i + 1]?.card ?? first; }); say('SWAP!', 0x5af0ff, 100); sound(w, 'menu'); }
+        // and the dealer deals a whole row of cards across the room, with gaps in it
+        const t = w.players.find(inside);
+        if (t && mine.length && tick(G.club21.dealEvery)) curtain(w, mine[0], rng.pick(['left', 'right', 'top', 'bottom'] as const), 'card', G.club21.dealSpeed, sting(w, G.club21.dealDamage), t, G.club21.dealGap);
+      }
       // a leftover hand with no cards on the table gets a new one
       if (r.state === 'active' && r.sum > 0 && r.sum < 21 && !w.enemies.some((e) => e.room === r.id && !e.dead && e.card > 0)) fill(w, r, 1, '', [Math.min(11, 21 - r.sum)]);
     } else if (r.kind === 'vip') {
@@ -132,11 +153,12 @@ export function stepSideRooms(w: World, dt: number): void {
       r.stage++;
       if (r.stage < G.vip.rounds.length) {
         const last = r.stage === G.vip.rounds.length - 1;
-        fill(w, r, G.vip.rounds[r.stage], 'mix'); if (last) fill(w, r, 1, 'champ');
-        say(last ? 'THE BOUNCER' : `ROUND ${r.stage + 1}`, 0xffe14a); sound(w, 'gate');
+        fill(w, r, G.vip.rounds[r.stage] + more(w), 'mix');
+        const twins = w.floorIndex >= G.vip.twinsFrom; if (last) fill(w, r, twins ? 2 : 1, 'champ');
+        say(last ? (twins ? 'THE BOUNCER. AND HIS BROTHER' : 'THE BOUNCER') : `ROUND ${r.stage + 1}`, 0xffe14a); sound(w, 'gate');
         continue;
       }
-      over(true); prize(1);
+      over(true); prize(2);
       for (const q of f.props) if (q.machine && sideRoomAt(f, q.x, q.y) === r) q.machine.free += G.vip.freeSpins;
       spawnPrize(w, mid.x, mid.y + 70, bossPick(w, 0.3, 'VIP GIFT BAG'));
     } else if (r.kind === 'hotseat') {
@@ -145,11 +167,19 @@ export function stepSideRooms(w: World, dt: number): void {
       if (Math.floor(r.t / H.moveEvery) !== Math.floor((r.t - dt) / H.moveEvery)) { l.vx = center(rng.int(r.tx + 3, r.tx + r.tw - 4)); l.vy = center(rng.int(r.ty + 2, r.ty + r.th - 3)); }
       const far = l.vx ? dist(l.x, l.y, l.vx, l.vy) : 0;
       if (far > 5) { l.x += ((l.vx - l.x) / far) * H.speed * dt; l.y += ((l.vy - l.y) / far) * H.speed * dt; }
-      const lit = w.players.some((p) => !p.dead && dist(p.x, p.y, l.x, l.y) < H.radius);
+      const lit = w.players.some((p) => !p.dead && dist(p.x, p.y, l.x, l.y) < lightRadius(r.fill));
       r.fill = Math.max(0, r.fill + (lit ? 1 : -H.drain) * (dt / H.seconds));
       if (r.fill >= 1) { poof(w, mine); over(true); prize(2); continue; }
+      if (r.t >= H.limit) { poof(w, mine); over(false); continue; }
+      // the crowd throws drinks at whoever is on stage: one where you stand, sometimes one where you would run to
+      r.wave -= dt;
+      if (r.wave <= 0) {
+        r.wave = H.drinkEvery[0] + (H.drinkEvery[1] - H.drinkEvery[0]) * r.fill;
+        const t = w.players.find(inside);
+        if (t) for (let i = 0; i < (r.fill > 0.5 ? 2 : 1); i++) { const a = rng.range(0, 6.28), far = i * rng.range(70, 120); zoneAt(w, t.x + Math.cos(a) * far, t.y + Math.sin(a) * far, H.drinkRadius, H.drinkDelay, sting(w, H.drinkDamage), { look: 'puddle' }); }
+      }
       r.spawnT -= dt;
-      if (r.spawnT <= 0 && mine.length < H.most) { r.spawnT = H.every; fill(w, r, 1 + (r.fill > 0.5 ? 1 : 0), rng.chance(0.15 + r.fill * 0.35) ? 'mix' : ''); }
+      if (r.spawnT <= 0 && mine.length < H.most + 2 * more(w)) { r.spawnT = H.every; fill(w, r, 1 + (r.fill > 0.5 ? 1 : 0) + (more(w) > 1 ? 1 : 0), rng.chance(0.15 + r.fill * 0.35) ? 'mix' : ''); }
     } else {
       if (f.roulette && r.wave <= 0) f.roulette = null;
       if (r.wave > 0 || mine.length) continue;
@@ -189,9 +219,9 @@ export function stepRoulette(w: World, dt: number): void {
   if (room) {
     const G = SIDE_GAMES.roulette;
     room.wave--;
-    r.t = r.period = Math.max(1.7, G.period - G.faster * (G.balls - room.wave));
+    r.t = r.period = Math.max(1.55, G.period - G.faster * (G.balls - room.wave));
     if (room.wave <= G.small) r.patch = 2;
-    if (G.waves[room.wave]) fill(w, room, G.waves[room.wave], room.wave <= G.small ? 'mix' : '');
+    if (G.waves[room.wave]) fill(w, room, G.waves[room.wave] + more(w), room.wave <= G.small ? 'mix' : '');
   }
 }
 
