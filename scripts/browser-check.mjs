@@ -1,7 +1,7 @@
 // Plays the built game in a headless browser and fails if anything logs an error or does not respond.
-// Five visits, three at a time: the menus, every slot machine, two tours of the floors, and a run that ends.
+// Six visits, three at a time: the menus, every slot machine, the live games, two tours of the floors, and a run that ends.
 // Screenshots go to scripts/shots: look at them.
-// Run with:  npm run build  then  npm run check:browser
+// Run with:  npm run build  then  npm run check:browser   (only some visits: node scripts/browser-check.mjs live menus)
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -110,6 +110,37 @@ const VISITS = {
       if (kind === 'sevens') { await until((w) => w.players[0].picks.length > 0, 'the first spin to win a charm'); await until("window.__lls.game.scene.getScene('Game').pickAge > 1", 'the prize to be shown', null, 30000); await shot('pick'); await press('1'); await until((w) => Object.keys(w.players[0].charms).length === 1, '1 to pick the charm'); }
     }
   },
+  // the three games you play with your hands
+  async live({ world, until, shot, start, press, click, beat }) {
+    await start();
+    for (const kind of ['dumpster', 'getaway', 'rats']) {
+      await world(atMachine, kind); await sleep(300); await beat(3); await shot(`${kind}-0`);
+      await press('e'); await until((w) => w.players[0].menu?.kind === 'machine', `E to open ${kind}`); await sleep(500); await shot(`${kind}-1`);
+      if (kind === 'rats') await press('3');
+      await press('f'); await until((w) => w.floor.props.find((q) => q.machine).machine.phase === 'spin', `F to start ${kind}`);
+      const chips = await world((w) => w.players[0].chips);
+      if (kind === 'dumpster') {
+        await world((w) => { const s = w.floor.props.find((q) => q.machine).machine.show; s.bags = s.bags.map((_, i) => (i < 9 ? 'clean' : i < 14 ? 'coon' : 'clean')); s.bags[2] = 'charm'; });
+        await click(384, 177); await click(512, 177); await click(640, 177); await shot(`${kind}-2`);
+        need((await world((w) => w.floor.props.find((q) => q.machine).machine.show.open.length)) === 3, 'clicking three bags did not dig three bags');
+        await press('f');
+      } else if (kind === 'getaway') {
+        await world((w) => { const m = w.floor.props.find((q) => q.machine).machine; m.show.crash = 20; m.busy = m.busyMax = 1 + Math.log(20) / 0.26; });
+        await until((w) => { const m = w.floor.props.find((q) => q.machine).machine; return m.busyMax - m.busy > 4.5; }, 'the car to get going'); await shot(`${kind}-2`); await press('f');
+      } else {
+        await until((w) => { const s = w.floor.props.find((q) => q.machine).machine.show; return s.rats[2].sniff > 0.3 || s.winner >= 0; }, 'DAD to stop and sniff'); await shot(`${kind}-2`); await press('f');
+      }
+      await until((w) => w.floor.props.find((q) => q.machine).machine.phase === 'result', `${kind} to finish`); await beat(6); await shot(`${kind}-3`);
+      if (kind !== 'rats') need((await world((w) => w.players[0].chips)) > chips, `${kind} did not pay`);
+      await world((w) => { w.players[0].picks = []; }); await sleep(2200); await beat(4); await shot(`${kind}-4`);
+      await world((w) => { const s = w.floor.props.find((q) => q.machine).machine; s.stake = 0; });
+      if (kind === 'getaway') { // and once the other way
+        await press('f'); await until((w) => w.floor.props.find((q) => q.machine).machine.phase === 'spin', 'a second drive');
+        await world((w) => { const m = w.floor.props.find((q) => q.machine).machine; m.show.crash = 1.5; m.busy = m.busyMax = 1 + Math.log(1.5) / 0.26; });
+        await until((w) => w.floor.props.find((q) => q.machine).machine.phase === 'result', 'the cops'); await beat(4); await shot(`${kind}-5`);
+      }
+    }
+  },
   async floorsA(v) { await tour(v, [[0, 'casino'], [1, 'gift'], [2, 'spa'], [3, 'drag'], [5, 'highlimit']]); },
   async floorsB(v) { await tour(v, [[6, 'clinic'], [7, 'magic'], [8, 'vault'], [9, 'penthouse'], [13, 'drag']]); },
   // the rest floor and its ride, the roof, then an ending of each kind, with the bot at the controls in between
@@ -144,7 +175,7 @@ try {
   for (let i = 0; i < 40; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* not up yet */ } await sleep(250); }
   browser = await launch();
   // three at a time
-  const todo = ['run', 'floorsA', 'floorsB', 'machines', 'menus'].map((n) => [n, VISITS[n]]);
+  const todo = ['run', 'floorsA', 'floorsB', 'machines', 'live', 'menus'].filter((n) => !process.argv[2] || process.argv.slice(2).includes(n)).map((n) => [n, VISITS[n]]);
   await Promise.all([1, 2, 3].map(async () => { while (todo.length) await visit(...todo.shift()); }));
 } catch (e) { errors.push(String(e.stack ?? e)); } finally { await browser?.close(); server.kill(); }
 if (errors.length) { console.error('BROWSER CHECK FAILED\n' + [...new Set(errors)].slice(0, 12).join('\n')); process.exit(1); }

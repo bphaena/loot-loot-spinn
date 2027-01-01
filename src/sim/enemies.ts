@@ -54,7 +54,7 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
     const noticed = e.bossRoom ? w.floor.bossAwake : !!t && d < (e.room >= 0 ? 2000 : e.type === 'plush' ? ai.aggro : POPULATION.aggroRange);
     if ((e.angry && (!e.bossRoom || w.floor.bossAwake)) || noticed) {
       setState(e, 'chase');
-      if (!e.bossRoom) for (const o of w.enemies) if (o.state === 'idle' && !o.dead && !o.bossRoom && dist(e.x, e.y, o.x, o.y) < POPULATION.alertRange) o.angry = true;
+      if (!e.bossRoom) for (const o of w.enemies) if (o.state === 'idle' && !o.dead && !o.bossRoom && dist(e.x, e.y, o.x, o.y) < POPULATION.alertRange + POPULATION.alertPerFloor * Math.min(w.floorIndex, 10)) o.angry = true;
     } else {
       // mill about near where they were placed
       if (!def.boss && !e.bossRoom) {

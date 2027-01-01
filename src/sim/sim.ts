@@ -122,18 +122,21 @@ function populate(w: World): void {
   const centers: { x: number; y: number }[] = [];
   const packs = Math.round(def.packs * (f.rule === 'crowd' ? 1.5 : 1));
   const eliteOdds = (POPULATION.eliteChance + POPULATION.eliteChancePerFloor * w.floorIndex) * (f.rule === 'elite' ? 3 : 1) * (w.floorIndex === 0 ? 0 : 1);
+  // the first few packs stand guard over the slot machines out on the floor
+  const watched = f.props.filter((q) => q.machine && !sideRoomAt(f, q.x, q.y) && !isSafeTile(tileAtWorld(f, q.x, q.y + TILE)) && dist(q.x, q.y, f.spawn.x, f.spawn.y) > POPULATION.minDistFromSpawn);
   for (let k = 0; k < packs && ids.length > 0; k++) {
+    const post = k < def.guards && watched.length ? watched.splice(rng.int(0, watched.length - 1), 1)[0] : null;
     for (let tries = 0; tries < 80; tries++) {
-      const s = randomOpenSpot(f, rng);
+      const a = rng.range(0, Math.PI * 2), s = post && tries < 40 ? { x: post.x + Math.cos(a) * POPULATION.guardDist, y: post.y + Math.sin(a) * POPULATION.guardDist } : randomOpenSpot(f, rng);
       if (dist(s.x, s.y, f.spawn.x, f.spawn.y) < POPULATION.minDistFromSpawn) continue;
       if (centers.some((c) => dist(c.x, c.y, s.x, s.y) < POPULATION.packSpacing)) continue;
       if (blocked(f, s.x, s.y, 20, 0, true)) continue;
       if (br && dist(s.x, s.y, br.doorX, br.doorY) < POPULATION.packSpacing) continue; // leave the boss room door clear
       centers.push(s);
-      const n = rng.int(def.packMin, def.packMax);
+      const n = rng.int(def.packMin, def.packMax) + (post ? POPULATION.guardExtra : 0);
       for (let i = 0; i < n; i++) {
         const type = rng.weighted(ids, (id) => pool[id]);
-        place(type, s.x, s.y, i, n, 46, level + (rng.chance(POPULATION.levelUpChance) ? 1 : 0), rng.chance(eliteOdds) ? rng.pick(Object.keys(ELITES).filter((id) => id !== 'champ')) : '');
+        place(type, s.x, s.y, i, n, 46, level + (rng.chance(POPULATION.levelUpChance) ? 1 : 0), (post && i === 0 && w.floorIndex > 0) || rng.chance(eliteOdds) ? rng.pick(Object.keys(ELITES).filter((id) => id !== 'champ')) : '');
       }
       break;
     }

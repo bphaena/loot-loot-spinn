@@ -3,7 +3,7 @@
 
 import { TILE } from '../data/balance';
 import { BOSS_ROOM, BOSS_ROOMS, THEMES, type FloorDef } from '../data/floors';
-import { MACHINES, MACHINE_IDS, type MachineKind } from '../data/machines';
+import { LIVE_GAMES, MACHINES, MACHINE_IDS, type MachineKind } from '../data/machines';
 import type { Rng } from './rng';
 import { T_BATH, T_BOSS, T_COLD, T_FLOOR, T_SIDE, T_SOLID, T_TABLE, T_WALL, T_WRAP, type Bathroom, type Floor, type Machine, type Prop, type SideRoom } from './types';
 
@@ -36,7 +36,7 @@ export function inBossRoom(f: Floor, x: number, y: number): boolean {
 }
 
 export function newMachine(kind: MachineKind): Machine {
-  return { kind, bet: 0, free: kind === 'wheel' ? 1 : 0, spins: 0, paidSpins: 0, dry: 0, heat: 0, hot: 0, golden: false, fast: false, stake: 0, doubled: 0, pot: '', busy: 0, busyMax: 1, by: -1, phase: 'idle', show: null, paid: 0, won: 0, msg: '', good: 0, canHold: false, holdReel: 0, wager: 'chips', sel: 0, risk: 0, fed: 0 };
+  return { kind, bet: 0, free: kind === 'wheel' ? 1 : 0, spins: 0, paidSpins: 0, dry: 0, heat: 0, hot: 0, golden: false, fast: false, stake: 0, doubled: 0, pot: '', busy: 0, busyMax: 1, by: -1, phase: 'idle', show: null, paid: 0, won: 0, msg: '', good: 0, canHold: false, holdReel: 0, wager: 'chips', sel: 0, risk: 0, fed: 0, put: 0 };
 }
 
 /** Which side room (if any) is this position inside? */
@@ -45,7 +45,7 @@ export function sideRoomAt(f: Floor, x: number, y: number): SideRoom | null {
   return f.sideRooms.find((r) => tx >= r.tx && tx < r.tx + r.tw && ty >= r.ty && ty < r.ty + r.th) ?? null;
 }
 
-export const SIDE_SIZE = { w: 22, h: 14 };
+export const SIDE_SIZE = { w: 32, h: 20 };
 /** The rollercoaster track: how far down the floor it runs at each point along it. */
 export function railY(x: number): number {
   const t = x / TILE;
@@ -178,8 +178,9 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
 
     // Side rooms: walk in, the door locks, beat its game, take the prize.
     const kinds: SideRoom['kind'][] = ['club21', 'roulette', 'vip', 'hotseat'];
-    for (let i = 0; i < def.sideRooms; i++) {
-      const kind = index === 0 ? rng.pick(['club21', 'hotseat'] as SideRoom['kind'][]) : kinds.splice(rng.int(0, kinds.length - 1), 1)[0];
+    for (let i = 0; i < def.sideRooms && kinds.length; i++) {
+      const gentle = kinds.filter((k) => k === 'club21' || k === 'hotseat'); // what floor 1 can have
+      const kind = index === 0 && gentle.length ? kinds.splice(kinds.indexOf(rng.pick(gentle)), 1)[0] : kinds.splice(rng.int(0, kinds.length - 1), 1)[0];
       for (let tries = 0; tries < 400; tries++) {
         const tw = SIDE_SIZE.w, th = SIDE_SIZE.h, tx = rng.int(3, w - 4 - tw), ty = rng.int(4, h - 5 - th);
         let ok = true;
@@ -195,9 +196,12 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
         for (const g of room.gate) tiles[g] = T_SIDE;
         floor.sideRooms.push(room);
         addProp('sideSign', dx - 1, dy, false, { room: room.id });
-        if (kind === 'vip') addMachine(index >= 2 && rng.chance(0.6) ? 'vault' : nextMachine(), tx + Math.floor(tw / 2) - 1, south ? ty : ty + 1);
-        else if (kind === 'club21') for (const yy of [4, th - 5]) { table(tx + 4, ty + yy); table(tx + tw - 6, ty + yy); }
-        else if (kind === 'hotseat') for (const [x, y] of [[5, 4], [tw - 6, 4], [5, th - 5], [tw - 6, th - 5]]) wall(tx + x, ty + y);
+        /** the same thing in all four corners, this far in */
+        const four = (dx: number, dy: number, put: (x: number, y: number) => void) => { for (const x of [tx + dx, tx + tw - 1 - dx]) for (const y of [ty + dy, ty + th - 1 - dy]) put(x, y); };
+        if (kind === 'vip') { four(7, 6, (x, y) => block(x > dx ? x - 1 : x, y > ty + th / 2 ? y - 1 : y)); four(12, 4, wall); }
+        if (kind === 'vip') addMachine(index >= 2 && rng.chance(0.6) ? 'vault' : nextMachine(), south ? tx + Math.floor(tw / 2) - 1 : tx + 4, ty); // never in the doorway
+        else if (kind === 'club21') { four(4, 4, (x, y) => table(x > dx ? x - 1 : x, y)); four(11, 6, (x, y) => table(x > dx ? x - 1 : x, y)); }
+        else if (kind === 'hotseat') { four(5, 4, wall); four(11, 7, wall); }
         break;
       }
     }
@@ -223,6 +227,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
     if (index === 0) { const m = addMachine('sevens', midX + 5, h - 8); m.machine!.free = 1; placed.push({ tx: midX + 5, ty: h - 8 }); } else placeMachine('sevens', 20);
     placeMachine('gunsmith', 20);
     for (let n = 0; n < def.extraMachines; n++) placeMachine(nextMachine(), 18);
+    placeMachine(LIVE_GAMES[index % LIVE_GAMES.length], 18); // one live game on every fight floor, a different one each time
     const nearMachine = (x: number, y: number) => props.some((q) => q.kind === 'machine' && Math.abs(q.x / TILE - x) < 3 && Math.abs(q.y / TILE - y) < 3);
 
     // Inner walls. Each keeps a 2-tile gap from everything else, so they can never seal anything off.
@@ -250,6 +255,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
       else if (theme.gimmick === 'gold' && roll < theme.tableChance + theme.decorChance + 0.09) addProp('gold', tx, ty, true, { hp: 5 });
     }
     // What makes this floor different
+    const roomy = (w * h) / 8100, lots = (n: number) => Math.round(n * roomy); // more of everything on a bigger floor
     const open = (r: number): { x: number; y: number } | null => {
       for (let i = 0; i < 200; i++) {
         const tx = rng.int(5, w - 6), ty = rng.int(6, h - 9);
@@ -260,14 +266,14 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
       return null;
     };
     if (theme.gimmick === 'tubs') {
-      for (let i = 0; i < 9; i++) { const s = open(1); if (s) floor.spots.push({ kind: 'tub', ...s, r: 74, left: 45, vx: 0, vy: 0 }); }
-      for (let i = 0; i < 14; i++) { const s = open(1); if (s) floor.spots.push({ kind: 'vent', ...s, r: 66, left: rng.range(2, 7), vx: 0, vy: 0 }); }
+      for (let i = 0; i < lots(9); i++) { const s = open(1); if (s) floor.spots.push({ kind: 'tub', ...s, r: 74, left: 45, vx: 0, vy: 0 }); }
+      for (let i = 0; i < lots(14); i++) { const s = open(1); if (s) floor.spots.push({ kind: 'vent', ...s, r: 66, left: rng.range(2, 7), vx: 0, vy: 0 }); }
     } else if (theme.gimmick === 'lights') {
-      for (let i = 0; i < 10; i++) { const s = open(1); if (s) { const a = rng.range(0, 6.28); floor.spots.push({ kind: 'light', ...s, r: 96, left: 0, vx: Math.cos(a) * 34, vy: Math.sin(a) * 34 }); } }
+      for (let i = 0; i < lots(10); i++) { const s = open(1); if (s) { const a = rng.range(0, 6.28); floor.spots.push({ kind: 'light', ...s, r: 96, left: 0, vx: Math.cos(a) * 34, vy: Math.sin(a) * 34 }); } }
     } else if (theme.gimmick === 'samples') {
-      for (let i = 0; i < 6; i++) { const s = open(1); if (s) addProp('samples', Math.floor(s.x / TILE), Math.floor(s.y / TILE)); }
+      for (let i = 0; i < lots(6); i++) { const s = open(1); if (s) addProp('samples', Math.floor(s.x / TILE), Math.floor(s.y / TILE)); }
     } else if (theme.gimmick === 'hats') {
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < lots(4); i++) {
         const a = open(1), b = open(1);
         if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) < 700) continue;
         const ha = addProp('hat', Math.floor(a.x / TILE), Math.floor(a.y / TILE), false), hb = addProp('hat', Math.floor(b.x / TILE), Math.floor(b.y / TILE), false);
@@ -290,6 +296,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
     addCashier(5, 4);
     addMachine('sevens', w - 8, 4); addMachine('gunsmith', w - 14, 4);
     addMachine('plinko', 4, 13); addMachine(rng.pick(['buffet', 'vault'] as MachineKind[]), 4, 19); addMachine('wheel', w - 20, 4);
+    addMachine('rats', 13, 4); addMachine('getaway', 18, 4); addMachine('dumpster', w - 8, 10); // the mini games (D5)
     addWide('buffetTable', midX - 7, 11); addWide('buffetTable', midX + 6, 11).used = true;
     addWide('blackjack', midX - 1, 19);
     addProp('coaster', w - 7, 17); set(w - 6, 17, T_SOLID); set(w - 8, 17, T_SOLID);
@@ -302,7 +309,7 @@ export function buildFloor(def: FloorDef, index: number, rng: Rng, ids: { next: 
     addWide('blackjack', 13, 13); addWide('blackjack', w - 15, 13);
     addWide('buffetTable', midX - 1, 15);
     for (const [x, y] of [[midX - 8, 9], [midX + 8, 9], [midX - 8, 20], [midX + 8, 20], [5, 14], [w - 6, 14]]) addProp('decor', x, y, true, { look: 'goldstatue' });
-    for (const [x, y] of [[11, 18], [w - 13, 18], [w - 10, 24], [w - 16, 24]]) table(x, y);
+    for (const [x, y] of [[11, 18], [w - 13, 18], [w - 10, 24], [w - 16, 26]]) table(x, y);
     addProp('clubSign', midX, 0, false).x -= TILE * 6;
   } else {
     // the rollercoaster: open desert either side of the track

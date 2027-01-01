@@ -2,6 +2,7 @@
 
 import { BOSS_TUNE, CHIP_DENOMS, DEBUFFS, DIFFICULTY, DROPS, ECON, econ, ELITES, GUEST_TUNE, JACKPOT, JIMMY, KENNY, KILL_REWARD, LAP, PARRY, PLAYER, SLICK, TILE } from '../data/balance';
 import { ARMOUR, BOSS_GRIT, BOSS_GRIT_FREE, BOSS_GRIT_WALL, BOSS_HIT_CAP, ENEMIES, hpScale, LEVEL_SCALING } from '../data/enemies';
+import { SIDE_GAMES } from '../data/rooms';
 import type { EffectiveStats } from '../data/weapons';
 import { charmStats, charmTier, classBane, damageMult, gunStats, has, offerCharms } from './charms';
 import { rollGear, rollPart, rollTier } from './gear';
@@ -278,6 +279,8 @@ export function hurtEnemy(w: World, e: Enemy, baseDamage: number, by: Player | n
   const crit = jackpot || (!quiet && rng.chance(PLAYER.baseCritChance + critBonus));
   if (crit) baseDamage *= PLAYER.critMult + critDamage;
   if (ENEMIES[e.type].boss) { const x = e.recent / (e.maxHp * BOSS_GRIT); if (x > BOSS_GRIT_FREE) baseDamage /= Math.exp((x - BOSS_GRIT_FREE) * BOSS_GRIT_WALL); baseDamage = Math.min(baseDamage, e.maxHp * BOSS_HIT_CAP); }
+  // challenge rooms: nobody in there melts, however silly the gun
+  if (e.room >= 0) { const G = SIDE_GAMES.grit; baseDamage = Math.min(baseDamage, e.maxHp * (e.elite === 'champ' ? G.champ : e.elite ? G.elite : G.guest) - e.recent); }
   const amount = Math.max(1, Math.round(baseDamage * arm));
   e.recent += amount;
   e.hp -= amount;

@@ -5,7 +5,7 @@ export const TILE = 48; // world pixels per map tile
 export const PLAYER = {
   maxHp: 100,
   speed: 205,
-  calmAfter: 1, calmSpeed: 1.65, // nobody around for this many seconds: you hurry along this much faster
+  calmAfter: 1, calmSpeed: 1.8, // nobody around for this many seconds: you hurry along this much faster
   radius: 13,
   hurtInvuln: 0.5,
   startChips: 500, // D23
@@ -115,7 +115,7 @@ export const DROPS = {
 
 // Money. Prices and chip drops grow together as you climb, so a spin always costs about as many kills.
 export const ECON = {
-  dropScale: 0.55, // everything guests drop is multiplied by this
+  dropScale: 0.32, // everything guests drop is multiplied by this
   perFloor: 0.3, // both go up by this much of the floor-1 amount every floor
   pricePerFloor: 0.42, // prices climb a little faster than the money does
   endlessGrowth: 1.12, // past the last floor of the first lap they multiply instead
@@ -147,11 +147,13 @@ export const POPULATION = {
   minDistFromSpawn: 560, // no pack closer than this to where you arrive
   packSpacing: 330, // packs are at least this far apart
   aggroRange: 420, // an idle enemy notices a player this close
-  alertRange: 360, // ...and wakes its friends within this distance
+  alertRange: 360, alertPerFloor: 25, // ...and wakes its friends within this distance (further every floor)
+  guardDist: 150, // a pack guarding a slot machine stands about this far from it...
+  guardExtra: 2, // ...and has this many more in it, one of them an elite (from floor 2)
   wanderRadius: 44,
   levelUpChance: 0.15, // chance a pack member is one level higher
   // ELITES: tougher enemies with a twist, worth more chips. More of them the higher you climb.
-  eliteChance: 0.05,
+  eliteChance: 0.07,
   eliteChancePerFloor: 0.014,
 };
 

@@ -22,13 +22,16 @@ You won ten million chips. **Big Casino** called it a "machine malfunction" and 
 - On a fight floor: fight, collect chips, play machines, find the boss room. Its door seals until the fight is over. Beating the boss opens the elevator.
 - **Enemies never respawn**, so the chips on a floor are limited. You do not have to clear a floor.
 - Bosses deal less damage on floors 1 to 3 (56%, 70% and 85% of full) so a new player gets far enough to learn. Ordinary guests do not go easy on you.
-- **Floors are big**: 96 x 64 squares on floor 1 up to 122 x 80 (the screen shows about 27 x 15). Boss rooms are 34 x 22 to 42 x 28. When nobody is after you, you walk 65% faster.
+- **Floors are big**: 126 x 84 squares on floor 1 up to 162 x 106 (the screen shows about 27 x 15). Boss rooms are 34 x 22 to 42 x 28. When nobody is after you, you walk 80% faster.
+- **Some packs stand guard over a slot machine**, with two extra guests and, from floor 2, an elite among them. The higher you climb, the further a pack's call for help carries.
+- Each guest drops less than before the maps grew, because there are about 1.3 to 1.9 times as many of them.
 - **Big Casino heckles you** over the speakers as you arrive.
 - The world **freezes while you play a machine**, so you can enjoy the spin.
 - The full intro plays once. After that a run starts with one key press.
 
 ### How long it takes
 Measured with a playing bot, not with people, in small samples:
+- **Since the maps grew a second time**, a run to the roof by a bot that cannot die takes 52 to 61 minutes of play, not counting time at the machines. It was 37 to 42 before. The figures below are from before that.
 - **Strong play** wins about half its runs, in 36 to 50 minutes. Losses are spread over floors 1 to 8.
 - **Going straight for the bosses with few spins** wins less often and still takes about 40 minutes. The 20-30 minute perfect run the owner asked for was reached before the maps were made twice as big; it is not reached now.
 - **Slow, thorough play** takes 62 to 74 minutes.
@@ -106,6 +109,16 @@ Machines are how you get stronger. Every fight floor has at least one LUCKY 7s a
 | **HELL'S BELLS** (terrible idea) | 120 chips, 35% of your health, or your spare gun | Cursed charms, guns far above your floor, +15 max health, an ambush, or **three 6s: THE ONE-ARMED BANDIT**, a super boss |
 | **VAULT CRACKER** (high roller, floor 3 up) | 90 / 270 / 700 | Hold and spin. Coins stick, each new one resets you to 3 spins. Filling the vault pays 25 times the bet |
 
+**The mini games.** Three games you play with your hands: the round keeps going while it is on screen and you decide when it ends. Every fight floor has one of them on top of its slot machines (floor 1 DUMPSTER DIVE, floor 2 THE GETAWAY, floor 3 RAT RACE, then round again), and the rest floor and the roof have all three. Bets are 50 / 150 / 450.
+
+| Game | What you do | Odds |
+|---|---|---|
+| **DUMPSTER DIVE** | Click trash bags. Each clean one raises what you hold; F takes it. Dig up a raccoon and it is all gone. Pick 6, 8 or 11 raccoons in 20 bags (keys 1 to 3) | Pays back about 74% on average wherever you stop, at most 50 times the bet. Half the time one bag hides a charm, which you keep only if you get out |
+| **THE GETAWAY** | The multiplier climbs while you drive. F bails out with the money. Still in the car when the cops catch you: nothing | You are still driving at x2 about 37% of the time, at x15 about 5%. Bailing at x15 or later adds a charm, at x40 a gun; x60 is the end of the road. 16% of the time the car does not start |
+| **RAT RACE** | Back one of five rats (x1.4 to x14). They stop to sniff things. You have one cheese: press F when yours stops and it runs again | With no cheese it pays back 35 to 55%, with a well timed one about 80%. GARY (x14) also wins a charm |
+
+They have a bonus bar, feed the pots and offer DOUBLE OR NOTHING like the machines do. Their golden round pays on the average of the bets that earned it. Holding F does not replay them.
+
 **What keeps you spinning**
 - **The bonus bar.** Every paid spin lights a bulb on that machine (4 to 10 bulbs). A full row sets off its golden spins, which are free and cannot go badly: 7 HEAVEN (5 free spins, wins doubled), MASTERWORK (parts far above the floor), ALL YOU CAN EAT, GOLDEN BALL, GOLDEN WHEEL (no bad slices), THE DEVIL OWES YOU (cannot lose), INSIDE JOB (the vault starts half full). The count also shows above the machine on the floor.
 - **Three pots** (MINI, MAJOR, GRAND) grow with every spin on every machine for the whole run. Each has a "must drop by" number and always drops before it.
@@ -171,12 +184,12 @@ Every boss has a trick, and shooting alone is slow. The boss bar always says wha
 
 ## 8. Special rooms
 
-Walk in, the door locks, beat the game, take the prize.
+Walk in, the door locks, beat the game, take the prize. Floor 1 has two, other fight floors up to three. Every room is 32 x 20 squares, bigger than the screen. Guests in there are tougher the higher you climb, and **no gun can melt them**: each can only lose about half their health a second (elites a third, the Bouncer a twelfth). Run out of spare bullets and somebody throws you some.
 
-- **The 21 Club:** every guest wears a card. Beat cards that add up to **exactly 21**. Go over and it is a bust: the pit crew comes in. Three hands, three busts and you are out. No busts pays double.
-- **Live Roulette:** be on the colour that is called when the ball lands. Ten balls, faster and faster, and the squares shrink.
-- **VIP Room:** three rounds of elites, and THE BOUNCER in the last one.
-- **The Hot Seat:** stand in the moving spotlight until the bar is full. Step out and it drains, and guests keep coming.
+- **The 21 Club:** every guest wears a card. Beat cards that add up to **exactly 21**. Go over and it is a bust: the pit crew comes in. Three hands, three busts and you are out. After the first hand the cards **swap owners** every 7 seconds (they shake and turn blue first) and the dealer deals rows of cards across the room, with gaps to slip through. No busts pays double.
+- **Live Roulette:** be on the colour that is called when the ball lands. Fourteen balls, faster and faster, and the squares shrink.
+- **VIP Room:** four rounds of elites, and THE BOUNCER in the last one. From floor 6 he brings his brother. Two charms and a gift bag.
+- **The Hot Seat:** stand in the moving spotlight until the bar is full. The light **shrinks** as the bar fills, the crowd **throws drinks** at you, guests keep coming, and stepping out drains the bar. After 90 seconds you are booed off.
 - **Floor features:** hot tubs heal but slow you, disco lights, gift bags, free samples that are mostly good for you, magic hats.
 - **Bathrooms:** safe, guarded, and the doors wrap around like Pac-Man.
 - **Blackjack** on the rest floor and the roof. Naturals pay 3 to 2, the dealer stands on 17.
@@ -227,14 +240,16 @@ Firing a gun does not shake the screen (the owner found it tiring); only being h
 - All randomness comes from one **seeded** generator, so the same seed and the same inputs always give the same run. That is what makes the automated tests repeatable.
 - Menus are simulation actions too ("spin", "buy health"), so the result of a spin is decided by the rules, not by the screen.
 
+**Sets and second palettes** (`src/game/sets.ts`): every themed floor has one big painted centrepiece (a giant roulette wheel, a toy-town road rug, raked sand, a light-up dance floor, a royal flush, an eye test, a star chart, a giant banknote, and a picnic blanket on the rest floor). It is flat paint, so it changes nothing about where you can walk; bigger floors get more of them. The Penny Slots, the Spa, the Magic Show and the Counting Room each have a second set of colours, worn about half the time and fixed for the whole run. Each themed floor also has one extra piece of furniture, listed in its `decor` in `src/data/floors.ts`.
+
 **Floors and themes:** the run is a list of floor descriptions in `src/data/floors.ts` (type, theme, size, enemy level, number of packs, which boss is in the boss room). Changing the run's length or which boss is where is a one-line edit there. A theme names which tiles to paint with and which enemies spawn. New sin industries are added as new themes and new entries in that list.
 
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 114 automated rule checks (about 15 seconds): the machines and their odds, every floor and boss trick, the ride, endless mode, the characters, and three complete runs up the tower played by a bot.
+- `npm test` — over 130 automated rule checks (about 15 seconds): the machines and their odds, every floor and boss trick, the ride, endless mode, the characters, and three complete runs up the tower played by a bot.
 - `npm run build` — checks the code for type errors and builds the published version.
-- `npm run check:browser` — opens the real game in an invisible browser: the story, the menus, the feedback box, every machine, every floor and boss, the ride and both endings. Fails on any error and saves screenshots.
+- `npm run check:browser` — opens the real game in an invisible browser: the story, the menus, the feedback box, every machine and mini game, every floor and boss, the ride and both endings. Fails on any error and saves screenshots.
 
 **Publishing:** every push to the `main` branch on GitHub triggers a workflow that runs the tests and publishes three things:
 

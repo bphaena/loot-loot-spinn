@@ -27,14 +27,14 @@ const T = (id: string, name: string, blurb: string, o: Partial<ThemeDef>): Theme
 });
 
 export const THEMES: Record<string, ThemeDef> = {
-  casino: T('casino', 'The Penny Slots', 'Cheap carpet. Cheaper drinks.', { pool: { old: 5, drunk: 5, dealer: 2 }, boss: 'groom', gimmick: '' }),
-  gift: T('gift', 'The Gift Shop', 'Everything must go. Including you.', { pool: { tourist: 5, plush: 5, old: 2, loanshark: 1 }, boss: 'clawdia', decor: ['shelf', 'shelf', 'giftrack'], decorChance: 0.1, tableChance: 0.05, layout: 'aisles', gimmick: 'gift', tip: 'Snow globes freeze whoever is near when they smash. You break it, you bought it.', music: 'gift' }),
-  spa: T('spa', 'The Spa', 'Relax. That is a threat.', { pool: { towelboy: 5, bather: 4, drunk: 2, waitress: 2 }, boss: 'deeptissue', decor: ['plant', 'plant', 'bamboo'], decorChance: 0.14, tableChance: 0.08, layout: 'open', gimmick: 'tubs', tip: 'Hot tubs heal you, until the water runs out. They also make you slow.', music: 'spa' }),
-  drag: T('drag', 'The Drag Brunch', 'Two shows daily. No refunds. No mercy.', { pool: { dancer: 6, bachelorette: 4, waitress: 2, tourist: 1 }, boss: 'anita', decor: ['speaker', 'vanity', 'speaker'], decorChance: 0.1, tableChance: 0.16, layout: 'open', gimmick: 'lights', tip: 'Fight in a SPOTLIGHT: +30% damage and double chips. The crowd loves you.', music: 'disco' }),
-  highlimit: T('highlimit', 'The High-Limit Room', 'Real money. Real sharks.', { pool: { dealer: 4, highroller: 2, loanshark: 4, waitress: 3 }, boss: 'speeddealer', decor: ['slotDecor', 'goldstatue'], decorChance: 0.12, tableChance: 0.24, tip: 'LOAN SHARKS take your chips and dive. Beat one and get back double.', music: 'lounge2' }),
-  clinic: T('clinic', 'The Wellness Clinic', 'Side effects may include everything.', { pool: { capsule: 5, rep: 3, old: 3, riot: 1 }, boss: 'bigpharma', decor: ['cabinet', 'cabinet', 'drip'], decorChance: 0.13, tableChance: 0.12, gimmick: 'samples', tip: 'FREE SAMPLES: probably fine! Pharma Reps heal everyone, so get them first.', music: 'clinic' }),
-  magic: T('magic', 'The Magic Show', 'Now you see you.', { pool: { rabbit: 4, assistant: 4, statue: 3, elvish: 3 }, boss: 'vanisho', decor: ['magicbox', 'magicbox', 'cannon'], decorChance: 0.1, tableChance: 0.12, layout: 'open', gimmick: 'hats', tip: 'Walk into a big TOP HAT and pop out of another one.', music: 'magic' }),
-  vault: T('vault', 'The Counting Room', 'Where your money lives now.', { pool: { riot: 5, drone: 4, highroller: 1, dealer: 2 }, boss: 'pitboss', decor: ['server', 'goldpile', 'goldpile'], decorChance: 0.14, tableChance: 0.1, layout: 'aisles', gimmick: 'gold', tip: 'Shoot the GOLD PILES. That is your money anyway.', music: 'vault' }),
+  casino: T('casino', 'The Penny Slots', 'Cheap carpet. Cheaper drinks.', { pool: { old: 5, drunk: 5, dealer: 2 }, boss: 'groom', decor: ['slotDecor', 'slotDecor', 'gumball'], gimmick: '' }),
+  gift: T('gift', 'The Gift Shop', 'Everything must go. Including you.', { pool: { tourist: 5, plush: 5, old: 2, loanshark: 1 }, boss: 'clawdia', decor: ['shelf', 'shelf', 'giftrack', 'mannequin'], decorChance: 0.1, tableChance: 0.05, layout: 'aisles', gimmick: 'gift', tip: 'Snow globes freeze whoever is near when they smash. You break it, you bought it.', music: 'gift' }),
+  spa: T('spa', 'The Spa', 'Relax. That is a threat.', { pool: { towelboy: 5, bather: 4, drunk: 2, waitress: 2 }, boss: 'deeptissue', decor: ['plant', 'plant', 'bamboo', 'lantern'], decorChance: 0.14, tableChance: 0.08, layout: 'open', gimmick: 'tubs', tip: 'Hot tubs heal you, until the water runs out. They also make you slow.', music: 'spa' }),
+  drag: T('drag', 'The Drag Brunch', 'Two shows daily. No refunds. No mercy.', { pool: { dancer: 6, bachelorette: 4, waitress: 2, tourist: 1 }, boss: 'anita', decor: ['speaker', 'vanity', 'speaker', 'mirrorball'], decorChance: 0.1, tableChance: 0.16, layout: 'open', gimmick: 'lights', tip: 'Fight in a SPOTLIGHT: +30% damage and double chips. The crowd loves you.', music: 'disco' }),
+  highlimit: T('highlimit', 'The High-Limit Room', 'Real money. Real sharks.', { pool: { dealer: 4, highroller: 2, loanshark: 4, waitress: 3 }, boss: 'speeddealer', decor: ['slotDecor', 'goldstatue', 'fishtank'], decorChance: 0.12, tableChance: 0.24, tip: 'LOAN SHARKS take your chips and dive. Beat one and get back double.', music: 'lounge2' }),
+  clinic: T('clinic', 'The Wellness Clinic', 'Side effects may include everything.', { pool: { capsule: 5, rep: 3, old: 3, riot: 1 }, boss: 'bigpharma', decor: ['cabinet', 'cabinet', 'drip', 'skeleton'], decorChance: 0.13, tableChance: 0.12, gimmick: 'samples', tip: 'FREE SAMPLES: probably fine! Pharma Reps heal everyone, so get them first.', music: 'clinic' }),
+  magic: T('magic', 'The Magic Show', 'Now you see you.', { pool: { rabbit: 4, assistant: 4, statue: 3, elvish: 3 }, boss: 'vanisho', decor: ['magicbox', 'magicbox', 'cannon', 'birdcage'], decorChance: 0.1, tableChance: 0.12, layout: 'open', gimmick: 'hats', tip: 'Walk into a big TOP HAT and pop out of another one.', music: 'magic' }),
+  vault: T('vault', 'The Counting Room', 'Where your money lives now.', { pool: { riot: 5, drone: 4, highroller: 1, dealer: 2 }, boss: 'pitboss', decor: ['server', 'goldpile', 'goldpile', 'safe'], decorChance: 0.14, tableChance: 0.1, layout: 'aisles', gimmick: 'gold', tip: 'Shoot the GOLD PILES. That is your money anyway.', music: 'vault' }),
   penthouse: T('penthouse', 'The Penthouse', 'He is home.', { boss: 'bigcasino', decor: ['goldstatue'], music: 'boss0' }),
   rest: T('rest', 'The All-You-Can-Eat Buffet', 'Unlimited crab legs. Limited dignity.', { decor: ['plant'], music: 'rest' }),
   club: T('club', 'The Ballers Club', 'You own it now.', { decor: ['goldstatue'], music: 'rest' }),
@@ -57,6 +57,7 @@ export interface FloorDef {
   hpMult: number; damageMult: number; // endless mode
   maxBathrooms: number; // D3: up to two
   packs: number; packMin: number; packMax: number; // enemies are finite: nothing respawns
+  guards: number; // how many of those packs stand guard over a slot machine, bigger than the rest
   boss?: string;
   sideRooms: number;
   extraMachines: number; // on top of one LUCKY 7s and one GUNSMITH
@@ -99,17 +100,17 @@ export function floorDef(index: number, theme: string, endless: { hpGrowth: numb
   const base = {
     theme, title: `Floor ${n} — ${th.name}`, level: [1, 2, 3, 4, 4, 5, 6, 7, 8, 9, 9][s] + lapOfIndex(index) * 8,
     hpMult: Math.pow(endless.hpGrowth, past), damageMult: Math.pow(endless.damageGrowth, past) * (EASE_IN[index] ?? 1),
-    maxBathrooms: 0, packs: 0, packMin: 3, packMax: 5, sideRooms: 0, extraMachines: 0, partitions: 0, boss: th.boss,
+    maxBathrooms: 0, packs: 0, guards: 0, packMin: 3, packMax: 5, sideRooms: 0, extraMachines: 0, partitions: 0, boss: th.boss,
   };
   if (theme === 'rest') return { ...base, kind: 'rest', width: 48, height: 31, objective: 'Nobody will bother you here. Eat, spin, ride the rollercoaster. Elevator when ready' };
   if (theme === 'club') return { ...base, kind: 'club', title: n === LAP ? 'The Roof — The Ballers Club' : `Floor ${n} — The Ballers Club`, width: 50, height: 31, objective: 'It is all yours. CASH OUT at the top, or keep climbing' };
   if (theme === 'penthouse') return { ...base, kind: 'penthouse', width: 62, height: 62, objective: 'One last spin. Then go get him' };
   if (theme === 'coaster') return { ...base, kind: 'coaster', title: th.name, width: 250, height: 28, objective: 'Shoot everything that is not somebody\'s grandma' };
-  const size: [number, number] = s === 0 ? [96, 64] : s <= 3 ? [110, 74] : s <= 7 ? [118, 80] : [122, 80];
-  const packs = s === 0 ? 10 : 11 + s;
+  const size: [number, number] = s === 0 ? [126, 84] : s <= 3 ? [146, 98] : s <= 7 ? [156, 106] : [162, 106];
+  const packs = s === 0 ? 14 : Math.round((11 + s) * 1.4);
   return {
     ...base, kind: 'fight', width: size[0], height: size[1], objective: 'Find the BOSS ROOM and clear it to unlock the elevator',
-    maxBathrooms: 2, packs, packMin: 4, packMax: s === 0 ? 6 : s <= 3 ? 6 : 7,
-    sideRooms: s === 0 ? 1 : 2, extraMachines: s === 0 ? 2 : 4, partitions: Math.round((size[0] * size[1]) / 260),
+    maxBathrooms: 2, packs, guards: s === 0 ? 1 : 4 + Math.floor(s / 4), packMin: s === 0 ? 4 : 5, packMax: s === 0 ? 6 : s <= 3 ? 7 : 9,
+    sideRooms: s === 0 ? 2 : 3, extraMachines: s === 0 ? 3 : 6, partitions: Math.round((size[0] * size[1]) / 260),
   };
 }

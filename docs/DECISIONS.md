@@ -181,3 +181,26 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 ## Going back (2027-01-01)
 - The owner said the version where you start by being thrown out on the street is their favourite, and every version since was worse. The game is back to that build, exactly as it was. The neon art, the bright art and the maze maps are out (they remain in the project history).
 - There were two versions with that opening. The later one is used, because it is the one on the owner's private page and it answers the notes in section 11 of the brief.
+
+## Mini games (owner asked for "more fun mini games", 2027-01-01)
+- Read as casino games in the machines' style, added next to the seven machines. No machine was changed or made rarer.
+- All three are about a choice made while the round is running (stop or go on, when to throw), because the machines only ask you to choose before the spin.
+- One per fight floor, always the same order, so the first three floors show all three. All three stand on the rest floor and the roof.
+- They pay back more chips than the slots (about 75 to 80% against 40%) but hand out fewer charms and guns, so the slots stay the way to get stronger.
+- Rounds cannot be left half way, and holding F does not replay them: a held key would bail out or throw the cheese by itself.
+- In THE GETAWAY how close the police look means nothing, and the screen says so.
+
+## New sets and palettes (2027-01-01; owner: "a new set here, a new color pallet there", "keep it small")
+- Four floors got a second palette instead of a new look: blue Penny Slots, cherry-blossom Spa, big-top Magic Show, copper Counting Room. The original colours still turn up about half the time.
+- Centrepieces are flat paint, never obstacles. The pale ones are faded into the floor so white shots still show up on them.
+- New furniture joins the old lists (gumball machine, mannequin, stone lantern, mirror ball, shark tank, skeleton, birdcage, open safe). It blocks the way exactly like the furniture it stands in for.
+
+## Bigger maps, harder challenge rooms (owner asked 2027-01-01: "EXPAND the map sizes and challenge rooms so they're actually difficult and spacious")
+- Fight floors have about 1.75 times the floor space, with the same layouts and looks. The mazes stay out. Boss rooms, the rest floor, the penthouse and the roof keep their size.
+- Packs grew with the space, and some of them now guard slot machines, so the extra room has a point.
+- Every guest drops less (`dropScale` 0.55 to 0.32). Without that, more guests meant twice the charms and the bosses fell over.
+- Challenge rooms went from 22 x 14 to 32 x 20. Same four games; each got one or two new twists instead of being replaced.
+- A strong gun used to finish the VIP Room in about 11 seconds without a scratch. Guests in challenge rooms now have a limit on how fast they can lose health (`grit` in `src/data/rooms.ts`).
+- The Hot Seat has a 90 second limit, so nobody can stand there collecting chips for ever.
+- Pharma Reps come one at a time in challenge rooms and are never the Bouncer: two of them healed each other for ever and the door never opened.
+- Runs are about 40% longer. Fewer floors would bring that back; ask the owner.

@@ -6,7 +6,7 @@ import { CHIP_DENOMS, CHIP_THROW, ELITES, PARRY, SLICK, TILE } from '../data/bal
 import { ENEMIES } from '../data/enemies';
 import { BONUS, MACHINES } from '../data/machines';
 import { RARITIES, rarityInk } from '../data/rarities';
-import { SIDE_GAMES } from '../data/rooms';
+import { lightRadius, SIDE_GAMES } from '../data/rooms';
 import { WEAPON_BASES } from '../data/weapons';
 import { gunStats } from '../sim/charms';
 import { armour, chipIdxForValue, parryRadius } from '../sim/core';
@@ -16,6 +16,7 @@ import { railY } from '../sim/map';
 import { patchColor } from '../sim/rooms';
 import { type Enemy, type Player, type Prop, type World, type Zone } from '../sim/types';
 import { type Lamp, paintFloor } from './floorPaint';
+import { GLOWS, paletteOf } from './sets';
 import { Lighting } from './lighting';
 import { bossMarks } from './bossView';
 import { gunKey, gunTint } from './overlays';
@@ -144,11 +145,12 @@ export class WorldView {
   /** Everything that gives off light. */
   private shine(time: number, w: World): void {
     const L = this.light, f = w.floor;
-    L.begin(this.scene.cameras.main, f.def.theme);
+    L.begin(this.scene.cameras.main, paletteOf(w));
     L.lamps(time, this.lamps);
     for (const p of w.players) { L.add(p.x, p.y - 14, 330, 0xffe8c8, 0.5); if (p.jackpotT > 0) L.add(p.x, p.y, 380, 0xffd23e, 0.6); }
     for (const e of w.enemies) if (!e.dead) { const boss = ENEMIES[e.type].boss; L.add(e.x, e.y - 20, boss ? 300 : 95, e.elite ? ELITES[e.elite].color : 0xffe4d8, boss ? 0.6 : 0.4); }
     for (const p of f.props) {
+      if (p.look && GLOWS[p.look]) L.add(p.x, p.y - 24, 170, GLOWS[p.look], 0.45);
       if (p.machine) { const d = MACHINES[p.machine.kind], free = p.machine.free > 0; L.add(p.x, p.y - 10, free ? 300 : 230, free && Math.floor(time / 180) % 2 ? 0xffffff : d.color, 0.7 + Math.sin(time / 220 + p.id) * 0.12); }
       else if (p.kind === 'elevator') L.add(p.x, p.y + 20, 200, p.open ? 0x35ff70 : 0xff4040, 0.6); else if (p.kind === 'cashier') L.add(p.x, p.y, 260, 0xffe0a0, 0.6);
       else if (p.kind === 'bossSign') L.add(p.x, p.y + 20, 220, 0xff3b3b, 0.7); else if (p.kind === 'sideSign' || p.kind === 'gold' || p.kind === 'coaster') L.add(p.x, p.y + 20, 180, p.kind === 'gold' ? 0xffd23e : 0xff5ad1, 0.6);
@@ -302,15 +304,16 @@ export class WorldView {
       if (counter) { g.lineStyle(5, 0xffd23e, 0.9).strokeCircle(e.x, e.y - 40, 62 + Math.sin(time / 50) * 5); u.text(e.x, top - 8, 'COUNTER STANCE: DO NOT SHOOT', 17, '#ffd23e', 0.5, 1); }
       else if (e.stunT > 0) u.text(e.x, top + 2, '★ STUNNED ★', 14, '#8ad8ff', 0.5, 1);
       else if (cantParry) u.text(e.x, top + 4, "!! CAN'T PARRY: DASH !!", 16, '#d08aff', 0.5, 1);
-      else if (winding && !(e.type === 'statue')) u.loud(e.x, top + 4, '!', 38, '#ff3b3b', 0.5, 1);
+      else if (winding && !(e.type === 'statue')) u.loud(e.x, top + (e.card ? -46 : 4), '!', 38, '#ff3b3b', 0.5, 1);
       else if (e.state === 'dazed') u.text(e.x, top + 2, '@_@', 14, '#9a9aff', 0.5, 1);
       if (machine) this.reels(time, e, v);
       if (e.type === 'target') return;
       if (e.card) {
         // the 21 Club: what this guest is worth
-        const room = w.floor.sideRooms.find((q) => q.id === e.room), sum = (room?.sum ?? 0) + e.card, y = top - 24 + Math.sin(time / 200 + e.id) * 3, ink = sum === 21 ? 0xffd23e : sum > 21 ? 0xff5a5a : 0xffffff;
+        const room = w.floor.sideRooms.find((q) => q.id === e.room), sum = (room?.sum ?? 0) + e.card, C = SIDE_GAMES.club21, swapping = !!room && room.stage > 0 && room.t % C.swapEvery > C.swapEvery - C.swapWarn, y = top - 24 + Math.sin(time / (swapping ? 28 : 200) + e.id) * (swapping ? 5 : 3), ink = sum === 21 ? 0xffd23e : sum > 21 ? 0xff5a5a : 0xffffff;
         if (sum === 21) u.glow(e.x, y, 44, 0xffd23e, 0.7);
         g.fillStyle(0x0a0610, 1).fillRoundedRect(e.x - 17, y - 22, 34, 44, 6); g.fillStyle(ink, 1).fillRoundedRect(e.x - 14, y - 19, 28, 38, 4);
+        if (swapping) g.lineStyle(4, 0x5af0ff, 1).strokeRoundedRect(e.x - 19, y - 24, 38, 48, 7); // about to change owners
         u.loud(e.x, y, String(e.card), 25, '#16101c').setStroke('#ffffff', 0); 
       }
       if (def.boss) { if (!e.bossRoom || w.floor.bossAwake) { const t = bossTrick(w, e); if (t && !counter) u.text(e.x, e.y + 26, t.open ? '▼ NOW! ▼' : t.text, t.open ? 20 : 12, t.open ? (Math.floor(time / 90) % 2 ? '#ffe14a' : '#ffffff') : '#b8b8d8', 0.5, 0); } return; }
@@ -426,7 +429,7 @@ export class WorldView {
     }
     for (const room of w.floor.sideRooms) if (room.light) {
       // THE HOT SEAT
-      const l = room.light, R = SIDE_GAMES.hotseat.radius, im = this.lights[n] ?? (this.lights[n] = this.scene.add.image(0, 0, 'fx_glow').setBlendMode(ADD).setDepth(0.9)); n++;
+      const l = room.light, R = lightRadius(room.fill), im = this.lights[n] ?? (this.lights[n] = this.scene.add.image(0, 0, 'fx_glow').setBlendMode(ADD).setDepth(0.9)); n++;
       im.setPosition(l.x, l.y).setScale(R / 18).setTint(0xfff2a0).setAlpha(0.95).setVisible(true);
       g.fillStyle(0xfff2a0, 0.22 + Math.sin(time / 200) * 0.05).fillCircle(l.x, l.y, R); g.lineStyle(5, 0xffd23e, 0.9).strokeCircle(l.x, l.y, R);
       g.lineStyle(10, 0x9aff6a, 0.9).beginPath().arc(l.x, l.y, R + 10, -Math.PI / 2, -Math.PI / 2 + 6.283 * room.fill).strokePath();

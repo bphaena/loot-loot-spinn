@@ -15,6 +15,9 @@ export const GLASS = {
   plinko: { x: 299, y: 96, w: 682, h: 494, slot: 62, row: 37, top: 146 },
   wheel: { x: 640, y: 352, r: 236 },
   vault: { x: 312, y: 118, cw: 131, ch: 150, cols: 5, rows: 3 },
+  dumpster: { x: 320, y: 122, cw: 128, ch: 110, cols: 5, rows: 4 },
+  getaway: { x: 296, y: 116, w: 688, h: 444, road: 392 },
+  rats: { x: 296, y: 116, w: 688, h: 444, lane: 84, top: 140, x0: 386, x1: 920 },
 };
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -35,9 +38,10 @@ function box(c: C, x: number, y: number, w: number, h: number, r: number, fill: 
 function glowing(c: C, color: string, blur: number, fn: () => void): void { c.save(); c.shadowColor = color; c.shadowBlur = blur; fn(); c.restore(); }
 function disc(c: C, x: number, y: number, r: number, fill: string | CanvasGradient): void { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill(); }
 /** Cut a window in the cabinet, with a dark inner edge so it looks deep. */
-function hole(c: C, x: number, y: number, w: number, h: number, r: number, rim: string): void {
+function hole(c: C, x: number, y: number, w: number, h: number, r: number, rim: string, drum = true): void {
   box(c, x - 9, y - 9, w + 18, h + 18, r + 7, lin(c, x, y, x, y + h, '#fff6cc', rim, '#3a2408'));
   c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = '#000'; c.fill(); c.restore();
+  if (!drum) return;
   // shade at the top and bottom of the drum
   c.save(); c.beginPath(); c.roundRect(x, y, w, h, r); c.clip();
   c.fillStyle = lin(c, 0, y, 0, y + h, 'rgba(0,0,0,.72)', 'rgba(0,0,0,.05)', 'rgba(0,0,0,0)', 'rgba(0,0,0,.05)', 'rgba(0,0,0,.72)'); c.fillRect(x, y, w, h);
@@ -121,6 +125,38 @@ const BACK: Record<MachineKind, (c: C) => void> = {
     for (let y = 80; y < 600; y += 40) for (let x = 0; x < 1280; x += 62) if (x < 280 || x > 980) { box(c, x + 2, y + 2, 58, 36, 4, lin(c, 0, y, 0, y + 40, '#53626a', '#2c363c'), 'rgba(0,0,0,.5)', 2); disc(c, x + 30, y + 20, 4, '#c9a23a'); }
     const g = GLASS.vault;
     for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) { box(c, g.x + x * g.cw + 5, g.y + y * g.ch + 5, g.cw - 10, g.ch - 10, 10, lin(c, 0, g.y + y * g.ch, 0, g.y + (y + 1) * g.ch, '#0a1210', '#1a2c26'), '#4a5a54', 3); }
+  },
+  dumpster: (c) => {
+    // the alley you started in: wet brick and one bad lamp
+    c.fillStyle = lin(c, 0, 0, 0, 720, '#241a3a', '#3a2a4a', '#120c1c'); c.fillRect(0, 0, 1280, 720);
+    for (let y = 84; y < 604; y += 26) for (let x = (y / 26) % 2 < 1 ? -30 : 0; x < 1280; x += 60) { c.fillStyle = ['rgba(150,80,90,.20)', 'rgba(110,60,90,.22)', 'rgba(170,96,90,.16)'][Math.floor((x * 7 + y * 3) / 13) % 3]; c.fillRect(x + 2, y + 2, 56, 22); }
+    c.fillStyle = rad(c, 640, 90, 620, 'rgba(255,214,120,.42)', 'rgba(255,170,60,.10)', 'rgba(0,0,0,0)'); c.fillRect(0, 0, 1280, 720);
+    const g = GLASS.dumpster, W = g.cols * g.cw, H = g.rows * g.ch;
+    box(c, g.x - 10, g.y - 8, W + 20, H + 16, 14, lin(c, 0, g.y, 0, g.y + H, '#0c1a14', '#16281e'));
+    for (let x = 0; x < g.cols; x++) for (let y = 0; y < g.rows; y++) box(c, g.x + x * g.cw + 5, g.y + y * g.ch + 5, g.cw - 10, g.ch - 10, 12, 'rgba(120,200,150,.10)', 'rgba(150,230,180,.20)', 2);
+  },
+  getaway: (c) => {
+    const g = GLASS.getaway;
+    c.fillStyle = lin(c, 0, g.y, 0, g.road, '#0c0a2e', '#3a1a5e', '#c8446a', '#ff9a5a'); c.fillRect(0, 0, 1280, 720);
+    // the city you are leaving
+    for (let i = 0; i < 24; i++) {
+      const x = g.x - 20 + i * 32, h = 50 + ((i * 53) % 90); c.fillStyle = i % 2 ? '#1c1238' : '#261848'; c.fillRect(x, g.road - 24 - h, 34, h + 30);
+      c.fillStyle = 'rgba(255,214,110,.75)'; for (let k = 0; k < 9; k++) if ((i * 7 + k * 5) % 3) c.fillRect(x + 5 + (k % 3) * 9, g.road - 16 - h + Math.floor(k / 3) * 15, 4, 6);
+    }
+    c.fillStyle = lin(c, 0, g.road - 24, 0, g.road, '#5a3a2a', '#3a2418'); c.fillRect(g.x, g.road - 24, g.w, 24);
+    c.fillStyle = lin(c, 0, g.road, 0, g.y + g.h, '#3c3a4a', '#22202c'); c.fillRect(g.x, g.road, g.w, 200);
+    c.fillStyle = '#d8d0e0'; c.fillRect(g.x, g.road + 5, g.w, 4);
+  },
+  rats: (c) => {
+    const g = GLASS.rats;
+    c.fillStyle = lin(c, 0, 0, 0, 720, '#3a2a1a', '#5a3e22', '#1c1208'); c.fillRect(0, 0, 1280, 720);
+    for (let i = 0; i < 5; i++) {
+      const y = g.top + i * g.lane; c.fillStyle = lin(c, 0, y, 0, y + g.lane, i % 2 ? '#9a6c3c' : '#a87844', i % 2 ? '#7c5228' : '#8a5e30'); c.fillRect(g.x, y, g.w, g.lane);
+      c.fillStyle = 'rgba(60,30,10,.22)'; for (let k = 0; k < 60; k++) c.fillRect(g.x + ((k * 97 + i * 41) % g.w), y + 8 + ((k * 31) % (g.lane - 16)), 3, 2);
+      c.fillStyle = '#f4e8cc'; c.fillRect(g.x, y - 2, g.w, 4);
+    }
+    c.fillStyle = '#f4e8cc'; c.fillRect(g.x, g.top + 5 * g.lane - 2, g.w, 4); c.fillRect(g.x0 + 34, g.top, 4, 5 * g.lane);
+    for (let y = 0; y < 42; y++) for (let x = 0; x < 3; x++) { c.fillStyle = (x + y) % 2 ? '#15101c' : '#ffffff'; c.fillRect(g.x1 + 30 + x * 10, g.top + y * 10, 10, 10); }
   },
 };
 
@@ -207,6 +243,30 @@ const FRONT: Record<MachineKind, (c: C) => void> = {
     for (let i = 0; i < 9; i++) for (const y of [g.y - 13, g.y + H + 12]) disc(c, g.x + 10 + i * 79, y, 6, rad(c, g.x + 8 + i * 79, y - 2, 8, '#ffffff', '#6a7884'));
     for (let i = 0; i < 6; i++) for (const x of [g.x - 15, g.x + W + 15]) disc(c, x, g.y + 24 + i * 80, 6, rad(c, x - 2, g.y + 22 + i * 80, 8, '#ffffff', '#6a7884'));
     deck(c, '#2a5a44', '#081410', '#ffd23e');
+  },
+  dumpster: (c) => {
+    // the rim of the dumpster
+    const g = GLASS.dumpster, W = g.cols * g.cw, H = g.rows * g.ch;
+    c.save(); c.beginPath(); c.rect(g.x - 40, g.y - 40, W + 80, H + 80); c.rect(g.x, g.y, W, H); c.clip('evenodd');
+    box(c, g.x - 24, g.y - 20, W + 48, H + 38, 16, lin(c, 0, g.y - 20, 0, g.y + H + 20, '#7ae0a0', '#2a8a54', '#1a5a38', '#2a7a4c'), '#0c2416', 5);
+    c.restore();
+    for (let i = 0; i < 9; i++) for (const y of [g.y - 10, g.y + H + 9]) disc(c, g.x + 6 + i * 78, y, 5, rad(c, g.x + 4 + i * 78, y - 2, 7, '#e8fff0', '#2a6a44'));
+    deck(c, '#2a7a4c', '#0a1c12', '#ffa02e');
+  },
+  getaway: (c) => {
+    // a wall of dashboard with the windscreen cut out of it
+    const g = GLASS.getaway;
+    c.fillStyle = lin(c, 0, 0, 0, 604, '#1a2448', '#26346a', '#121a38'); c.fillRect(0, 0, 1280, 604);
+    for (let x = 0; x < 1280; x += 40) { c.fillStyle = (x / 40) % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.10)'; c.fillRect(x, 0, 40, 604); }
+    hole(c, g.x, g.y, g.w, g.h, 26, '#8aa0c8', false);
+    deck(c, '#24409a', '#0a1030', '#ff3b3b');
+  },
+  rats: (c) => {
+    // planks, with a track in the middle
+    const g = GLASS.rats;
+    for (let y = 0; y < 604; y += 44) { c.fillStyle = lin(c, 0, y, 0, y + 44, '#8a3a4a', '#6a2438'); c.fillRect(0, y, 1280, 43); c.fillStyle = 'rgba(20,4,10,.6)'; c.fillRect(0, y + 42, 1280, 2); }
+    hole(c, g.x, g.y, g.w, g.h, 14, '#ffd23e', false);
+    deck(c, '#a83a5a', '#2a0a18', '#ffd23e');
   },
 };
 

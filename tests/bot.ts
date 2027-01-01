@@ -4,8 +4,10 @@
 import { TILE } from '../src/data/balance';
 import { ENEMIES } from '../src/data/enemies';
 import { MACHINES } from '../src/data/machines';
+import { lightRadius } from '../src/data/rooms';
 import { damageMult, charmCount } from '../src/sim/charms';
 import { gunPower } from '../src/sim/gear';
+import { driveMult } from '../src/sim/liveGames';
 import { machinePrice } from '../src/sim/machines';
 import { center, sideRoomAt, tileAt, tileHeight } from '../src/sim/map';
 import { clearLine } from '../src/sim/path';
@@ -118,6 +120,7 @@ export class Bot {
     // where a shot will be when we could be there
     const shots = w.projectiles.filter((q) => !q.fromPlayer && d(q) < 460);
     const inWay = (x: number, y: number) => { const at = Math.hypot(x - p.x, y - p.y) / 205; let n = 0; for (const q of shots) for (const t of [at, at + 0.2, at + 0.4]) { const u = Math.max(0, t - q.wait); if (Math.hypot(q.x + q.vx * u - x, q.y + q.vy * u - y) < q.radius + 22) { n++; break; } } return n; };
+    const stage = room?.state === 'active' ? room.light : null;
     this.dodge.t -= 1 / 60;
     if (this.dodge.t <= 0) {
       this.dodge = { x: 0, y: 0, t: 0.32 - 0.24 * s };
@@ -127,7 +130,7 @@ export class Bot {
         for (const r2 of [45, 95, 150, 210, 275]) for (let k = 0; k < 16; k++) {
           const a = (k / 16) * 6.283, x = p.x + Math.cos(a) * r2, y = p.y + Math.sin(a) * r2;
           if (tileHeight(tileAt(f, Math.floor(x / TILE), Math.floor(y / TILE))) > 0) continue;
-          const c = bad(x, y) * 10 + r2 / 40;
+          const c = bad(x, y) * 10 + r2 / 40 + (stage && Math.hypot(x - stage.x, y - stage.y) > lightRadius(room!.fill) - 10 ? 8 : 0); // on stage, stay in the light if you can
           if (c < best) { best = c; this.dodge.x = Math.cos(a); this.dodge.y = Math.sin(a); }
         }
       }
@@ -224,8 +227,9 @@ export class Bot {
     const heart = w.pickups.filter((k) => k.kind !== 'gear' && k.kind !== 'prize' && k.age > 0.3 && d(k) < 330 && (k.kind !== 'health' || p.hp < p.maxHp - 5)).sort((a, b) => d(a) - d(b))[0];
     if (heart) return { x: heart.x, y: heart.y, key: 'pick' + heart.id };
     if (!this.o.noSpins) {
-      const m = f.props.filter((q) => q.machine && this.wants(w, q.machine.kind, q.id) && (!sideRoomAt(f, q.x, q.y) || sideRoomAt(f, q.x, q.y)!.state === 'won')).sort((a, b) => d(a) - d(b))[0];
-      if (m && (d(m) < (this.key.startsWith('m') ? 1800 : 1500) || f.def.kind !== 'fight')) return at(m, 'm');
+      const on = (q: { id: number }) => this.key === 'm' + idx + ':' + q.id; // once on the way to one, see it through, even if the way there leads round the back of a room
+      const m = f.props.filter((q) => q.machine && this.wants(w, q.machine.kind, q.id) && (!sideRoomAt(f, q.x, q.y) || sideRoomAt(f, q.x, q.y)!.state === 'won')).sort((a, b) => (on(a) ? -1 : on(b) ? 1 : d(a) - d(b)))[0];
+      if (m && (d(m) < 1500 || on(m) || f.def.kind !== 'fight')) return at(m, 'm');
     }
     const table = f.props.find((q) => q.kind === 'buffetTable' && !q.used);
     if (table && p.hp < p.maxHp * 0.7) return at(table, 'eat');
@@ -254,6 +258,7 @@ export class Bot {
     if (kind === 'bells' && (this.o.skill < 0.5 || n >= 2)) return false;
     if (kind === 'wheel' && n >= 3) return false;
     if (kind === 'plinko' && n >= 3) return false;
+    if (['dumpster', 'getaway', 'rats'].includes(kind) && n >= 6) return false;
     if (n >= (this.o.spins ?? 45)) return false;
     return m.free > 0 || p.chips > machinePrice(w, p, m) * 1.15 + 20;
   }
@@ -270,6 +275,10 @@ export class Bot {
     }
     const m = prop.machine;
     if (!m) { cmd.actions = [{ type: 'closeMenu' }]; return cmd; }
+    // the live games: dig three bags, bail at x2.5, throw the cheese when the rat stops
+    if (m.phase === 'spin' && m.show?.kind === 'dumpster') { const s = m.show, shut = s.bags.map((_, i) => i).filter((i) => !s.open.includes(i)); cmd.actions = [s.open.length >= 3 ? { type: 'm', op: 'skip' } : { type: 'm', op: 'dig', n: this.rng.pick(shut) }]; return cmd; }
+    if (m.phase === 'spin' && m.show?.kind === 'getaway') { this.wait = 0; if (driveMult(m.busyMax - m.busy) >= 2.5) cmd.actions = [{ type: 'm', op: 'skip' }]; return cmd; }
+    if (m.phase === 'spin' && m.show?.kind === 'rats') { this.wait = 0; const r = m.show.rats[m.show.pick]; if (m.show.cheese > 0 ? r.sniff > 0 && r.sniff < 0.5 : this.o.fast) cmd.actions = [{ type: 'm', op: m.show.cheese > 0 ? 'cheese' : 'skip' }]; return cmd; }
     if (m.phase === 'spin') { if (this.o.fast) { cmd.actions = [{ type: 'm', op: 'skip' }]; this.wait = 10; } return cmd; }
     if (m.phase === 'offer' && m.show?.kind === 'gunsmith') {
       const better = gunPower({ ...p.weapon, parts: m.show.parts, rarity: Math.round(m.show.parts.slice(0, 4).reduce((a, q) => a + Math.min(7, q?.rarity ?? 0), 0) / 4) }) > gunPower(p.weapon);

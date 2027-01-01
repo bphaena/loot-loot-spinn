@@ -11,7 +11,7 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D2 | Sin-industry floor themes | in progress | Nine casino themes on Crazy-OneShot. Bars, strip clubs, meth labs: later |
 | D3 | Bathroom safe rooms, up to two, Pac-Man wrap | done | |
 | D4 | Security always outside a bathroom | done | |
-| D5 | Between-floors area / multiplayer hub | in progress | The Ballers Club (floor 10) is a single-player end-game hub with gear slots, cashier and blackjack. Online hub and the #1-player wager: Milestone 7. Q1 is answered (see brief) |
+| D5 | Between-floors area / multiplayer hub | in progress | Three mini games (DUMPSTER DIVE, THE GETAWAY, RAT RACE) are on the rest floor, the roof and one per fight floor. The Ballers Club (floor 10) is a single-player end-game hub with gear slots, cashier and blackjack. Online hub and the #1-player wager: Milestone 7. Q1 is answered (see brief) |
 | D6 | Fight, then spin for prizes and chips | done | Chips, charms, guns and parts (Crazy-OneShot) |
 | D7 | Slot machines and plinko replace barrels | done | Seven machines including plinko (Crazy-OneShot) |
 | D8 | Save up for jackpots | done | Jackpot meter |
@@ -140,6 +140,13 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | # | Asked for | Status |
 |---|---|---|
 | 1 | "A new boss move/gimmick in some spots" | done: one new move each for the Groom, Deep Tissue, the Speed Dealer, the Pit Boss and Big Casino. Whether they are fun needs the owner's read |
+
+## Expand the maps and challenge rooms (owner, 2027-01-01)
+
+| # | Asked for | Status |
+|---|---|---|
+| 1 | Bigger, more spacious maps | built: about 1.75 times the space; waits for the owner's read |
+| 2 | Challenge rooms that are actually difficult and spacious | built: twice the space, new twists, no more melting; waits for the owner's read |
 
 ## The brief's original milestones 2–9
 Milestone 2 is now Update A (its two bosses are already done). The rest are not started; see section 4 of `GAME_BRIEF.md` and the "Later" list in `docs/ROADMAP.md`.

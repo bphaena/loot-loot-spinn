@@ -1,7 +1,10 @@
 // THE SLOT MACHINES. Each one is its own little game with its own bets, odds and temper.
 // What they do is in src/sim/machines.ts; what they look like is in src/game/machineView.ts.
 
-export type MachineKind = 'sevens' | 'gunsmith' | 'buffet' | 'bells' | 'plinko' | 'wheel' | 'vault';
+export type MachineKind = 'sevens' | 'gunsmith' | 'buffet' | 'bells' | 'plinko' | 'wheel' | 'vault' | LiveKind;
+/** The games you play with your hands: you decide when to stop, while it is happening. */
+export type LiveKind = 'dumpster' | 'getaway' | 'rats';
+export const LIVE_GAMES: LiveKind[] = ['dumpster', 'getaway', 'rats'];
 
 export interface MachineDef {
   id: MachineKind;
@@ -45,6 +48,19 @@ export const MACHINES: Record<MachineKind, MachineDef> = {
     id: 'vault', name: 'VAULT CRACKER', tag: 'hold and spin, GRAND prize', color: 0x35d455, color2: 0xffd23e, risk: 'HIGH ROLLER', bets: [90, 270, 700], weight: 2, minFloor: 2,
     how: ['Gold sticks. Every new coin resets you to 3 spins. Fill the whole vault for the GRAND.'],
   },
+  // weight 0: these do not take a slot machine's place. Every fight floor gets one of them on top (src/sim/map.ts).
+  dumpster: {
+    id: 'dumpster', name: 'DUMPSTER DIVE', tag: 'dig, and know when to stop', color: 0x9aff6a, color2: 0xffa02e, risk: 'DO NOT WAKE THEM', bets: [50, 150, 450], weight: 0, minFloor: 0,
+    how: ['CLICK a bag to dig. Every clean bag is worth more. Find a RACCOON and you lose it all.', 'Press F to take the chips and go. Every other night one bag hides a CHARM.'],
+  },
+  getaway: {
+    id: 'getaway', name: 'THE GETAWAY', tag: 'bail before the cops do', color: 0x4a8cff, color2: 0xff3b3b, risk: 'NERVES', bets: [50, 150, 450], weight: 0, minFloor: 0,
+    how: ['The longer you drive, the more it pays. Press F to BAIL OUT with the money.', 'Still in the car when they catch you? Nothing. x15 adds a CHARM, x40 adds a GUN.'],
+  },
+  rats: {
+    id: 'rats', name: 'RAT RACE', tag: 'back a rat, throw cheese', color: 0xffd23e, color2: 0xff8ad8, risk: 'NOT A REAL SPORT', bets: [50, 150, 450], weight: 0, minFloor: 0,
+    how: ['Pick a rat with 1 to 5. Rats stop to sniff things. That is where you come in.', 'You have ONE cheese: press F when yours stops. If GARY wins you also get a CHARM.'],
+  },
 };
 // ---- THE BONUS BAR: every spin you pay for lights one bulb. Light them all and the next spins are golden and free.
 export const BONUS: Record<MachineKind, { need: number; spins: number; name: string; what: string }> = {
@@ -55,6 +71,9 @@ export const BONUS: Record<MachineKind, { need: number; spins: number; name: str
   plinko: { need: 4, spins: 1, name: 'GOLDEN BALL', what: 'cannot go down, and one better' },
   wheel: { need: 4, spins: 1, name: 'GOLDEN WHEEL', what: 'no bad slices' },
   vault: { need: 7, spins: 1, name: 'INSIDE JOB', what: 'the vault starts half full' },
+  dumpster: { need: 12, spins: 1, name: 'TRASH DAY', what: 'free dig, first bag is safe' },
+  getaway: { need: 12, spins: 1, name: 'FULL TANK', what: 'free ride, safe up to x1.5' },
+  rats: { need: 10, spins: 1, name: 'CHEESE PLATE', what: 'free race with TWO cheeses' },
 };
 // ---- THE THREE POTS: they grow with every spin on every machine, all run long, and each one MUST drop before it
 // reaches its limit. The exact number is secret. All amounts are x the floor's money scale.
@@ -165,4 +184,41 @@ export const VAULT = {
   grandPays: 10,
   bonusStart: 7,
   spinTime: 0.5, // seconds per respin
+};
+
+// ---- DUMPSTER DIVE: 20 bags, some of them occupied. Wherever you stop, the average return is the same (`edge`).
+export const DUMPSTER = {
+  cols: 5, rows: 4,
+  edge: 0.74,
+  risks: [{ name: 'QUIET ALLEY', coons: 6 }, { name: 'FULL MOON', coons: 8 }, { name: 'RACCOON CITY', coons: 11 }],
+  cap: 50, // the most one dive can pay, x the bet. Reaching it cashes you out
+  charmChance: 0.5, // how often one of the clean bags hides a charm
+  biteTime: 0.7, // the raccoon gets a moment to enjoy it
+};
+
+// ---- THE GETAWAY: the multiplier climbs by itself until it does not
+export const GETAWAY = {
+  intro: 1, // seconds of turning the key
+  climb: 0.26, // x(t) = e^(climb * t): x2 after 2.7 seconds, x15 after 10
+  edge: 0.74, // the chance of still driving at multiplier x is about edge / x
+  early: 0.1, earlyTo: 1.5, // a little extra chance of at least leaving the parking lot
+  goldenTo: 1.5, // FULL TANK: nobody catches you before this
+  charmAt: 15, gunAt: 40, cap: 60,
+};
+
+// ---- RAT RACE: a real race, run step by step. `speed` is how fast each rat is when it is paying attention.
+export const RATS = {
+  field: [
+    { name: 'TAX REFUND', ink: 0x9ab0c8, speed: 1, pays: 1.4 },
+    { name: 'BIG CHEESE', ink: 0xffd23e, speed: 0.94, pays: 1.8 },
+    { name: 'DAD', ink: 0xe0a868, speed: 0.89, pays: 2.5 },
+    { name: 'SECOND MORTGAGE', ink: 0xff8ad8, speed: 0.83, pays: 4 },
+    { name: 'GARY', ink: 0x9aff6a, speed: 0.72, pays: 14 },
+  ],
+  charmRat: 4,
+  seconds: 6, // how long the fastest would take if it never stopped
+  wobble: 0.6, newMood: 1, // speed changes this much, this often
+  sniff: 0.6, sniffTime: 0.7, // chance per second to stop and sniff, and for how long
+  cheese: 1, goldenCheese: 2, zoom: 1.25, zoomTime: 0.5, // a cheese ends a sniff and makes yours run
+  photo: 1.1, // seconds on the finish line before it pays
 };

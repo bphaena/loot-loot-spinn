@@ -8,6 +8,7 @@ const CELL = 8, W = 1280 / CELL, H = 720 / CELL, DOT = 64;
 /** How bright each kind of floor is with no lamps on. */
 const DIM: Record<string, string> = {
   casino: '#cbb8d4', gift: '#d8ccdc', spa: '#bcd4d0', drag: '#ae90cc', highlimit: '#ccbea0', clinic: '#dce6ea', magic: '#a49ad4', vault: '#b4bece', penthouse: '#ccb4b0', rest: '#dcc8b8', club: '#b49cd0',
+  casino2: '#bccae0', spa2: '#e0c8d0', magic2: '#d0acb8', vault2: '#d4bcaa',
 };
 
 export class Lighting {
