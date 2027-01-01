@@ -264,7 +264,12 @@ export type Show =
   | { kind: 'bells'; reels: string[]; outcome: string }
   | { kind: 'plinko'; path: number[]; slot: number; delta: number; before: Part; after: Part; partSlot: number; risk: number }
   | { kind: 'wheel'; slice: number; id: string }
-  | { kind: 'vault'; spins: { cells: (VaultCell | null)[]; fresh: number[]; left: number }[]; pay: number; charms: number; guns: number; mult: number; grand: boolean };
+  | { kind: 'vault'; spins: { cells: (VaultCell | null)[]; fresh: number[]; left: number }[]; pay: number; charms: number; guns: number; mult: number; grand: boolean }
+  // the live games: these are still being played while they are on screen
+  | { kind: 'dumpster'; bags: ('clean' | 'coon' | 'charm')[]; open: number[]; coons: number; mult: number; hit: number; charm: boolean }
+  | { kind: 'getaway'; crash: number; bail: number }
+  | { kind: 'rats'; pick: number; rats: RatRun[]; cheese: number; since: number; t: number; winner: number };
+export interface RatRun { x: number; v: number; mood: number; sniff: number; zoom: number } // x: 0 = start, 1 = finish line
 export interface VaultCell { k: 'coin' | 'charm' | 'gun' | 'double'; v: number }
 
 export interface Machine {
@@ -294,6 +299,7 @@ export interface Machine {
   wager: 'chips' | 'blood' | 'gun'; // HELL'S BELLS
   sel: number; risk: number; // CHIP DROP
   fed: number; // chips thrown into it (better luck)
+  put: number; // live games: chips bet since the last golden round, which pays on the average of them
 }
 
 
@@ -433,7 +439,7 @@ export type SimEvent =
   | { type: 'bossRoomEntered'; boss: string };
 
 export type Action =
-  | { type: 'm'; op: 'spin' | 'double' | 'hold' | 'skip' | 'keep' | 'leave' | 'bet' | 'lock' | 'wager' | 'sel' | 'risk'; n?: number }
+  | { type: 'm'; op: 'spin' | 'double' | 'hold' | 'skip' | 'keep' | 'leave' | 'bet' | 'lock' | 'wager' | 'sel' | 'risk' | 'dig' | 'cheese'; n?: number }
   | { type: 'pick'; index: number } // 0-2 take one, 3 = take the chips instead
   | { type: 'buy'; item: 'health' | 'ammo' | 'repair' }
   | { type: 'swapPart'; slot: number }

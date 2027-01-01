@@ -7,6 +7,8 @@ import { bestHold, machineAction, machinePrice, sevensLines } from '../src/sim/m
 import { atMachine, run } from './kit';
 
 const pull = (k: ReturnType<typeof atMachine>, ops: [string, number?][] = [['spin']]) => { for (const [op, n] of ops) machineAction(k.w, k.p, k.prop, op, n); };
+/** Skip to the end. The live games have no skip: turn the key and bail, or dig once and climb out. */
+const finish = (k: ReturnType<typeof atMachine>) => { for (let i = 0; i < 90 && k.m.phase === 'spin'; i++) { pull(k, [['skip']]); run(k.w, 0.02); } };
 const settle = (k: ReturnType<typeof atMachine>) => { run(k.w, 25); k.p.picks.length = 0; };
 
 describe('every slot machine', () => {
@@ -16,8 +18,7 @@ describe('every slot machine', () => {
     expect(k.m.phase).toBe('spin');
     expect(k.m.show?.kind).toBe(kind);
     expect(before - k.p.chips).toBe(free ? 0 : cost);
-    pull(k, [['skip']]);
-    run(k.w, 0.05);
+    finish(k);
     expect(['result', 'offer']).toContain(k.m.phase);
   });
   it('says no when you cannot pay, and takes nothing', () => {
@@ -56,13 +57,13 @@ describe('LUCKY 7s', () => {
 });
 
 describe('what keeps you spinning', () => {
-  const quick = (k: ReturnType<typeof atMachine>) => { pull(k); pull(k, [['skip']]); run(k.w, 0.02); if (k.m.phase === 'offer') pull(k, [['leave']]); };
+  const quick = (k: ReturnType<typeof atMachine>) => { pull(k); finish(k); if (k.m.phase === 'offer') pull(k, [['leave']]); };
   for (const kind of MACHINE_IDS) it(`${MACHINES[kind].name}: every paid spin lights a bulb, and a full row means golden spins`, () => {
     const k = atMachine(kind, 21); k.m.free = 0; let ready = false;
     for (let i = 0; i < 300 && !ready; i++) {
       k.p.chips = 1e6; k.p.hp = k.p.maxHp; k.p.charms = {}; k.p.picks.length = 0; k.w.enemies.length = 0; k.p.menu = { kind: 'machine', propId: k.prop.id }; k.w.events.length = 0;
       const heat = k.m.heat, free = k.m.free > 0; pull(k); if (!free) expect(k.m.heat).toBe(heat + 1);
-      machineAction(k.w, k.p, k.prop, 'skip'); run(k.w, 0.02); if (k.m.phase === 'offer') pull(k, [['leave']]);
+      finish(k); if (k.m.phase === 'offer') pull(k, [['leave']]);
       ready = k.m.hot > 0;
     }
     expect(k.m.hot).toBe(BONUS[kind].spins); expect(k.m.free).toBeGreaterThanOrEqual(BONUS[kind].spins);

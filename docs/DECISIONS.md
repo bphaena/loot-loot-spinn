@@ -176,6 +176,14 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - The owner said the version where you start by being thrown out on the street is their favourite, and every version since was worse. The game is back to that build, exactly as it was. The neon art, the bright art and the maze maps are out (they remain in the project history).
 - There were two versions with that opening. The later one is used, because it is the one on the owner's private page and it answers the notes in section 11 of the brief.
 
+## Mini games (owner asked for "more fun mini games", 2027-01-01)
+- Read as casino games in the machines' style, added next to the seven machines. No machine was changed or made rarer.
+- All three are about a choice made while the round is running (stop or go on, when to throw), because the machines only ask you to choose before the spin.
+- One per fight floor, always the same order, so the first three floors show all three. All three stand on the rest floor and the roof.
+- They pay back more chips than the slots (about 75 to 80% against 40%) but hand out fewer charms and guns, so the slots stay the way to get stronger.
+- Rounds cannot be left half way, and holding F does not replay them: a held key would bail out or throw the cheese by itself.
+- In THE GETAWAY how close the police look means nothing, and the screen says so.
+
 ## New sets and palettes (2027-01-01; owner: "a new set here, a new color pallet there", "keep it small")
 - Four floors got a second palette instead of a new look: blue Penny Slots, cherry-blossom Spa, big-top Magic Show, copper Counting Room. The original colours still turn up about half the time.
 - Centrepieces are flat paint, never obstacles. The pale ones are faded into the floor so white shots still show up on them.
