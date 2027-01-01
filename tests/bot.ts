@@ -7,6 +7,7 @@ import { MACHINES } from '../src/data/machines';
 import { lightRadius } from '../src/data/rooms';
 import { damageMult, charmCount } from '../src/sim/charms';
 import { gunPower } from '../src/sim/gear';
+import { driveMult } from '../src/sim/liveGames';
 import { machinePrice } from '../src/sim/machines';
 import { center, sideRoomAt, tileAt, tileHeight } from '../src/sim/map';
 import { clearLine } from '../src/sim/path';
@@ -253,6 +254,7 @@ export class Bot {
     if (kind === 'bells' && (this.o.skill < 0.5 || n >= 2)) return false;
     if (kind === 'wheel' && n >= 3) return false;
     if (kind === 'plinko' && n >= 3) return false;
+    if (['dumpster', 'getaway', 'rats'].includes(kind) && n >= 6) return false;
     if (n >= (this.o.spins ?? 45)) return false;
     return m.free > 0 || p.chips > machinePrice(w, p, m) * 1.15 + 20;
   }
@@ -269,6 +271,10 @@ export class Bot {
     }
     const m = prop.machine;
     if (!m) { cmd.actions = [{ type: 'closeMenu' }]; return cmd; }
+    // the live games: dig three bags, bail at x2.5, throw the cheese when the rat stops
+    if (m.phase === 'spin' && m.show?.kind === 'dumpster') { const s = m.show, shut = s.bags.map((_, i) => i).filter((i) => !s.open.includes(i)); cmd.actions = [s.open.length >= 3 ? { type: 'm', op: 'skip' } : { type: 'm', op: 'dig', n: this.rng.pick(shut) }]; return cmd; }
+    if (m.phase === 'spin' && m.show?.kind === 'getaway') { this.wait = 0; if (driveMult(m.busyMax - m.busy) >= 2.5) cmd.actions = [{ type: 'm', op: 'skip' }]; return cmd; }
+    if (m.phase === 'spin' && m.show?.kind === 'rats') { this.wait = 0; const r = m.show.rats[m.show.pick]; if (m.show.cheese > 0 ? r.sniff > 0 && r.sniff < 0.5 : this.o.fast) cmd.actions = [{ type: 'm', op: m.show.cheese > 0 ? 'cheese' : 'skip' }]; return cmd; }
     if (m.phase === 'spin') { if (this.o.fast) { cmd.actions = [{ type: 'm', op: 'skip' }]; this.wait = 10; } return cmd; }
     if (m.phase === 'offer' && m.show?.kind === 'gunsmith') {
       const better = gunPower({ ...p.weapon, parts: m.show.parts, rarity: Math.round(m.show.parts.slice(0, 4).reduce((a, q) => a + Math.min(7, q?.rarity ?? 0), 0) / 4) }) > gunPower(p.weapon);

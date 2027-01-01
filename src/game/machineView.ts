@@ -11,6 +11,7 @@ import { effectiveStats, gearName, gunPower, gunRarity } from '../sim/gear';
 import { holdPrice, machinePrice } from '../sim/machines';
 import type { Action, Gear, Machine, Part, Player, Prop, World } from '../sim/types';
 import { DECK_Y, GLASS, paintMachine, paintWheel } from './machineArt';
+import { drawDumpster, drawGetaway, drawRats, isLive, liveButton, type Stage } from './liveGamesView';
 import { css, Ui } from './ui';
 
 const W = 1280, H = 720, K = 1.5;
@@ -44,7 +45,10 @@ export class MachineView {
   constructor(private scene: Phaser.Scene, depth: number) {
     this.under = new Ui(scene, depth + 1, 0); this.reel = new Ui(scene, depth + 3, 0); this.top = new Ui(scene, depth + 7, 0); this.fx = new Ui(scene, depth + 9, 0);
     this.depth = depth;
+    this.stage = { under: this.under, reel: this.reel, top: this.top, fx: this.fx, snd: (n) => this.snd(n), shake: (n) => { this.shake = Math.max(this.shake, n); }, pop: (...a) => this.pop(...a), spark: (...a) => this.spark(...a), past: [] };
   }
+  /** what the live games (liveGamesView.ts) may draw with */
+  private stage: Stage;
   private depth: number;
   private w!: World; private p!: Player;
 
@@ -53,7 +57,7 @@ export class MachineView {
   get partying(): boolean { return this.party.t > 0 && this.party.good >= 1; }
   /** Holding the key down: spin again as soon as the last one has had its moment. */
   again(m: Machine, w: World, p: Player): Action | null {
-    if ((m.phase !== 'idle' && m.phase !== 'result') || (this.partying && this.party.good >= 2) || this.bonusT > 0 || this.restT < 0.22 || p.picks.length) return null;
+    if (isLive(m.kind) || (m.phase !== 'idle' && m.phase !== 'result') || (this.partying && this.party.good >= 2) || this.bonusT > 0 || this.restT < 0.22 || p.picks.length) return null;
     if (m.free <= 0 && (p.chips < machinePrice(w, p, m) || (m.kind === 'bells' && m.wager !== 'chips'))) return null;
     return { type: 'm', op: 'spin', n: 1 };
   }
@@ -81,7 +85,7 @@ export class MachineView {
       this.wheelImg = this.scene.add.image(g.x, g.y, 'machine_wheel').setScale(0.5).setScrollFactor(0).setDepth(this.depth + 5);
       this.wheelRot = prop.id;
     }
-    this.openT = 0; this.bits = []; this.pops = []; this.party.t = 0; this.doom = 0; this.roll = 0; this.lastPhase = prop.machine!.phase; this.lastStep = -1;
+    this.stage.past = []; this.openT = 0; this.bits = []; this.pops = []; this.party.t = 0; this.doom = 0; this.roll = 0; this.lastPhase = prop.machine!.phase; this.lastStep = -1;
     this.prevReels = []; this.restT = 0; this.bonusT = 0; this.lastReels = prop.machine!.show?.kind === 'sevens' ? prop.machine!.show.grid : IDLE_GRID;
   }
 
@@ -155,6 +159,9 @@ export class MachineView {
       case 'plinko': this.plinko(time, p, m, t, spinning, act); break;
       case 'wheel': this.wheel(time, dt, m, t, spinning); break;
       case 'vault': this.vault(time, w, m, t, spinning); break;
+      case 'dumpster': drawDumpster(this.stage, time, w, m, spinning, act); break;
+      case 'getaway': drawGetaway(this.stage, time, dt, w, m, t, spinning); break;
+      case 'rats': drawRats(this.stage, time, w, m, spinning, act); break;
     }
     if (m.kind === 'wheel') { top.loud(640, 40, def.name, 46, css(def.color)); top.rect(400, 72, 480, 3, def.color2); } else top.loud(640, 38, def.name, 44, css(def.color));
     if (m.golden && spinning || m.hot > 0) this.gilded(time);
@@ -256,7 +263,7 @@ export class MachineView {
     u.text(24, Y + 88, `${def.risk}`, 14, '#ffffff');
 
     // bet size
-    const offer = m.phase === 'offer', busy = spinning || offer, free = m.free > 0;
+    const offer = m.phase === 'offer', busy = spinning || offer, free = m.free > 0, live = isLive(m.kind) ? liveButton(m, w) : null;
     if (def.bets.length > 1) {
       if (u.button(286, Y + 24, 46, 52, 'A −', !busy && m.bet > 0, def.color2, 14)) act('bet', -1);
       u.rect(336, Y + 24, 104, 52, 0x0a0610, 0.9);
@@ -274,16 +281,17 @@ export class MachineView {
       const g = u.g;
       g.fillStyle(0x000000, 0.4).fillRoundedRect(x - 4, y + 6, bw + 8, bh + 4, 20);
       if (can) g.fillStyle(0xffffff, 0.18 + pulse * 0.25).fillRoundedRect(x - 7, y - 7, bw + 14, bh + 14, 24);
-      g.fillStyle(spinning ? 0x5a4a6a : can ? 0xc81020 : 0x4a3a44, 1).fillRoundedRect(x, y + 6, bw, bh, 18);
-      g.fillStyle(spinning ? 0x7a6a8a : can ? (over ? 0xff6a5a : 0xff3b3b) : 0x6a5a64, 1).fillRoundedRect(x, y, bw, bh - 4, 18);
+      if (live?.hot) g.fillStyle(0xffffff, 0.25 + Math.abs(Math.sin(time / 90)) * 0.5).fillRoundedRect(x - 9, y - 9, bw + 18, bh + 18, 26);
+      g.fillStyle(live?.hot ? 0x1a7a34 : spinning ? 0x5a4a6a : can ? 0xc81020 : 0x4a3a44, 1).fillRoundedRect(x, y + 6, bw, bh, 18);
+      g.fillStyle(live?.hot ? (over ? 0x6aff8a : 0x35d455) : spinning ? 0x7a6a8a : can ? (over ? 0xff6a5a : 0xff3b3b) : 0x6a5a64, 1).fillRoundedRect(x, y, bw, bh - 4, 18);
       g.fillStyle(0xffffff, can ? 0.28 : 0.1).fillRoundedRect(x + 10, y + 6, bw - 20, 18, 9);
-      const label = spinning ? 'SKIP' : m.hot > 0 ? 'GOLDEN SPIN' : free ? 'FREE SPIN' : m.kind === 'plinko' ? 'DROP' : m.kind === 'vault' ? 'CRACK IT' : 'SPIN';
+      const label = live && (spinning || (!free && m.hot === 0)) ? live.label : spinning ? 'SKIP' : m.hot > 0 ? 'GOLDEN SPIN' : free ? 'FREE SPIN' : m.kind === 'plinko' ? 'DROP' : m.kind === 'vault' ? 'CRACK IT' : 'SPIN';
       u.loud(x + bw / 2, y + 27, label, 36, can || spinning ? '#ffffff' : '#b0a0aa');
-      const cost = spinning ? 'press again to skip' : free ? `${m.free} on the house` : m.kind === 'bells' && m.wager === 'blood' ? `${price} of your health` : m.kind === 'bells' && m.wager === 'gun' ? 'your spare gun' : `${price} chips`;
-      u.text(x + bw / 2, y + 56, `[F] ${cost}`, 14, can || spinning ? '#fff2c0' : '#ff8a8a', 0.5, 0.5);
-      if (over && u.click) { if (spinning) act('skip'); else act('spin'); }
+      const cost = spinning && live ? live.sub : spinning ? 'press again to skip' : free ? `${m.free} on the house` : m.kind === 'bells' && m.wager === 'blood' ? `${price} of your health` : m.kind === 'bells' && m.wager === 'gun' ? 'your spare gun' : `${price} chips`;
+      u.text(x + bw / 2, y + 56, spinning && live && !live.hot ? cost : `[F] ${cost}`, 14, can || spinning ? '#fff2c0' : '#ff8a8a', 0.5, 0.5);
+      if (over && u.click) { if (spinning) act(live?.op ?? 'skip'); else act('spin'); }
       if (!spinning && !can && !free) u.text(640, Y + 103, m.kind === 'bells' && m.wager === 'gun' ? 'You need a second gun to bet' : `Not enough. Go and beat up some guests.`, 12, '#ffb0b0', 0.5, 0.5);
-      else if (m.kind !== 'gunsmith') u.text(640, Y + 103, 'hold F to keep spinning', 12, '#f0e0ff', 0.5, 0.5, 0.8);
+      else if (m.kind !== 'gunsmith' && !live) u.text(640, Y + 103, 'hold F to keep spinning', 12, '#f0e0ff', 0.5, 0.5, 0.8);
       // LUCKY 7s: hold the pair
       if (m.kind === 'sevens' && m.canHold && !spinning) {
         const cost = holdPrice(w, p, m), ok = p.chips >= cost;
@@ -310,7 +318,7 @@ export class MachineView {
       if (s) u.text(690, Y + 103, 'leaving it keeps the gun you walked in with', 12, '#f0e0ff', 0.5, 0.5, 0.8);
     }
     // leave + how it works
-    if (u.button(1010, Y + 86, 246, 24, busy ? 'the machine has your gun...' : '[E] walk away', !busy, 0x8a7aa0, 12) && !busy) this.leaving = true;
+    if (u.button(1010, Y + 86, 246, 24, busy ? (live ? 'finish this round first' : 'the machine has your gun...') : '[E] walk away', !busy, 0x8a7aa0, 12) && !busy) this.leaving = true;
     let hy = Y + 12;
     for (const line of def.how) hy += u.wrap(1010, hy, 256, line, 10, '#ffffff') + 1;
 
@@ -780,13 +788,14 @@ export class MachineView {
   key(k: string, m: Machine): Action | null {
     const a = (op: Extract<Action, { type: 'm' }>['op'], n?: number): Action => ({ type: 'm', op, n });
     const num = '123456'.indexOf(k);
+    if (m.phase === 'spin' && isLive(m.kind)) return k === 'F' || k === 'SPACE' ? a(liveButton(m, this.w).op) : null;
     if (m.phase === 'spin') return k === 'F' || k === 'SPACE' ? a('skip') : null;
     if (m.phase === 'offer') return num === 0 ? a('keep') : num === 1 ? a('leave') : num === 2 ? a('spin') : null;
     if (k === 'F' || k === 'SPACE') { if (this.partying) { this.hurry(); return null; } return a('spin'); }
     if (k === 'H' && m.canHold) return a('hold');
     if ((k === 'R' || k === 'B') && m.stake > 0) return a('double', k === 'B' ? 1 : 0);
     if (k === 'A' || k === 'D') { const d = k === 'A' ? -1 : 1; return m.kind === 'plinko' ? a('risk', clamp(m.risk + d, 0, 2)) : MACHINES[m.kind].bets.length > 1 ? a('bet', d) : null; }
-    if (num >= 0) return m.kind === 'gunsmith' ? a('lock', num) : m.kind === 'plinko' ? a('sel', num) : m.kind === 'bells' && num < 3 ? a('wager', num) : null;
+    if (num >= 0) return m.kind === 'gunsmith' ? a('lock', num) : m.kind === 'plinko' || m.kind === 'rats' ? a('sel', num) : m.kind === 'dumpster' && num < 3 ? a('risk', num) : m.kind === 'bells' && num < 3 ? a('wager', num) : null;
     return null;
   }
 }

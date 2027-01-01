@@ -246,7 +246,7 @@ describe('guns play differently', () => {
   it('the Neon Rail charges while held, fires on release and goes through enemies', () => {
     const { w, p } = armed('rail');
     const a = spawnEnemy(w, 'old', p.x + 120, p.y, 1), b = spawnEnemy(w, 'old', p.x + 200, p.y, 1);
-    a.state = b.state = 'dazed'; a.stateT = b.stateT = -99; a.cd = b.cd = 99; // neither of them gets a shot off
+    a.state = b.state = 'dazed'; a.stateT = b.stateT = -99; a.cd = b.cd = 99; // they just stand there: no coins thrown back
     run(w, 1, () => ({ fire: true }));
     expect(p.mag).toBe(effectiveStats(p.weapon).magSize);
     expect(w.projectiles.length).toBe(0);

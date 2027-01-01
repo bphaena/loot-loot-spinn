@@ -109,6 +109,16 @@ Machines are how you get stronger. Every fight floor has at least one LUCKY 7s a
 | **HELL'S BELLS** (terrible idea) | 120 chips, 35% of your health, or your spare gun | Cursed charms, guns far above your floor, +15 max health, an ambush, or **three 6s: THE ONE-ARMED BANDIT**, a super boss |
 | **VAULT CRACKER** (high roller, floor 3 up) | 90 / 270 / 700 | Hold and spin. Coins stick, each new one resets you to 3 spins. Filling the vault pays 25 times the bet |
 
+**The mini games.** Three games you play with your hands: the round keeps going while it is on screen and you decide when it ends. Every fight floor has one of them on top of its slot machines (floor 1 DUMPSTER DIVE, floor 2 THE GETAWAY, floor 3 RAT RACE, then round again), and the rest floor and the roof have all three. Bets are 50 / 150 / 450.
+
+| Game | What you do | Odds |
+|---|---|---|
+| **DUMPSTER DIVE** | Click trash bags. Each clean one raises what you hold; F takes it. Dig up a raccoon and it is all gone. Pick 6, 8 or 11 raccoons in 20 bags (keys 1 to 3) | Pays back about 74% on average wherever you stop, at most 50 times the bet. Half the time one bag hides a charm, which you keep only if you get out |
+| **THE GETAWAY** | The multiplier climbs while you drive. F bails out with the money. Still in the car when the cops catch you: nothing | You are still driving at x2 about 37% of the time, at x15 about 5%. Bailing at x15 or later adds a charm, at x40 a gun; x60 is the end of the road. 16% of the time the car does not start |
+| **RAT RACE** | Back one of five rats (x1.4 to x14). They stop to sniff things. You have one cheese: press F when yours stops and it runs again | With no cheese it pays back 35 to 55%, with a well timed one about 80%. GARY (x14) also wins a charm |
+
+They have a bonus bar, feed the pots and offer DOUBLE OR NOTHING like the machines do. Their golden round pays on the average of the bets that earned it. Holding F does not replay them.
+
 **What keeps you spinning**
 - **The bonus bar.** Every paid spin lights a bulb on that machine (4 to 10 bulbs). A full row sets off its golden spins, which are free and cannot go badly: 7 HEAVEN (5 free spins, wins doubled), MASTERWORK (parts far above the floor), ALL YOU CAN EAT, GOLDEN BALL, GOLDEN WHEEL (no bad slices), THE DEVIL OWES YOU (cannot lose), INSIDE JOB (the vault starts half full). The count also shows above the machine on the floor.
 - **Three pots** (MINI, MAJOR, GRAND) grow with every spin on every machine for the whole run. Each has a "must drop by" number and always drops before it.
@@ -237,9 +247,9 @@ Firing a gun does not shake the screen (the owner found it tiring); only being h
 **Tools:** TypeScript, Phaser 4.3 (the game engine that draws and handles input), Vite (runs the local version and builds the published one).
 
 **Checks that run before anything is called working**
-- `npm test` — 114 automated rule checks (about 15 seconds): the machines and their odds, every floor and boss trick, the ride, endless mode, the characters, and three complete runs up the tower played by a bot.
+- `npm test` — over 130 automated rule checks (about 15 seconds): the machines and their odds, every floor and boss trick, the ride, endless mode, the characters, and three complete runs up the tower played by a bot.
 - `npm run build` — checks the code for type errors and builds the published version.
-- `npm run check:browser` — opens the real game in an invisible browser: the story, the menus, the feedback box, every machine, every floor and boss, the ride and both endings. Fails on any error and saves screenshots.
+- `npm run check:browser` — opens the real game in an invisible browser: the story, the menus, the feedback box, every machine and mini game, every floor and boss, the ride and both endings. Fails on any error and saves screenshots.
 
 **Publishing:** every push to the `main` branch on GitHub triggers a workflow that runs the tests and publishes three things:
 

@@ -11,7 +11,7 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D2 | Sin-industry floor themes | in progress | Nine casino themes on Crazy-OneShot. Bars, strip clubs, meth labs: later |
 | D3 | Bathroom safe rooms, up to two, Pac-Man wrap | done | |
 | D4 | Security always outside a bathroom | done | |
-| D5 | Between-floors area / multiplayer hub | in progress | The Ballers Club (floor 10) is a single-player end-game hub with gear slots, cashier and blackjack. Online hub and the #1-player wager: Milestone 7. Q1 is answered (see brief) |
+| D5 | Between-floors area / multiplayer hub | in progress | Three mini games (DUMPSTER DIVE, THE GETAWAY, RAT RACE) are on the rest floor, the roof and one per fight floor. The Ballers Club (floor 10) is a single-player end-game hub with gear slots, cashier and blackjack. Online hub and the #1-player wager: Milestone 7. Q1 is answered (see brief) |
 | D6 | Fight, then spin for prizes and chips | done | Chips, charms, guns and parts (Crazy-OneShot) |
 | D7 | Slot machines and plinko replace barrels | done | Seven machines including plinko (Crazy-OneShot) |
 | D8 | Save up for jackpots | done | Jackpot meter |
