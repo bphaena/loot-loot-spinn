@@ -57,7 +57,7 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - The boss room is not shown until you find it. The minimap fills in as you explore (about 15 tiles around you); once you have seen the room it is marked red and an arrow points to its door.
 - Boss-room enemies do nothing until a player walks into the room. They cannot be hurt from outside, and the door seals for the fight.
 - Floors are 100x66 tiles (floors 1-2), 110x72 (3-4) and 120x80 (6-9). The first version's floor was 52x34.
-- Free-standing wall sections break up the hall. Each keeps a 2-tile gap from everything else, so nothing can be sealed off (an automated test checks every floor is fully walkable).
+- (Until 2026-12-31) free-standing wall sections broke up an open hall. Replaced by the maze below.
 - Enemies are finite: 12 packs on floor 1 rising to 26 on floor 9, each pack 2-5 Old Timers and Drunks, placed at least 850 pixels from where you arrive. Nothing respawns. "Enemies left on this floor" is shown under the minimap.
 - Enemies stay near where they were placed until a player comes within 430 pixels or attacks them; waking one wakes its friends within 260 pixels.
 - Enemies now find their way around walls and furniture instead of pushing into them.
@@ -68,6 +68,14 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - The Ballers Club has four gear slot machines, a cashier and two blackjack tables. The rest floor on 5 also has a blackjack table, so blackjack can be tried without beating the whole run.
 - Elevators are at the top of each floor; you arrive at the bottom. Press E at an open elevator to go up.
 - Each run uses a random map layout.
+
+## The maze (owner, 2026-12-31: "more maze like but not in a lame way")
+- "Not lame" was read as: no long backtracking, no empty dead ends, room to dodge. So halls are about 5 tiles wide, dead ends are at most two places deep and always hold something, and there are loops all over.
+- My additions: cracked walls to smash, one hidden vault per floor, arrows on the carpet to a found boss room and to the open elevator, walls made of slot machines or low tables.
+- "Loot around the map" (an open question in Update B) is answered for now with stashes in dead ends and the vault. Amounts are in `STASH`.
+- Floor sizes, number of enemies, boss rooms and bathrooms are unchanged. The boss room can now also sit against the top or side of the map.
+- Enemies no longer notice you through walls (except very close), waitresses no longer lob drinks over walls, and guards find their way back to their post.
+- Later floors wind more (`twist` in `src/data/floors.ts`).
 
 ## Blackjack (new)
 - One fresh 52-card deck per hand. Dealer stands on 17. Blackjack pays 3 to 2. You can hit, stand, or double (double your bet, take exactly one card). No splitting or insurance yet.
@@ -145,10 +153,14 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - Game rules run at a fixed 60 steps per second, separately from drawing, with a seeded random generator.
 
 ## Art pass (owner asked: "make it look way better")
-- Style: neon Vegas at night, still pixel art, at double the old detail. Nothing about the rules, sizes or hit areas changed.
+- First try was neon Vegas at night. The owner called it a fail: wrong direction, lost the intro, and the moving city past the map edge caused motion sickness. Replaced by the bright look below. Still pixel art at double the old detail; no rules, sizes or hit areas changed.
 - Lettering: two free open-licence fonts (Bungee, Chakra Petch) bundled with the game instead of the computer's Courier and Impact, so it looks the same on every computer.
 - Guns are drawn per rarity instead of tinting one grey picture, so rare guns look special.
 - The High Roller's thrown chips are now hot pink. They were black, which vanished on dark carpet, and could pass for chips to pick up.
 - Being hit used to flash the whole screen red, which hid the shots coming at you. Now only the edges flash.
 - The High Roller got a white cowboy hat and the blackjack tables got a dealer (just for show).
-- Chips and cards lying on the carpet are decoration: small, faded and grey so they are not mistaken for pickups.
+- Bright look (owner: "it should be bright colors"): light saturated floors, striped walls, thick outlines, solid blue menus. No darkness, glow or vignette laid over the picture.
+- "The little intro bit" was read as the old title screen: big stacked LOOT / LOOT / SPINN with falling chips. It is back, as a proper 3-second intro.
+- Outside the map is one flat colour that never moves. Do not put a picture or pattern there again.
+- Screen shake was halved everywhere, because the owner gets motion sick.
+- Loose chips and cards on the floor were removed: on bright floors they looked like pickups.

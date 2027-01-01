@@ -11,6 +11,7 @@ export const T_BATH = 3; // bathroom floor = safe room
 export const T_WRAP = 4; // the far door of a bathroom: walk in, come out the other side of the map
 export const T_SOLID = 5; // invisible solid under a tall prop (slot machine, counter...)
 export const T_BOSS = 6; // boss room floor
+export const T_CRACK = 7; // cracked wall: solid until a player smashes it, then it becomes plain floor
 
 export interface Gear {
   id: number;
@@ -160,6 +161,7 @@ export interface Pickup {
   value: number;
   gear?: Gear;
   age: number;
+  keep?: boolean; // placed with the floor: never expires
   dead: boolean;
 }
 
@@ -222,6 +224,9 @@ export interface Bathroom {
   tx: number; ty: number; tw: number; th: number;
 }
 
+/** A cracked wall: a few tiles that all come down together. x, y = its middle in world pixels. */
+export interface CrackWall { tiles: number[]; hp: number; vertical: boolean; x: number; y: number }
+
 export interface Floor {
   def: FloorDef;
   index: number;
@@ -231,6 +236,10 @@ export interface Floor {
   bathrooms: Bathroom[];
   wraps: { tx: number; ty: number; side: 'west' | 'east' }[];
   bossRoom?: { tx: number; ty: number; tw: number; th: number; doorX: number; doorY: number }; // interior, in tiles; door in world pixels
+  rooms: { tx: number; ty: number; tw: number; th: number }[]; // the maze's rooms, in tiles: where packs like to be
+  vaults: { tx: number; ty: number; tw: number; th: number }[]; // sealed rooms behind cracked walls
+  stashes: { x: number; y: number; vault: boolean }[]; // where loot is lying when you arrive
+  cracks: CrackWall[]; // the ones still standing
   gate: number[]; // tile indexes of the boss room doorway
   enemyTotal: number; // how many enemies the floor started with (Jimmy's buzz cap)
   gateClosed: boolean; // the doorway is sealed while the boss fight is on
@@ -269,6 +278,8 @@ export type SimEvent =
   | { type: 'security'; x: number; y: number }
   | { type: 'zone'; x: number; y: number; look: string }
   | { type: 'drain'; x: number; y: number; amount: number }
+  | { type: 'crackHit'; x: number; y: number }
+  | { type: 'crackBroken'; x: number; y: number; vertical: boolean; vault: boolean }
   | { type: 'bossRoomCleared' }
   | { type: 'bossRoomEntered'; boss: string };
 

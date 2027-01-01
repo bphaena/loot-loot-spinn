@@ -5,9 +5,9 @@ import { RUN_FLOORS } from '../data/floors';
 import { CLASSES } from '../data/classes';
 import { ENEMIES, LEVEL_SCALING } from '../data/enemies';
 import { effectiveStats, rollGear } from './gear';
-import { elevatorOf, isSafeTile, tileAt, tileHeight } from './map';
+import { elevatorOf, inVault, isSafeTile, tileAt, tileHeight } from './map';
 import { Rng } from './rng';
-import { T_BOSS, type Enemy, type Floor, type Gear, type Pickup, type Player, type Projectile, type World } from './types';
+import { T_BOSS, T_CRACK, T_FLOOR, type Enemy, type Floor, type Gear, type Pickup, type Player, type Projectile, type World } from './types';
 
 // One random stream per world. Kept outside the World object so the World stays plain data.
 const rngs = new WeakMap<World, Rng>();
@@ -73,7 +73,7 @@ export function classSpeedMult(p: Player): number {
 export function lapOf(w: World): number {
   return Math.floor(w.floorIndex / RUN_FLOORS.length);
 }
-function luck(w: World, base: number): number {
+export function luck(w: World, base: number): number {
   return base * (1 + lapOf(w) * ENDLESS.luckPerLap);
 }
 
@@ -101,9 +101,28 @@ export function parrySuccess(w: World, p: Player, melee: boolean): void {
   w.events.push({ type: 'parry', x: p.x, y: p.y, melee });
 }
 
+/** A player's shot (or a dash or a blast, which bring it down at once) meets a wall at (x, y). True if it was a cracked one. */
+export function hitCrack(w: World, x: number, y: number, smash: boolean): boolean {
+  const f = w.floor, i = Math.floor(y / TILE) * f.w + Math.floor(x / TILE);
+  if (f.tiles[i] !== T_CRACK) return false;
+  const c = f.cracks.find((q) => q.tiles.includes(i));
+  if (!c) return false;
+  c.hp -= smash ? c.hp : 1;
+  if (c.hp > 0) { w.events.push({ type: 'crackHit', x, y }); return true; }
+  for (const t of c.tiles) f.tiles[t] = T_FLOOR;
+  f.cracks = f.cracks.filter((q) => q !== c);
+  const side = c.vertical ? [TILE, 0] : [0, TILE];
+  w.events.push({ type: 'crackBroken', x: c.x, y: c.y, vertical: c.vertical, vault: inVault(f, c.x + side[0], c.y + side[1]) || inVault(f, c.x - side[0], c.y - side[1]) });
+  return true;
+}
+
 /** A blast: hurts every enemy within r. */
 export function explodeAt(w: World, x: number, y: number, r: number, damage: number, by: Player | null): void {
   w.events.push({ type: 'explosion', x, y, r });
+  if (by) for (const c of w.floor.cracks.slice()) for (const i of c.tiles) {
+    const cx = ((i % w.floor.w) + 0.5) * TILE, cy = (Math.floor(i / w.floor.w) + 0.5) * TILE;
+    if (dist(x, y, cx, cy) < r + TILE / 2 && hitCrack(w, cx, cy, true)) break;
+  }
   for (const e of w.enemies) {
     if (e.dead) continue;
     const d = dist(x, y, e.x, e.y);

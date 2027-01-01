@@ -1,6 +1,6 @@
 // Guns, chips, shots, pickups and the little effect pictures.
 
-import { box, disc, line, mix, outlined, r, ramp, sheet, suit, vol, type Ctx, type Painter } from './paint';
+import { INK, box, disc, line, mix, outlined, r, ramp, sheet, suit, vol, type Ctx, type Painter } from './paint';
 
 // ------------------------------------------------------------------ guns
 
@@ -83,6 +83,8 @@ function finish(c: Ctx, p: GunPaint): void {
 
 // ------------------------------------------------------------------ chips and shots
 
+/** Everything thrown AT you is a sticker: its own colour, then a white edge, then a dark line. It shows up on any floor. */
+const danger = (w: number, h: number, paint: Painter): Painter => outlined(w + 4, h + 4, (c) => { const t = sheet(w, h); paint(t); c.drawImage(t.canvas, 2, 2); }, '#ffffff', INK);
 export const chip = (color: string): Painter => outlined(20, 20, (c) => {
   const s = ramp(color), spot = color === '#f2f2f2' ? '#5a8aff' : '#ffffff';
   disc(c, 10, 10, 9, s[4]); disc(c, 10, 9.4, 8.6, s[2]);
@@ -90,26 +92,26 @@ export const chip = (color: string): Painter => outlined(20, 20, (c) => {
   disc(c, 10, 9.5, 5.4, s[4]); disc(c, 10, 9.5, 4.6, s[1]); r(c, 8, 6, 3, 1, s[0]); r(c, 7, 7, 1, 2, s[0]);
   r(c, 10, 8, 1, 4, s[4]); r(c, 9, 9, 3, 2, s[4]);
 });
-export const bullet: Painter = (c) => { r(c, 0, 2, 5, 2, '#ff7a1e'); r(c, 3, 1, 8, 4, '#ffc82e'); r(c, 6, 0, 6, 6, '#ffe87a'); r(c, 8, 1, 5, 4, '#ffffff'); };
-export const coin: Painter = outlined(15, 15, (c) => { disc(c, 7.5, 7.5, 6.5, '#ffb81e'); disc(c, 7.5, 7, 5, '#ffe66a'); r(c, 7, 4, 2, 7, '#b87008'); r(c, 4, 4, 2, 2, '#ffffff'); }, '#7a1a08');
-export const dice: Painter = outlined(19, 19, (c) => {
-  vol(c, 1, 1, 17, 17, '#ff4a4a', 7);
+export const bullet: Painter = outlined(17, 10, (c) => { r(c, 2, 3, 13, 4, '#ffd21a'); r(c, 4, 2, 10, 6, '#ffd21a'); r(c, 8, 3, 6, 3, '#ffffff'); r(c, 2, 4, 3, 2, '#ff7a1a'); });
+export const coin: Painter = danger(15, 15, (c) => { disc(c, 7.5, 7.5, 6.5, '#ffb81e'); disc(c, 7.5, 7, 5, '#ffe66a'); r(c, 7, 4, 2, 7, '#b87008'); r(c, 4, 4, 2, 2, '#ffffff'); });
+export const dice: Painter = danger(19, 19, (c) => {
+  vol(c, 1, 1, 17, 17, '#ff2a3a', 7);
   for (const [x, y] of [[4, 4], [12, 4], [8, 8], [4, 12], [12, 12]]) { r(c, x, y, 3, 3, '#ffffff'); }
-}, '#5a0818');
-export const champagne: Painter = outlined(13, 13, (c) => { disc(c, 6.5, 6.5, 5.5, '#ffd86a'); disc(c, 6.5, 6.5, 3.6, '#fff6c8'); r(c, 4, 3, 2, 2, '#ffffff'); }, '#a8501a');
-export const card: Painter = outlined(15, 19, (c) => { box(c, 1, 1, 13, 17, '#fff8ea'); suit(c, 'heart', 4, 6, '#e8202e'); r(c, 2, 2, 2, 2, '#e8202e'); r(c, 11, 15, 2, 2, '#e8202e'); }, '#7a0a2a');
-export const cork: Painter = outlined(17, 17, (c) => { vol(c, 3, 1, 11, 9, '#e0a868', 4); box(c, 5, 9, 7, 7, '#c88a4a'); r(c, 5, 10, 7, 1, '#8a5a2a'); r(c, 5, 3, 3, 2, '#fff0d0'); }, '#6a1a18');
-export const pill: Painter = outlined(20, 12, (c) => { vol(c, 1, 1, 18, 10, '#ffffff', 5); for (let y = 0; y < 10; y++) for (let x = 0; x < 9; x++) if (c.getImageData(1 + x, 1 + y, 1, 1).data[3]) r(c, 1 + x, 1 + y, 1, 1, y < 3 ? '#ffa0c0' : y < 8 ? '#ff3a78' : '#b01a58'); r(c, 4, 3, 5, 1, '#ffffff'); }, '#5a0838');
-export const curse: Painter = (c) => {
+});
+export const champagne: Painter = danger(13, 13, (c) => { disc(c, 6.5, 6.5, 5.5, '#ffd86a'); disc(c, 6.5, 6.5, 3.6, '#fff6c8'); r(c, 4, 3, 2, 2, '#ffffff'); });
+export const card: Painter = danger(15, 19, (c) => { box(c, 1, 1, 13, 17, '#fff8ea'); suit(c, 'heart', 4, 6, '#e8202e'); r(c, 2, 2, 2, 2, '#e8202e'); r(c, 11, 15, 2, 2, '#e8202e'); });
+export const cork: Painter = danger(17, 17, (c) => { vol(c, 3, 1, 11, 9, '#e0a868', 4); box(c, 5, 9, 7, 7, '#c88a4a'); r(c, 5, 10, 7, 1, '#8a5a2a'); r(c, 5, 3, 3, 2, '#fff0d0'); });
+export const pill: Painter = danger(20, 12, (c) => { vol(c, 1, 1, 18, 10, '#ffffff', 5); for (let y = 0; y < 10; y++) for (let x = 0; x < 9; x++) if (c.getImageData(1 + x, 1 + y, 1, 1).data[3]) r(c, 1 + x, 1 + y, 1, 1, y < 3 ? '#ffa0c0' : y < 8 ? '#ff3a78' : '#b01a58'); r(c, 4, 3, 5, 1, '#ffffff'); });
+export const curse: Painter = danger(23, 23, (c) => {
   disc(c, 11.5, 11.5, 11, '#6a1ab8'); disc(c, 11.5, 11.5, 9, '#a03aff'); disc(c, 11.5, 11.5, 6.5, '#d88aff'); disc(c, 11.5, 11.5, 4, '#ffffff');
   for (let i = 0; i < 3; i++) { const a = i * 2.1; line(c, 11 + Math.cos(a) * 4, 11 + Math.sin(a) * 4, 11 + Math.cos(a + 1) * 9, 11 + Math.sin(a + 1) * 9, '#ffd8ff'); }
-};
+});
 /** Chips thrown AT you: hot pink, so they never blend into a dark carpet or look like loot. */
-export const enemyChip: Painter = chip('#ff3a7a');
+export const enemyChip: Painter = danger(20, 20, chip('#ff2a6a'));
 export const shell: Painter = chip('#35d455');
 export const rail: Painter = (c) => { r(c, 0, 4, 34, 3, '#1ab8c8'); r(c, 4, 2, 28, 7, '#2ee6d6'); r(c, 8, 1, 20, 9, '#7afff0'); r(c, 6, 4, 28, 3, '#ffffff'); };
 export const playerCard: Painter = outlined(17, 13, (c) => { box(c, 1, 1, 15, 11, '#f0fbff'); suit(c, 'spade', 5, 4, '#2a4ac8'); }, '#103a6a');
-export const reflectOrb: Painter = (c) => { disc(c, 10.5, 10.5, 10, '#ff8a1e'); disc(c, 10.5, 10.5, 8, '#ffd23e'); disc(c, 10.5, 10.5, 5, '#ffffff'); };
+export const reflectOrb: Painter = danger(21, 21, (c) => { disc(c, 10.5, 10.5, 10, '#ff8a1e'); disc(c, 10.5, 10.5, 8, '#ffd23e'); disc(c, 10.5, 10.5, 5, '#ffffff'); });
 
 // ------------------------------------------------------------------ pickups
 
@@ -134,11 +136,10 @@ const radial = (w: number, h: number, stops: [number, string][]): Painter => (c)
   for (const [at, col] of stops) g.addColorStop(at, col);
   c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
 };
-export const shadow = radial(32, 14, [[0, 'rgba(6,0,18,0.62)'], [0.6, 'rgba(6,0,18,0.42)'], [1, 'rgba(6,0,18,0)']]);
+export const shadow = radial(32, 14, [[0, 'rgba(60,20,160,0.42)'], [0.85, 'rgba(60,20,160,0.4)'], [1, 'rgba(60,20,160,0)']]);
 export const glow = radial(64, 64, [[0, 'rgba(255,255,255,0.85)'], [0.3, 'rgba(255,255,255,0.38)'], [0.65, 'rgba(255,255,255,0.1)'], [1, 'rgba(255,255,255,0)']]);
-export const smoke = radial(48, 48, [[0, 'rgba(255,255,255,0.5)'], [0.6, 'rgba(255,255,255,0.28)'], [1, 'rgba(255,255,255,0)']]);
+export const smoke = radial(48, 48, [[0, 'rgba(255,255,255,1)'], [0.86, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,255,255,0)']]);
 export const ring = radial(128, 128, [[0, 'rgba(255,255,255,0)'], [0.72, 'rgba(255,255,255,0)'], [0.88, 'rgba(255,255,255,0.9)'], [0.94, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,0)']]);
-export const vignette = radial(256, 144, [[0, 'rgba(8,0,20,0)'], [0.7, 'rgba(8,0,20,0)'], [1, 'rgba(8,0,20,0.42)']]);
 export const edge = radial(256, 144, [[0, 'rgba(255,255,255,0)'], [0.68, 'rgba(255,255,255,0.02)'], [1, 'rgba(255,255,255,0.8)']]);
 export const muzzle: Painter = (c) => {
   for (const [a, len] of [[0, 30], [0.5, 17], [-0.5, 17], [1.1, 9], [-1.1, 9]]) line(c, 2, 14, 2 + Math.cos(a) * len, 14 + Math.sin(a) * len, '#ff9a2e', 4);
@@ -151,10 +152,10 @@ export const pixel: Painter = (c) => r(c, 0, 0, 2, 2, '#ffffff');
 /** The mouse pointer in a fight: a neon crosshair. */
 export function crosshairUrl(): string {
   const c = sheet(33, 33);
-  for (const [w, col] of [[5, '#12061c'], [3, '#5af0ff']] as [number, string][]) {
+  for (const [w, col] of [[5, '#1e0a5a'], [3, '#ffffff']] as [number, string][]) {
     const o = (w - 1) / 2, e = w === 5 ? 1 : 0;
     for (const [x, y, dx, dy] of [[16, 3, 0, 1], [16, 22, 0, 1], [3, 16, 1, 0], [22, 16, 1, 0]]) r(c, x - (dx ? e : o), y - (dy ? e : o), dx ? 8 + e * 2 : w, dy ? 8 + e * 2 : w, col);
   }
-  disc(c, 16.5, 16.5, 2.4, '#12061c'); r(c, 15, 15, 3, 3, '#ffffff');
+  disc(c, 16.5, 16.5, 2.4, '#1e0a5a'); r(c, 15, 15, 3, 3, '#ff3045');
   return c.canvas.toDataURL();
 }

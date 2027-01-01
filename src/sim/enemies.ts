@@ -6,7 +6,7 @@ import { CHIP_THROW, DIFFICULTY, PARRY, POPULATION } from '../data/balance';
 import { blocked, damagePlayer, dist, enemyDamageMult, enemyRadius, hurtEnemy, moveBody, nearestPlayer, newId, parrySuccess, rngOf, spawnProjectile } from './core';
 import { effectiveStats } from './gear';
 import { inBossRoom } from './map';
-import { clearLine, dirToPlayer } from './path';
+import { clearLine, dirHome, dirToPlayer, openLine } from './path';
 import type { Enemy, Player, Projectile, World, Zone } from './types';
 
 export function spawnEnemy(w: World, type: string, x: number, y: number, level: number): Enemy {
@@ -133,7 +133,7 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
   // Enemies do nothing until a player comes close (or attacks them). Boss-room enemies wait
   // for the fight to start (a player walking into the room).
   if (e.state === 'idle') {
-    const noticed = e.bossRoom ? w.floor.bossAwake : !!t && d < POPULATION.aggroRange;
+    const noticed = e.bossRoom ? w.floor.bossAwake : !!t && d < POPULATION.aggroRange && (d < POPULATION.hearRange || openLine(w.floor, e.x, e.y, t.x, t.y));
     if ((e.angry && (!e.bossRoom || w.floor.bossAwake)) || noticed) {
       setState(e, 'chase');
       if (!e.bossRoom) for (const o of w.enemies) if (o.state === 'idle' && !o.dead && !o.bossRoom && dist(e.x, e.y, o.x, o.y) < POPULATION.alertRange) o.angry = true;
@@ -233,7 +233,8 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
           e.cd = ai.cooldown; setState(e, 'chase');
         }
       } else if (t) {
-        if (d > ai.range + 60) chase(w, e, t, def.speed, dt);
+        // she lobs over tables, but not over walls
+        if (d > ai.range + 60 || !openLine(w.floor, e.x, e.y, t.x, t.y)) chase(w, e, t, def.speed, dt);
         else if (e.cd <= 0) setState(e, 'windup');
         else if (d < 150) goDir(w, e, (e.x - t.x) / d, (e.y - t.y) / d, def.speed, dt);
         else {
@@ -255,7 +256,7 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
         if (e.n >= ai.ringWaves) { e.cd = ai.cooldown; setState(e, 'chase'); }
       } else if (t) {
         if (d < ai.range && e.cd <= 0 && sees(w, e, t)) setState(e, 'windup');
-        else if (d > 180) chase(w, e, t, def.speed, dt);
+        else if (d > 180 || !sees(w, e, t)) chase(w, e, t, def.speed, dt);
       }
       break;
     }
@@ -291,7 +292,7 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
       } else if (e.state === 'return') {
         e.hp = Math.min(e.maxHp, e.hp + ai.regen * dt);
         if (homeD < 6) setState(e, 'guard');
-        else go(w, e, e.homeX, e.homeY, def.speed, dt);
+        else { const v = dirHome(w, e, def.radius); goDir(w, e, v.x, v.y, def.speed, dt); }
         if (t && e.angry && dist(t.x, t.y, e.homeX, e.homeY) < ai.leash * 0.8) setState(e, 'chase');
         e.angry = false;
       } else if (e.state === 'windup') {

@@ -126,10 +126,45 @@ export const POPULATION = {
   packMax: 6,
   minDistFromSpawn: 850, // no pack closer than this to where you arrive
   packSpacing: 400, // packs are at least this far apart
-  aggroRange: 430, // an idle enemy notices a player this close
+  aggroRange: 430, // an idle enemy notices a player this close, if there is no wall in between
+  hearRange: 150, // ...or this close even through a wall
   alertRange: 260, // ...and wakes its friends within this distance
   wanderRadius: 44,
   eliteChance: 0.2, // chance a pack member is one level higher
+};
+
+// The maze every fight floor is built as (src/sim/maze.ts). Pairs are [first floors, last floors]: it winds more as you climb.
+export const MAZE = {
+  cell: 6.3, // a hallway plus its wall, in tiles
+  doorWidth: 3,
+  roomShare: [0.38, 0.27], // share of the floor that is rooms rather than hallways
+  roomSizes: [[2, 2], [2, 2], [3, 2], [3, 2], [2, 3], [2, 1]] as [number, number][], // in cells
+  wind: [0.8, 0.96], // how much the halls twist (1 = one long snake, 0 = lots of short branches)
+  detour: [12, 18], // two places side by side are never more than this many places apart on foot
+  drafts: 6, // mazes drawn per floor; the one closest to these two is kept:
+  wander: [1.35, 1.6], // the walk to the boss room, compared with a straight one
+  wayBack: 1.7, // the walk from there to the elevator should not be more than this
+  archChance: 0.35, // hallway openings narrowed to a doorway
+  nookDepth: 2, // a dead end is never deeper than this many places
+  nookSpacing: 14, // tiles between dead ends
+  stashNooks: 3, // dead ends with a stash (the gear slot machines take others)
+  vaults: 1,
+  // cracked walls: shoot them or dash into them and they fall for good
+  cracks: 5,
+  crackHits: 3, // shots to bring one down (a dash or an explosion does it at once)
+  crackSaves: 6, // only where it saves at least this many places of walking
+  crackSpacing: 14,
+  // walls made of something else
+  machineWalls: { horizontal: 0.24, vertical: 0.1 },
+  tableWalls: 0.16,
+  machineRows: 0.22,
+};
+
+// What is lying in the dead ends and the vault
+export const STASH = {
+  nookChips: 40, nookChipsPerLevel: 10,
+  vaultChips: 120, vaultChipsPerLevel: 30,
+  vaultLuck: 2, vaultRolls: 4, // the vault's gun: the best of this many lucky rolls
 };
 
 // Blackjack table (in the rest floor and the Ballers Club for now)

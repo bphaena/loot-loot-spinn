@@ -22,6 +22,7 @@ function quiet(seed = 7, floor = 0): World {
   const w = createWorld(seed);
   if (floor) enterFloor(w, floor);
   w.enemies = [];
+  w.pickups = []; // the loot in the dead ends
   w.floor.spawnT = 1e9;
   return w;
 }
@@ -791,6 +792,7 @@ function bossFight(seed: number, type: string) {
   enterFloor(w, RUN_FLOORS.findIndex((d) => d.boss === type));
   const boss = w.enemies.find((e) => e.type === type)!;
   w.enemies = [boss];
+  w.pickups = [];
   const p = w.players[0];
   p.x = boss.x; p.y = boss.y + 260;
   run(w, 0.05);

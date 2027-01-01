@@ -35,6 +35,8 @@ The owner tried it on beta, asked for three changes (Jimmy loses buzz when hit; 
 
 ## Update B — Map rework: open floor with doors into side rooms
 
+Note (2026-12-31): the owner has since asked for maze-like maps, which are built (see "The maze" in `docs/DECISIONS.md`). The rooms and hidden vault there are the natural place for the side rooms below.
+
 Owner: "big open Casino floors like we have now and then doors on walls that open into other areas like the game themed rooms and boss rooms and eventually puzzle rooms. As you climb, each floor will start with the open casino floor, roaming enemies, the bathrooms, and some loot around the map."
 
 Proposed:

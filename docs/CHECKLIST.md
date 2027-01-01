@@ -36,7 +36,7 @@ Status of every design item in `GAME_BRIEF.md`. Statuses: **not started / in pro
 | D27 | Big Pharma | done | Debuffs and spells, then a giant with laser eyes. Boss room on floors 3 and 8. Bane-of-Addict loot bonus is wired up and waits for Jimmy (Milestone 2) |
 | D28 | Speed Dealer | done | Super fast, drains chips the longer the fight lasts. Boss room on floors 2 and 7. Kenny (Gambler) gets extra loot from him |
 | D29 | Pit Boss | done | Counter move, no chips, unparryable charge. Boss room on floors 4 and 9. Bane-of-Counter loot bonus waits for Slick (Milestone 2) |
-| D30 | Art, swappable for bought packs | in progress | All art/sound generated behind one manifest. Full art pass on characters, guns, floors, lighting, effects, HUD and menus built (waiting for the owner's review). Still to come: music and sound pass, any bought packs |
+| D30 | Art, swappable for bought packs | in progress | All art/sound generated behind one manifest. Full art pass on characters, guns, floors, lighting, effects, HUD and menus built. The first look (neon night) was rejected; the bright second look is waiting for the owner's review. Still to come: music and sound pass, any bought packs |
 
 ## Milestone 1 — First playable
 
@@ -107,6 +107,7 @@ Finish line: local run works, automated checks pass, pushed, GitHub Actions gree
 | N7 | Rare parts that change how a gun behaves; ammo types | C | not started |
 | N8 | Plinko for gun parts with a risk slider | D | not started |
 | N9 | Find parts and swap them at the cashier for a fee | D | not started |
+| N10 | Maps more like a maze, "but not in a lame way" | — | done; not yet released to the main game |
 
 ## The brief's original milestones 2–9
 Milestone 2 is now Update A (its two bosses are already done). The rest are not started; see section 4 of `GAME_BRIEF.md` and the "Later" list in `docs/ROADMAP.md`.

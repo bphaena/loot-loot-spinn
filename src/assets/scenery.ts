@@ -1,87 +1,68 @@
 // The building: floors, walls, machines, tables and signs. One floor tile is 32 x 32 pixels.
 // Floor pictures may be any whole number of tiles in size: the game repeats them across the room.
 
-import { box, cloud, disc, hash, line, mix, outlined, perPixel, r, ramp, sign, signWidth, suit, vol, type Ctx, type Painter } from './paint';
+import { box, disc, hash, line, mix, outlined, r, ramp, sheet, sign, signWidth, suit, vol, type Ctx, type Painter } from './paint';
 
 // ------------------------------------------------------------------ floors
 
-export interface CarpetColours { base: string; dark: string; line: string; motif: string; accent: string }
+export interface FloorColours { a: string; b: string; mark: string }
 
-/** Loud casino carpet, kept low in contrast so shots stand out on top of it. 4 x 4 tiles. */
-export const carpet = (p: CarpetColours): Painter => (c) => {
-  const N = 128;
-  perPixel(N, N, (x, y) => {
-    const cellX = Math.floor(x / 64), cellY = Math.floor(y / 64), dx = (x % 64) - 31.5, dy = (y % 64) - 31.5;
-    const d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), m = Math.abs(dx) + Math.abs(dy);
-    let col = (cellX + cellY) % 2 ? p.base : mix(p.base, p.dark, 0.35);
-    // big petals round every other medallion, swirls round the rest
-    if ((cellX + cellY) % 2 === 0) { const petal = 15 + 6 * Math.cos(a * 8); if (d < petal) col = d > petal - 1.6 ? p.line : mix(p.base, p.motif, 0.5); if (d < 10) col = p.dark; if (Math.abs(d - 10) < 0.9) col = p.line; }
-    else { const sw = Math.sin(a * 3 + d * 0.32); if (d < 24 && sw > 0.72) col = mix(p.base, p.motif, 0.7); if (d < 10) col = p.dark; if (Math.abs(d - 10) < 0.8 || Math.abs(d - 24) < 0.7) col = mix(p.base, p.line, 0.7); }
-    if (Math.abs(m - 40) < 1) col = p.line; else if (Math.abs(m - 45) < 1) col = mix(p.base, p.line, 0.45); else if (m > 47) col = mix(p.dark, p.base, 0.3);
-    const ex = 32 - Math.abs(dx), ey = 32 - Math.abs(dy), e = Math.hypot(ex, ey);
-    if (e < 8) col = p.motif; if (e < 5) col = p.dark; if (e < 2.4) col = p.accent;
-    return mix(col, '#000000', hash(x, y) * 0.1 + ((x + y) % 2) * 0.03);
-  })(c);
-  ['heart', 'spade', 'diamond', 'club'].forEach((s, i) => suit(c, s, (i % 2) * 64 + 28, Math.floor(i / 2) * 64 + 29, p.accent));
+/**
+ * Bright, calm floors: big soft checks with one card suit in each. The two colours are kept close
+ * together on purpose, so the floor does not flicker as you run and shots stand out on it. 8 x 8 tiles.
+ */
+export const carpet = (p: FloorColours): Painter => (c) => {
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const x = i * 64, y = j * 64;
+    r(c, x, y, 64, 64, (i + j) % 2 ? p.a : p.b);
+    if ((i + j) % 2) bigSuit(c, ['heart', 'spade', 'diamond', 'club'][(i + j * 2) % 4], x + 18, y + 20, p.b, 4);
+    else { disc(c, x + 32, y + 32, 5, p.mark); }
+  }
 };
+function bigSuit(c: Ctx, which: string, x: number, y: number, color: string, k: number): void { const t = sheet(7, 6); suit(t, which, 0, 0, color); c.imageSmoothingEnabled = false; c.drawImage(t.canvas, x, y, 7 * k, 6 * k); }
 
-const marbleAt = (x: number, y: number, a: string, b: string, k: number) => {
-  const n = cloud(x, y, 16, 8, k) * 0.6 + cloud(x, y, 8, 16, k + 1) * 0.4, v = Math.abs(Math.sin((n * 3 + (x + y) / 128) * Math.PI * 2));
-  return mix(a, b, v < 0.14 ? 0.5 : v < 0.3 ? 0.25 : n * 0.3);
+/** Shiny tiles: two close colours with a light corner on each. */
+const tiles = (a: string, b: string, size: number, joint: string): Painter => (c) => {
+  for (let y = 0; y < 128; y += size) for (let x = 0; x < 128; x += size) {
+    const col = (x + y) / size % 2 ? a : b;
+    r(c, x, y, size, size, joint); r(c, x + 1, y + 1, size - 1, size - 1, col);
+    r(c, x + 4, y + 4, 6, 2, mix(col, '#ffffff', 0.45)); r(c, x + 4, y + 4, 2, 6, mix(col, '#ffffff', 0.45));
+  }
 };
-/** Polished slabs, two colours, with bright joints. 4 x 4 tiles. */
-const slabs = (a: string, b: string, veinA: string, veinB: string, joint: string, size: number, k: number, extra?: (x: number, y: number, col: string) => string): Painter => perPixel(128, 128, (x, y) => {
-  const odd = (Math.floor(x / size) + Math.floor(y / size)) % 2, u = x % size, v = y % size;
-  let col = odd ? marbleAt(x, y, a, veinA, k) : marbleAt(x, y, b, veinB, k + 3);
-  if (u === 0 || v === 0) col = joint; else if (u === 1 || v === 1) col = mix(col, '#ffffff', 0.1); else if (u === size - 1 || v === size - 1) col = mix(col, '#000000', 0.25);
-  return extra ? extra(x, y, col) : col;
-});
-export const lobbyMarble = slabs('#6a5868', '#54465c', '#a08c90', '#80708a', '#c8963a', 32, 1);
-export const clubFloor = slabs('#2a1a52', '#1c1240', '#5a3a98', '#3a2a78', '#7a4ac0', 32, 5);
-export const pitFloor = slabs('#2a2436', '#1e1a2a', '#6a5a50', '#4a4050', '#8a6424', 32, 9);
-export const labFloor = slabs('#2c5560', '#244852', '#3a707a', '#305e68', '#173840', 32, 13, (x, y, col) => (x % 32 > 13 && x % 32 < 18 && y % 32 > 13 && y % 32 < 18 && (Math.floor(x / 32) + Math.floor(y / 32)) % 4 === 0 ? '#3a9a8a' : col));
-export const speedFloor = slabs('#5a1420', '#1e141e', '#7a2430', '#362a38', '#0e080e', 32, 17);
+export const lobbyMarble = tiles('#fff1cf', '#ffe6b4', 32, '#ffd98e');
+export const clubFloor = tiles('#ff9adf', '#ffa9e6', 64, '#ffc0ee');
+export const pitFloor = tiles('#7fb4ff', '#8fbeff', 64, '#aacfff');
+export const labFloor = tiles('#c4f5ec', '#b4eee4', 32, '#98dfd4');
+export const speedFloor = tiles('#ffd36a', '#ffdb80', 64, '#ffe6a6');
+export const ballroomFloor = tiles('#ffc2dc', '#ffcfe4', 64, '#ffdeed');
+export const bathFloor = tiles('#d6f4ff', '#bfeaff', 16, '#9cd8f4');
 
-/** Herringbone wood. 4 x 4 tiles. */
-const parquet = (a: string, b: string, gap: string): Painter => perPixel(128, 128, (x, y) => {
-  const cx = Math.floor(x / 16), cy = Math.floor(y / 16), flat = (cx + cy) % 2 === 0;
-  const along = flat ? x : y, across = (flat ? y : x) % 8, plank = Math.floor((flat ? y : x) / 8);
-  if (across === 0 || along % 16 === 0) return gap;
-  const tone = hash(cx * 3 + plank, cy * 5 + plank, 2), grain = hash(Math.floor(along / 5), (flat ? y : x), 7);
-  return mix(mix(a, b, tone), '#000000', grain * 0.13 + (across === 7 ? 0.1 : 0));
-});
-export const restFloor = parquet('#8a5a34', '#6e4426', '#46290f');
-export const ballroomFloor = parquet('#6a3a48', '#54303e', '#371c2a');
-
-export const bathFloor = perPixel(64, 64, (x, y) => {
-  const u = x % 16, v = y % 16, odd = (Math.floor(x / 16) + Math.floor(y / 16)) % 2;
-  if (u === 0 || v === 0) return '#5a8aa0';
-  const col = odd ? '#8ec4d8' : '#cfe8f0';
-  return u === 1 || v === 1 ? mix(col, '#ffffff', 0.45) : mix(col, '#4a7a98', (u + v) / 100);
-});
+/** Sunny wooden boards. */
+export const restFloor: Painter = (c) => {
+  for (let y = 0; y < 128; y += 16) { const off = (y / 16) % 2 ? 32 : 0; for (let x = 0; x < 128; x += 64) for (const dx of [0, 128]) { const X = x + off - dx; r(c, X, y, 64, 16, (x / 64 + y / 16) % 2 ? '#ffc878' : '#ffd08a'); r(c, X, y, 1, 16, '#f0a850'); } r(c, 0, y + 15, 128, 1, '#f0a850'); }
+};
 export const wrapDoor: Painter = (c) => {
-  r(c, 0, 0, 32, 32, '#0a0416');
-  ['#123a5a', '#1a6a8a', '#22a8b8', '#5af0ff', '#d8ffff'].forEach((col, i) => vol(c, 2 + i * 3, 1 + i * 3, 28 - i * 6, 30 - i * 6, col, 3));
+  r(c, 0, 0, 32, 32, '#7a2cff');
+  ['#a04cff', '#ff4ab8', '#ff9a3a', '#ffe14a', '#ffffff'].forEach((col, i) => vol(c, 2 + i * 3, 1 + i * 3, 28 - i * 6, 30 - i * 6, col, 3));
 };
 export const arrivalMat: Painter = outlined(60, 36, (c) => {
-  box(c, 1, 1, 58, 34, '#a81e34'); r(c, 3, 3, 54, 30, '#ffc83e'); r(c, 5, 5, 50, 26, '#7a1228'); sign(c, 'WELCOME', 9, 10, '#ffd86a');
-  suit(c, 'heart', 13, 21, '#ff6a7a'); suit(c, 'spade', 22, 21, '#ffd86a'); suit(c, 'diamond', 31, 21, '#ff6a7a'); suit(c, 'club', 40, 21, '#ffd86a');
+  box(c, 1, 1, 58, 34, '#ff3045'); r(c, 3, 3, 54, 30, '#ffe14a'); r(c, 5, 5, 50, 26, '#ff3a6a'); sign(c, 'WELCOME', 9, 10, '#ffd86a');
+  suit(c, 'heart', 13, 21, '#ffffff'); suit(c, 'spade', 22, 21, '#ffd86a'); suit(c, 'diamond', 31, 21, '#ffffff'); suit(c, 'club', 40, 21, '#ffd86a');
 });
 
 // ------------------------------------------------------------------ walls
 
-export const wallTop: Painter = perPixel(64, 64, (x, y) => mix('#231636', '#140a24', cloud(x, y, 16, 4, 3) * 0.7 + hash(x, y, 4) * 0.12));
+/** One flat colour, the same as everything outside the building: nothing out there moves or pulls the eye. */
+export const WALL_TOP = '#5a35e8';
+export const wallTop: Painter = (c) => r(c, 0, 0, 64, 64, WALL_TOP);
 
-/** The front of a wall: patterned paper, a gold rail and wood panels. 2 tiles wide, 1 tall. */
-export const wallFace = (paper: string, pattern: string, wood: string, rail = '#e8b030'): Painter => (c) => {
-  const g = ramp(rail), w = ramp(wood);
-  r(c, 0, 0, 64, 32, paper);
-  for (let x = 0; x < 64; x += 8) { r(c, x, 3, 1, 14, mix(paper, '#000000', 0.18)); suit(c, (x / 8) % 2 ? 'diamond' : 'club', x + 1, (x / 8) % 2 ? 10 : 5, pattern); }
-  r(c, 0, 0, 64, 1, g[1]); r(c, 0, 1, 64, 1, g[2]); r(c, 0, 2, 64, 1, g[4]); r(c, 0, 3, 64, 1, mix(paper, '#000000', 0.45));
-  r(c, 0, 17, 64, 1, g[1]); r(c, 0, 18, 64, 1, g[3]);
-  r(c, 0, 19, 64, 13, w[2]);
-  for (let x = 0; x < 64; x += 16) { r(c, x, 19, 1, 11, w[4]); r(c, x + 1, 19, 1, 11, w[1]); r(c, x + 4, 21, 9, 7, w[3]); r(c, x + 5, 22, 8, 6, w[1]); r(c, x + 5, 22, 7, 5, w[2]); }
-  r(c, 0, 29, 64, 1, w[1]); r(c, 0, 30, 64, 2, w[4]);
+/** The front of a wall: circus stripes between a gold rail and a skirting board. 2 tiles wide, 1 tall. */
+export const wallFace = (color: string, stripe: string): Painter => (c) => {
+  const g = ramp('#ffc81e');
+  for (let x = 0; x < 64; x += 16) { r(c, x, 0, 8, 32, color); r(c, x + 8, 0, 8, 32, stripe); }
+  r(c, 0, 0, 64, 1, g[0]); r(c, 0, 1, 64, 3, g[2]); r(c, 0, 4, 64, 1, g[3]);
+  r(c, 0, 5, 64, 2, 'rgba(60,12,150,0.25)');
+  r(c, 0, 26, 64, 6, ramp(color)[3]); r(c, 0, 26, 64, 1, g[2]); r(c, 0, 31, 64, 1, '#1e0a5a');
 };
 export const sconce: Painter = outlined(12, 18, (c) => { vol(c, 2, 1, 8, 9, '#fff0b0', 3); r(c, 4, 3, 4, 5, '#ffffff'); r(c, 1, 9, 10, 2, '#ffd23e'); r(c, 5, 11, 2, 5, '#c88a20'); r(c, 4, 15, 4, 2, '#8a5a14'); });
 export const painting = (k: number): Painter => outlined(30, 18, (c) => {
@@ -90,16 +71,15 @@ export const painting = (k: number): Painter => outlined(30, 18, (c) => {
   else if (k === 1) { suit(c, 'heart', 6, 6, '#ff6a8a'); suit(c, 'spade', 17, 6, '#ffe8c8'); }
   else { for (let i = 0; i < 3; i++) box(c, 7 + i * 5, 5 + (i % 2), 6, 8, '#fff8ea'); r(c, 9, 7, 2, 2, '#e0283a'); r(c, 14, 8, 2, 2, '#2a2038'); r(c, 19, 7, 2, 2, '#e0283a'); }
 });
-/** Neon tubing: a bright core with a coloured edge. The game adds the glow. */
+/** A painted sign board: white letters on a bright colour. */
 export const neon = (text: string, color: string, w: number, h: number, scale = 1): Painter => (c) => {
-  r(c, 0, 0, w, h, '#120820'); r(c, 1, 1, w - 2, 1, color); r(c, 1, h - 2, w - 2, 1, color); r(c, 1, 1, 1, h - 2, color); r(c, w - 2, 1, 1, h - 2, color);
+  r(c, 0, 0, w, h, '#1e0a5a'); r(c, 1, 1, w - 2, h - 2, '#ffffff'); r(c, 2, 2, w - 4, h - 4, color);
   const x = Math.round((w - signWidth(text, scale)) / 2), y = Math.round((h - 7 * scale) / 2);
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) sign(c, text, x + dx, y + dy, mix(color, '#120820', 0.45), scale);
-  sign(c, text, x, y, mix(color, '#ffffff', 0.55), scale);
+  sign(c, text, x + 1, y + 1, '#1e0a5a', scale); sign(c, text, x, y, '#ffffff', scale);
 };
 export const pillar: Painter = outlined(34, 58, (c) => {
-  for (let y = 10; y < 50; y++) for (let x = 4; x < 30; x++) { const u = (x - 4) / 26, f = Math.sin(u * Math.PI * 7); r(c, x, y, 1, 1, mix(mix('#d8c8dc', '#4a3a6a', Math.abs(u - 0.3) * 1.25), '#2a1a44', f < -0.4 ? 0.35 : 0)); }
-  box(c, 1, 1, 32, 7, '#f0c04a'); r(c, 3, 8, 28, 3, '#a87418'); box(c, 2, 49, 30, 4, '#f0c04a'); box(c, 1, 52, 32, 5, '#8a6a9a'); suit(c, 'diamond', 14, 26, '#f0c04a');
+  for (let y = 10; y < 50; y++) for (let x = 4; x < 30; x++) { const u = (x - 4) / 26, f = Math.sin(u * Math.PI * 7); r(c, x, y, 1, 1, mix(mix('#ffffff', '#b49aff', Math.max(0, u - 0.35) * 1.5), '#8a6af0', f < -0.4 ? 0.4 : 0)); }
+  box(c, 1, 1, 32, 7, '#f0c04a'); r(c, 3, 8, 28, 3, '#a87418'); box(c, 2, 49, 30, 4, '#f0c04a'); box(c, 1, 52, 32, 5, '#ff4a8a'); suit(c, 'diamond', 14, 26, '#f0c04a');
 });
 
 // ------------------------------------------------------------------ machines
@@ -113,10 +93,10 @@ const cherry = (c: Ctx, x: number, y: number) => { line(c, x + 1, y + 6, x + 4, 
 /** The gear slot machine: the star of the show. */
 export const slotGear = (frame: number): Painter => outlined(50, 80, (c) => {
   // marquee
-  vol(c, 4, 1, 38, 20, '#ffb81e', 5); vol(c, 7, 4, 32, 14, '#5a0a24', 6); sign(c, 'LOOT', 12, 8, frame ? '#ffffff' : '#ffe14a');
+  vol(c, 4, 1, 38, 20, '#ffb81e', 5); vol(c, 7, 4, 32, 14, '#c8104a', 6); sign(c, 'LOOT', 12, 8, frame ? '#ffffff' : '#ffe14a');
   bulbs(c, 9, 2, 7, 5, frame); bulbs(c, 9, 18, 7, 5, frame + 1);
   // cabinet
-  box(c, 3, 20, 40, 56, '#d81e34'); r(c, 5, 21, 36, 2, '#ff8a8a'); r(c, 3, 20, 3, 56, '#ffc83e'); r(c, 40, 20, 3, 56, '#c88a1e'); r(c, 3, 72, 40, 4, '#7a0a1e');
+  box(c, 3, 20, 40, 56, '#ff2a45'); r(c, 5, 21, 36, 2, '#ff8a8a'); r(c, 3, 20, 3, 56, '#ffc83e'); r(c, 40, 20, 3, 56, '#c88a1e'); r(c, 3, 72, 40, 4, '#7a0a1e');
   bulbs(c, 4, 24, 7, 7, frame, true); bulbs(c, 41, 24, 7, 7, frame + 1, true);
   // reels
   box(c, 7, 25, 32, 20, '#ffc83e'); r(c, 9, 27, 28, 16, '#14081c');
@@ -130,11 +110,11 @@ export const slotGear = (frame: number): Painter => outlined(50, 80, (c) => {
   r(c, 43, 38, 3, 4, '#a8a0b8'); r(c, 45, 27, 2, 14, '#e8e8f4'); vol(c, 42, 20, 8, 8, '#ff3b3b', 2);
 });
 
-const CABS = [['#5a3ae0', '#5af0ff'], ['#d83a98', '#ffe14a'], ['#1e8a9a', '#ff8ad8'], ['#e07a1e', '#8af0ff']];
-/** Ordinary slot machines: background colour, so quieter than the gear one. */
+const CABS = [['#7a3cff', '#5af0ff'], ['#ff3ca8', '#ffe14a'], ['#0ab4d8', '#ff8ad8'], ['#ff8a1a', '#8af0ff']];
+/** Ordinary slot machines. */
 export const slotDecor = (k: number, frame: number): Painter => outlined(34, 58, (c) => {
-  const [body, lit] = CABS[k], dim = mix(body, '#1a0f30', 0.35);
-  vol(c, 3, 1, 28, 13, mix(lit, '#4a2a5a', 0.25), 5); r(c, 6, 4, 22, 7, '#160a24');
+  const [body, lit] = CABS[k], dim = mix(body, '#ffffff', 0.08);
+  vol(c, 3, 1, 28, 13, lit, 5); r(c, 6, 4, 22, 7, '#160a24');
   if (k === 0) sign(c, '777', 8, 4, lit); else if (k === 1) { for (const x of [7, 14, 21]) suit(c, 'heart', x, 4, '#ff7ac8'); } else if (k === 2) sign(c, 'WIN', 8, 4, lit); else { for (const x of [7, 14, 21]) suit(c, 'diamond', x, 4, lit); }
   box(c, 2, 13, 30, 43, dim); r(c, 3, 14, 28, 1, ramp(body)[1]); r(c, 2, 13, 2, 43, body);
   r(c, 5, 17, 24, 16, '#0c0616'); const s = mix(body, '#0c0616', 0.4); r(c, 6, 18, 22, 14, s);
@@ -146,11 +126,11 @@ export const slotDecor = (k: number, frame: number): Painter => outlined(34, 58,
 
 export const cashierBooth: Painter = outlined(138, 100, (c) => {
   // canopy and sign
-  box(c, 2, 3, 134, 24, '#3a1450'); r(c, 2, 24, 134, 3, '#ffc83e'); r(c, 2, 26, 134, 1, '#a86a14');
-  box(c, 20, 2, 98, 23, '#ffc83e'); r(c, 22, 4, 94, 19, '#240a34'); sign(c, 'CASHIER', 28, 7, '#8a4a10', 2); sign(c, 'CASHIER', 27, 6, '#ffe66a', 2);
+  box(c, 2, 3, 134, 24, '#18b85a'); r(c, 2, 24, 134, 3, '#ffc83e'); r(c, 2, 26, 134, 1, '#a86a14');
+  box(c, 20, 2, 98, 23, '#ffc83e'); r(c, 22, 4, 94, 19, '#ff3045'); sign(c, 'CASHIER', 28, 7, '#1e0a5a', 2); sign(c, 'CASHIER', 27, 6, '#ffffff', 2);
   for (const x of [5, 124]) sign(c, '$', x + 2, 8, '#6af08a', 1);
   // window
-  r(c, 6, 27, 126, 38, '#5a2a78'); for (let x = 8; x < 130; x += 6) r(c, x, 27, 1, 38, '#4a2064');
+  r(c, 6, 27, 126, 38, '#5ac8ff'); for (let x = 8; x < 130; x += 12) r(c, x, 27, 6, 38, '#74d4ff');
   for (const x of [12, 100]) { r(c, x, 32, 26, 18, '#c88a20'); r(c, x + 2, 34, 22, 14, '#1a0c28'); for (let i = 0; i < 5; i++) { r(c, x + 4, 36 + i * 2, 12, 1, ['#6af08a', '#ffe66a', '#ff8ad8', '#5af0ff', '#6af08a'][i]); r(c, x + 18, 36 + i * 2, 4, 1, '#ffffff'); } }
   // the cashier
   vol(c, 57, 47, 24, 20, '#2aa85a', 5); r(c, 66, 48, 6, 14, '#fff8f0'); r(c, 66, 49, 6, 2, '#d8202e'); vol(c, 60, 31, 18, 17, '#e8b890', 3); vol(c, 59, 28, 20, 8, '#d8d8e8', 3);
@@ -158,15 +138,15 @@ export const cashierBooth: Painter = outlined(138, 100, (c) => {
   // brass bars
   for (let x = 44; x <= 94; x += 7) if (x < 56 || x > 80) { r(c, x, 27, 2, 38, '#ffd86a'); r(c, x + 1, 27, 1, 38, '#a86a14'); }
   // counter
-  box(c, 2, 62, 134, 7, '#e8c8a0'); r(c, 2, 62, 134, 2, '#fff4dc'); box(c, 4, 69, 130, 28, '#7a3a1c');
-  for (let x = 8; x < 130; x += 21) { r(c, x, 73, 17, 19, '#542410'); box(c, x + 1, 74, 15, 17, '#8e4824'); suit(c, ['heart', 'spade', 'diamond', 'club'][((x - 8) / 21) % 4], x + 5, 79, '#ffc83e'); }
-  r(c, 4, 93, 130, 4, '#3a1608');
+  box(c, 2, 62, 134, 7, '#e8c8a0'); r(c, 2, 62, 134, 2, '#fff4dc'); box(c, 4, 69, 130, 28, '#ff8a2a');
+  for (let x = 8; x < 130; x += 21) { r(c, x, 73, 17, 19, '#d85a10'); box(c, x + 1, 74, 15, 17, '#ffa040'); suit(c, ['heart', 'spade', 'diamond', 'club'][((x - 8) / 21) % 4], x + 5, 79, '#ffffff'); }
+  r(c, 4, 93, 130, 4, '#b8400a');
   const stack = (x: number, n: number, col: string) => { for (let i = 0; i < n; i++) { r(c, x, 60 - i * 3, 9, 3, i % 2 ? '#ffffff' : col); r(c, x, 62 - i * 3, 9, 1, mix(col, '#000000', 0.4)); } vol(c, x, 57 - (n - 1) * 3, 9, 4, mix(col, '#ffffff', 0.25), 2); };
   stack(12, 4, '#e0283a'); stack(22, 6, '#2fae4f'); stack(32, 3, '#4a4a68'); stack(100, 3, '#e0283a'); stack(110, 5, '#8a3fd6'); stack(120, 7, '#f0b62e');
 });
 
 export const elevator = (open: boolean): Painter => outlined(80, 66, (c) => {
-  box(c, 2, 2, 76, 63, '#e8b030'); r(c, 5, 5, 70, 60, '#7a4a10'); r(c, 2, 2, 76, 2, '#fff0a0');
+  box(c, 2, 2, 76, 63, '#e8b030'); r(c, 5, 5, 70, 60, '#ff5a3a'); r(c, 2, 2, 76, 2, '#fff0a0');
   r(c, 24, 4, 32, 11, '#160a24'); const lit = open ? '#6af08a' : '#ff4a4a'; for (let i = 0; i < 6; i++) r(c, 40 - i, 6 + i, i * 2 + 1, 1, lit); r(c, 27, 8, 4, 4, lit); r(c, 49, 8, 4, 4, lit);
   if (open) {
     r(c, 14, 17, 52, 48, '#fff0b0'); r(c, 18, 20, 44, 34, '#ffd86a'); for (let x = 20; x < 62; x += 7) r(c, x, 20, 1, 34, '#e8a83a'); r(c, 18, 40, 44, 2, '#a86a1a'); r(c, 14, 54, 52, 11, '#c8283a'); r(c, 16, 56, 48, 9, '#e8404e'); r(c, 28, 18, 24, 2, '#ffffff');
@@ -179,13 +159,13 @@ export const elevator = (open: boolean): Painter => outlined(80, 66, (c) => {
 
 // ------------------------------------------------------------------ tables (64 = two tiles wide)
 
-const legs = (c: Ctx, w: number, y: number, h: number) => { for (const x of [7, w - 13]) { box(c, x, y, 6, h, '#4a2410'); } r(c, 13, y, w - 26, h - 4, '#241018'); };
+const legs = (c: Ctx, w: number, y: number, h: number) => { for (const x of [7, w - 13]) { box(c, x, y, 6, h, '#c8601a'); } r(c, 13, y, w - 26, h - 4, '#7a2a6a'); };
 const chipsOn = (c: Ctx, x: number, y: number, n: number, col: string) => { for (let i = 0; i < n; i++) r(c, x, y - i * 2, 6, 2, i % 2 ? '#ffffff' : col); r(c, x, y - n * 2 + 1, 6, 1, mix(col, '#ffffff', 0.5)); };
 const tinyCard = (c: Ctx, x: number, y: number, red: boolean) => { box(c, x, y, 6, 8, '#fff8ea'); r(c, x + 2, y + 3, 2, 2, red ? '#e0283a' : '#2a2038'); };
 export const table = (k: number): Painter => outlined(66, 46, (c) => {
   legs(c, 66, 30, 14);
-  const felt = ['#1a8a4e', '#1a8a4e', '#a81e3a', '#2450b8'][k], f = ramp(felt), wood = ramp('#8a4a20');
-  vol(c, 1, 1, 64, 32, wood[4], 7); vol(c, 1, 0, 64, 31, '#9a5426', 7); vol(c, 5, 3, 56, 24, f[3], 7);
+  const felt = ['#18b860', '#18b860', '#f0304e', '#2a78ff'][k], f = ramp(felt), wood = ramp('#e8782a');
+  vol(c, 1, 1, 64, 32, wood[4], 7); vol(c, 1, 0, 64, 31, '#ff9a3c', 7); vol(c, 5, 3, 56, 24, f[3], 7);
   for (let y = 5; y < 26; y++) for (let x = 7; x < 59; x++) r(c, x, y, 1, 1, (x + y) % 2 ? f[2] : mix(f[2], '#000000', 0.05));
   if (k === 0) { // roulette
     vol(c, 8, 4, 21, 21, '#8a4a20', 2); for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; disc(c, 18.5 + Math.cos(a) * 7, 14.5 + Math.sin(a) * 7, 1.6, i === 0 ? '#2fd06a' : i % 2 ? '#e0283a' : '#1a1424'); } disc(c, 18.5, 14.5, 4, '#ffc83e'); disc(c, 18.5, 14.5, 2, '#fff4c0'); r(c, 23, 9, 2, 2, '#ffffff');
@@ -205,14 +185,14 @@ export const tableBanquet: Painter = outlined(66, 50, (c) => {
   vol(c, 48, 15, 10, 9, '#3a8a4a', 2); for (const [x, y] of [[48, 13], [53, 12], [51, 17], [56, 16]]) disc(c, x, y, 2.4, '#f0304e'); r(c, 50, 23, 6, 5, '#c8d8f0');
 });
 export const tableLounge: Painter = outlined(66, 46, (c) => {
-  legs(c, 66, 30, 14); vol(c, 1, 3, 64, 30, '#5a2c14', 6); vol(c, 1, 1, 64, 28, '#a8622e', 6); for (const y of [8, 14, 20]) r(c, 6, y, 54, 1, '#8a4c20');
+  legs(c, 66, 30, 14); vol(c, 1, 3, 64, 30, '#c8601a', 6); vol(c, 1, 1, 64, 28, '#ff9a3c', 6); for (const y of [8, 14, 20]) r(c, 6, y, 54, 1, '#f08428');
   for (const [x, col] of [[10, '#ff8ad8'], [48, '#5af0ff']] as [number, string][]) { line(c, x, 7, x + 5, 12, col, 2); line(c, x + 10, 7, x + 5, 12, col, 2); r(c, x + 5, 12, 1, 7, '#e8f0ff'); r(c, x + 2, 19, 7, 1, '#e8f0ff'); r(c, x + 2, 6, 3, 3, '#6ad84a'); }
   vol(c, 27, 12, 12, 9, '#e8e0f0', 2); for (const [x, y] of [[29, 13], [32, 12], [35, 14], [31, 15]]) disc(c, x, y, 1.6, '#e8b05a');
 });
 export const blackjackTable: Painter = outlined(100, 58, (c) => {
-  box(c, 40, 40, 20, 16, '#5a2c14'); r(c, 34, 53, 32, 4, '#3a1a0a');
+  box(c, 40, 40, 20, 16, '#e8782a'); r(c, 34, 53, 32, 4, '#b84a10');
   const half = (y0: number, inset: number, col: string) => { for (let y = 0; y < 44 - inset * 2; y++) { const u = y / (44 - inset * 2), h = (43 - inset) * Math.sqrt(1 - u * u * 0.72); r(c, Math.round(50 - h), y0 + y, Math.round(h * 2), 1, col); } };
-  half(4, 0, '#4a2410'); half(1, 0, '#a8622e'); half(4, 4, '#0e5a30'); half(5, 5, '#1a9a56');
+  half(4, 0, '#c8601a'); half(1, 0, '#ff9a3c'); half(4, 4, '#0e8a48'); half(5, 5, '#1cc46a');
   for (let i = 0; i < 24; i++) { const a = Math.PI * (0.12 + (0.76 * i) / 23); r(c, Math.round(50 + Math.cos(a) * 30), Math.round(9 + Math.sin(a) * 19), 2, 1, '#ffe27a'); }
   for (const x of [27, 45, 63]) { tinyCard(c, x, 14, x !== 45); tinyCard(c, x + 4, 15, x === 45); }
   box(c, 73, 7, 12, 8, '#2a2038'); r(c, 75, 9, 7, 3, '#fff8ea'); for (let i = 0; i < 5; i++) chipsOn(c, 16 + i * 7, 11, 1 + (i % 3), ['#e0283a', '#2fae4f', '#8a3fd6', '#f0b62e', '#4a4a68'][i]);
@@ -222,7 +202,7 @@ export const blackjackTable: Painter = outlined(100, 58, (c) => {
 // ------------------------------------------------------------------ signs and fittings
 
 export const bossSign: Painter = outlined(30, 30, (c) => {
-  vol(c, 1, 1, 28, 28, '#c81e34', 5); vol(c, 4, 4, 22, 22, '#4a0818', 5); vol(c, 7, 6, 16, 13, '#fff4ec', 3); r(c, 10, 18, 10, 5, '#fff4ec'); for (const x of [12, 15, 18]) r(c, x, 19, 1, 4, '#4a0818');
+  vol(c, 1, 1, 28, 28, '#c81e34', 5); vol(c, 4, 4, 22, 22, '#8a0a3a', 5); vol(c, 7, 6, 16, 13, '#fff4ec', 3); r(c, 10, 18, 10, 5, '#fff4ec'); for (const x of [12, 15, 18]) r(c, x, 19, 1, 4, '#4a0818');
   for (const x of [9, 17]) { r(c, x, 11, 5, 4, '#1a0610'); r(c, x + 1, 12, 2, 2, '#ff3b3b'); } r(c, 14, 15, 2, 2, '#1a0610');
 });
 export const bathSign: Painter = outlined(34, 28, (c) => {
@@ -235,33 +215,17 @@ export const sink: Painter = outlined(40, 56, (c) => {
   vol(c, 2, 32, 36, 17, '#f8fbff', 5); vol(c, 7, 34, 26, 9, '#7ab8d0', 3); r(c, 18, 28, 4, 8, '#d8d8e8'); r(c, 16, 28, 8, 2, '#ffffff'); r(c, 15, 48, 10, 7, '#c8d4e4'); r(c, 11, 31, 4, 3, '#ff8ad8');
 });
 
-// ------------------------------------------------------------------ outside: the city, far below
-
-/** Las Vegas at night from high up, seen past the edge of the floor. Repeats. */
-export const city: Painter = (c) => {
-  r(c, 0, 0, 256, 256, '#07040f');
-  for (let by = 0; by < 256; by += 32) for (let bx = 0; bx < 256; bx += 32) {
-    const v = hash(bx, by, 1);
-    r(c, bx + 4, by + 4, 26, 26, mix('#0c0818', '#160e28', v));
-    for (let i = 0; i < 4; i++) { const x = bx + 6 + Math.floor(hash(bx, by, i + 2) * 14), y = by + 6 + Math.floor(hash(bx, by, i + 9) * 14), w = 5 + Math.floor(hash(bx, by, i + 20) * 7); r(c, x, y, w, w, mix('#140c26', '#241a40', hash(bx, by, i + 30))); for (let k = 0; k < 3; k++) if (hash(x, y, k) > 0.5) r(c, x + 1 + ((k * 3) % w), y + 1 + ((k * 5) % w), 1, 1, ['#8a6a3a', '#5a4a8a', '#8a3a6a', '#3a7a8a'][Math.floor(hash(x, y, k + 5) * 4)]); }
-  }
-  // streets full of headlights, and one bright strip
-  for (let i = 0; i < 256; i++) for (let s = 0; s < 256; s += 32) { if (hash(i, s, 40) > 0.8) r(c, i, s + 1, 1, 1, '#6a4a2a'); if (hash(i, s, 41) > 0.86) r(c, i, s + 2, 1, 1, '#6a1c2c'); if (hash(s, i, 42) > 0.82) r(c, s + 1, i, 1, 1, '#5a4634'); }
-  for (let i = 0; i < 256; i++) { if (hash(i, 7, 50) > 0.35) r(c, 129 + (i % 2), i, 1, 1, ['#b8842e', '#a83a78', '#2a8a98', '#8a7a5a'][Math.floor(hash(i, 3, 51) * 4)]); }
-};
-
-/** A slice of the skyline for the title and end screens. */
+/** Sunny toy-town Las Vegas for the title and end screens. */
 export const skyline: Painter = (c) => {
   const W = 640, H = 200;
-  for (let layer = 0; layer < 3; layer++) {
+  for (let layer = 0; layer < 2; layer++) {
     let x = -10;
     while (x < W) {
-      const w = 18 + Math.floor(hash(x, layer, 1) * 34), h = 40 + layer * -8 + Math.floor(hash(x, layer, 2) * (110 - layer * 28)), y = H - h, body = ['#1a1038', '#150b2c', '#0e071e'][layer];
-      r(c, x, y, w, h, body); r(c, x, y, w, 1, mix(body, '#ff5ad1', 0.35));
-      const neonCol = ['#ff5ad1', '#5af0ff', '#ffd23e', '#b07aff'][Math.floor(hash(x, layer, 3) * 4)];
-      for (let wy = y + 5; wy < H - 4; wy += 5) for (let wx = x + 3; wx < x + w - 3; wx += 4) if (hash(wx, wy, layer) > 0.62) r(c, wx, wy, 2, 2, mix(body, hash(wx, wy, 9) > 0.75 ? neonCol : '#ffc86a', 0.3 + layer * 0.12));
-      if (hash(x, layer, 4) > 0.55) { r(c, x + 1, y + 1, 1, h, mix(body, neonCol, 0.7)); r(c, x + w - 2, y + 1, 1, h, mix(body, neonCol, 0.7)); r(c, x + Math.floor(w / 2), y - 10, 1, 10, body); r(c, x + Math.floor(w / 2), y - 11, 1, 1, '#ff4a4a'); }
-      x += w + Math.floor(hash(x, layer, 5) * 6);
+      const w = 26 + Math.floor(hash(x, layer, 1) * 34), h = 46 - layer * 14 + Math.floor(hash(x, layer, 2) * (84 - layer * 34)), y = H - h;
+      const body = [['#ffb0d8', '#a8d8ff', '#ffd8a0', '#c8b8ff'], ['#ff5aa8', '#3ab0ff', '#ff9a2a', '#8a5cff', '#2ad0a0']][layer], col = body[Math.floor(hash(x, layer, 3) * body.length)];
+      r(c, x, y, w, h, col); r(c, x, y, w, 3, mix(col, '#ffffff', 0.5)); r(c, x + w - 4, y, 4, h, mix(col, '#6a14b8', 0.2));
+      for (let wy = y + 8; wy < H - 6; wy += 9) for (let wx = x + 5; wx < x + w - 8; wx += 8) r(c, wx, wy, 4, 5, hash(wx, wy, layer) > 0.3 ? '#fffbe0' : mix(col, '#ffffff', 0.35));
+      x += w + Math.floor(hash(x, layer, 5) * 4);
     }
   }
 };

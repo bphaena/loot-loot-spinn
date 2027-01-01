@@ -1,18 +1,18 @@
 // The game simulation: create a run, then call step() 60 times a second with each player's input.
 // Nothing in here touches the screen, the keyboard or the mouse.
 
-import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, DEBUFFS, DROPS, ENDLESS, JACKPOT, JIMMY, KILL_REWARD, PARRY, SLICK, PLAYER, POPULATION, TILE, WEAPON_SLOTS } from '../data/balance';
+import { BLACKJACK, CASHIER, CHIP_DENOMS, CHIP_THROW, DASH, DEBUFFS, DROPS, ENDLESS, JACKPOT, JIMMY, KILL_REWARD, PARRY, SLICK, PLAYER, POPULATION, STASH, TILE, WEAPON_SLOTS } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { floorAt, THEMES } from '../data/floors';
 import { GEAR_TUNING, WEAPON_BASES } from '../data/weapons';
 import {
   addCount, blocked, chipIdxForValue, classFireRateMult, classSpeedMult, damagePlayer, dist, enemyRadius, explodeAt, healPlayer, hurtEnemy, moveBody, newId, parryRadius, parrySuccess, rngOf,
-  spawnPickup, spawnProjectile, completeObjective,
+  spawnPickup, spawnProjectile, completeObjective, dropChips, hitCrack, luck,
 } from './core';
 import { blackjackMove, leaveTable } from './blackjack';
 import { separateEnemies, spawnEnemy, stepEnemy } from './enemies';
-import { applySpin, effectiveStats, gearName, makeGear, rollSpin, spinCost, toggleLock } from './gear';
-import { buildFloor, center, elevatorOf, inBossRoom, isSafeTile, randomOpenSpot, tileAtWorld, tileHeight } from './map';
+import { applySpin, effectiveStats, gearName, makeGear, rollGear, rollSpin, spinCost, toggleLock } from './gear';
+import { buildFloor, center, elevatorOf, inBossRoom, inVault, isSafeTile, randomOpenSpot, tileAtWorld, tileHeight } from './map';
 import { T_SOLID, type Action, type Gear, type InputCmd, type Player, type Projectile, type Prop, type World } from './types';
 
 export const STEP = 1 / 60;
@@ -101,12 +101,32 @@ function populate(w: World): void {
     }
   }
 
+  // Loot in the dead ends and the vault. It waits there for as long as it takes.
+  for (const s of f.stashes) {
+    const from = w.pickups.length;
+    if (s.vault) {
+      dropChips(w, s.x, s.y, STASH.vaultChips + STASH.vaultChipsPerLevel * (level - 1), 90);
+      // the best of a few rolls, so breaking in is never for a plain grey gun if it can be helped
+      let gun = rollGear(newId(w), rng, luck(w, STASH.vaultLuck));
+      for (let k = 1; k < STASH.vaultRolls; k++) { const g = rollGear(newId(w), rng, luck(w, STASH.vaultLuck)); if (g.rarity > gun.rarity) gun = g; }
+      spawnPickup(w, 'gear', s.x, s.y, 0, gun, 0);
+    } else {
+      dropChips(w, s.x, s.y, STASH.nookChips + STASH.nookChipsPerLevel * (level - 1), 60);
+      if (rng.chance(0.5)) spawnPickup(w, 'health', s.x, s.y, DROPS.healthAmount, undefined, 60); else spawnPickup(w, 'ammo', s.x, s.y, 1, undefined, 60);
+    }
+    for (const pk of w.pickups.slice(from)) pk.keep = true;
+  }
+
   // Ordinary packs, spread across the hall and away from where you arrive
   const pool = THEMES[def.theme].enemyPool.filter((id) => (ENEMIES[id].minLevel ?? 1) <= level);
   const centers: { x: number; y: number }[] = [];
+  // the maze's rooms first (that is where there is space for a fight), in random order; then anywhere
+  const rooms = f.rooms.map((r) => ({ r, k: rng.next() })).sort((a, b) => a.k - b.k).map((q) => q.r);
   for (let k = 0; k < (def.packs ?? 0) && pool.length > 0; k++) {
     for (let tries = 0; tries < 80; tries++) {
-      const s = randomOpenSpot(f, rng);
+      const r = tries < 20 ? rooms[0] : undefined;
+      const s = r ? { x: center(r.tx + rng.int(2, Math.max(2, r.tw - 3))), y: center(r.ty + rng.int(1, Math.max(1, r.th - 2))) } : randomOpenSpot(f, rng);
+      if (tries >= 20) rooms.shift();
       if (dist(s.x, s.y, f.spawn.x, f.spawn.y) < POPULATION.minDistFromSpawn) continue;
       if (centers.some((c) => dist(c.x, c.y, s.x, s.y) < POPULATION.packSpacing)) continue;
       if (blocked(f, s.x, s.y, 20, 0, true)) continue;
@@ -206,7 +226,7 @@ function callSecurity(w: World, p: Player): void {
     for (let tries = 0; tries < 60; tries++) {
       const a = rng.range(0, Math.PI * 2), r = rng.range(tries < 40 ? 340 : 140, 520);
       const cx = p.x + Math.cos(a) * r, cy = p.y + Math.sin(a) * r;
-      if (blocked(f, cx, cy, ENEMIES.security.radius + 4, 0, true) || isSafeTile(tileAtWorld(f, cx, cy)) || inBossRoom(f, cx, cy) !== inRoom) continue;
+      if (blocked(f, cx, cy, ENEMIES.security.radius + 4, 0, true) || isSafeTile(tileAtWorld(f, cx, cy)) || inVault(f, cx, cy) || inBossRoom(f, cx, cy) !== inRoom) continue;
       x = cx; y = cy; break;
     }
     const e = spawnEnemy(w, 'security', x, y, f.def.level ?? 1);
@@ -253,6 +273,8 @@ function stepPlayer(w: World, p: Player, cmd: InputCmd, dt: number): void {
   }
   if (p.dashT > 0) {
     p.dashT -= dt;
+    // dashing into a cracked wall smashes it
+    hitCrack(w, p.x + p.dashX * (PLAYER.radius + 14), p.y + p.dashY * (PLAYER.radius + 14), true);
     moveBody(f, p, p.dashX * DASH.speed * dt, p.dashY * DASH.speed * dt, PLAYER.radius, 0, false);
   } else if (p.moving) {
     const speed = PLAYER.speed * classSpeedMult(p) * (1 + KILL_REWARD.speedBonus * boost) * (p.chargeT > 0 || p.gunCharge > 0 ? 0.75 : 1) * (p.slowT > 0 ? DEBUFFS.slowMult : 1);
@@ -551,7 +573,7 @@ function stepDirector(w: World, dt: number): void {
   if (f.spawnT > 0) return;
   f.spawnT = DROPS.mercyAmmoEvery;
   const needy = w.players.find((p) => !p.dead && p.reserve === 0 && inBossRoom(f, p.x, p.y));
-  if (needy && !w.pickups.some((k) => k.kind === 'ammo')) {
+  if (needy && !w.pickups.some((k) => k.kind === 'ammo' && inBossRoom(f, k.x, k.y))) {
     const pk = spawnPickup(w, 'ammo', needy.x, needy.y, 1, undefined, 260);
     pk.age = -0.6; // give it a moment to scatter before it can be grabbed
   }
@@ -597,6 +619,7 @@ function stepProjectiles(w: World, dt: number): void {
     // safe rooms: nothing flies in or out
     if (isSafeTile(t) !== wasSafe) { endProjectile(w, pr, ox, oy); continue; }
     if (tileHeight(t) > 20) {
+      if (pr.fromPlayer && hitCrack(w, pr.x, pr.y, pr.charged)) { endProjectile(w, pr, ox, oy); continue; }
       if (pr.bounces > 0) {
         pr.bounces--;
         // work out which side we hit and flip that direction
@@ -745,7 +768,7 @@ function stepBeams(w: World, dt: number): void {
 
 function stepPickups(w: World, dt: number): void {
   for (const pk of w.pickups) {
-    pk.age += dt;
+    pk.age = pk.keep ? Math.min(1, pk.age + dt) : pk.age + dt;
     const fr = Math.pow(0.02, dt);
     pk.vx *= fr; pk.vy *= fr;
     const nx = pk.x + pk.vx * dt, ny = pk.y + pk.vy * dt;
