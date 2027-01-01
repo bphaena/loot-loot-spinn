@@ -183,3 +183,8 @@ My calls where the owner did not specify (all numbers are in `src/data/balance.t
 - They pay back more chips than the slots (about 75 to 80% against 40%) but hand out fewer charms and guns, so the slots stay the way to get stronger.
 - Rounds cannot be left half way, and holding F does not replay them: a held key would bail out or throw the cheese by itself.
 - In THE GETAWAY how close the police look means nothing, and the screen says so.
+
+## New sets and palettes (2027-01-01; owner: "a new set here, a new color pallet there", "keep it small")
+- Four floors got a second palette instead of a new look: blue Penny Slots, cherry-blossom Spa, big-top Magic Show, copper Counting Room. The original colours still turn up about half the time.
+- Centrepieces are flat paint, never obstacles. The pale ones are faded into the floor so white shots still show up on them.
+- New furniture joins the old lists (gumball machine, mannequin, stone lantern, mirror ball, shark tank, skeleton, birdcage, open safe). It blocks the way exactly like the furniture it stands in for.
